@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.10.1** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.10.2** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -19,7 +19,7 @@ Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); a
 - Etappe 11 „Rezepte“ ist fertig (7.11.2026): Festlegungen in 4 („Einkauf, Sheet ‚Gemeinsam‘“, Abschnitt Rezepte). 
 - Etappe 12 „Entschlacken“ (1.3.28 bis 1.4.0, Abschluss ist 1.4.0: Entscheidung der Person, 16.11.2026) ist fertig (16.11.2026): Bericht `pruefung/entschlacken-bericht.md` in den Projektdateien, Schritte 12.1 bis 12.4 (Pull Requests #105 bis #108).
 - Etappe 13 „Herbarium“ (1.5.x) ist fertig (22.11.2026): Reiter Herbarium mit Karteikarten, Festlegungen in 4 („Herbarium“), Prüfung `pruefung/etappe-13-herbarium-bericht.md` in den Projektdateien.
-- Etappe 14 „Bucket List“ (1.6.x) läuft: Plan `docs/PLAN-ETAPPE-14.md`. Schritt 14.1 (Skript), 14.2 (Reiter in der App) und 14.3 (weitere Listen als Unterreiter) sind gebaut, nächster Schritt: 14.4 (Abschluss).
+- Etappe 14 „Bucket List“ (1.6.x) ist fertig (29.11.2026): Reiter Bucket List mit weiteren Listen als Unterreiter, Partner*in darf alles. Festlegungen in 4 („Bucket List“), Prüfung `pruefung/etappe-14-bucket-list-bericht.md` in den Projektdateien.
 - Etappe 15 „Packlisten“ (1.7.x) ist fertig (23.11.2026): Reiter Packlisten mit Zähler „Nutzungen“, Festlegungen in 4 („Packlisten“), Prüfung `pruefung/etappe-15-packlisten-bericht.md` in den Projektdateien.
 - Etappe 16 „Projekte“ (1.8.x) ist fertig (23.11.2026): Reiter Projekte, neue Reihenfolge der Leiste mit Knopf Start, Partner*in schreibt überall in „Gemeinsam“. Festlegungen in 4 („Projekte“), Prüfung `pruefung/etappe-16-projekte-bericht.md` in den Projektdateien.
 - Etappe 17 „Bingo“ (1.9.x) ist fertig (26.11.2026): Jahres-Vorsatz-Bingo als Unterreiter im Reiter Projekte, Bilder klein im Sheet, laufendes Jahr im Gerät. Festlegungen in 4 („Projekte“, Unterpunkt „Bingo“), Prüfung `pruefung/etappe-17-bingo-bericht.md` in den Projektdateien.
@@ -268,7 +268,7 @@ unter „Info“ die Version prüfen.
   | Sheet | Blätter |
   | --- | --- |
   | Leben | `besitz` (Orte und Kategorien stehen als Text darin, kein Blatt `orte`, Entscheidung 30.10.2026); ab 1.5.3 `arten` und `karten` (Herbarium, Spalten in 4 „Herbarium“); ab 1.7.0 `packliste` und in `besitz` die freiwillige Spalte `nutzungen` (Spalten in 4 „Packlisten“) |
-  | Gemeinsam | `lebensmittel`, `vorrat`, `gerichte`, `zutaten` (Gericht ↔ Lebensmittel mit Menge), `einkaufsliste`, ab 1.3.17 `laden_reihenfolge` (Spalten in 4 „Einkauf“); ab Etappe 5 `semester`, `module`, `kurse`, `termine`, `uni_einstellungen` (`stundenplan` nur noch alt und seit 0.7.3 nicht mehr im Skript; das Blatt darf die Person löschen); ab 1.6.0 `bucketlist` (Spalten in `docs/PLAN-ETAPPE-14.md`); ab 1.8.0 `projekte` (Spalten in 4 „Projekte“); ab 1.9.0 `bingo` (Spalten in 4 „Projekte“, Unterpunkt „Bingo“) |
+  | Gemeinsam | `lebensmittel`, `vorrat`, `gerichte`, `zutaten` (Gericht ↔ Lebensmittel mit Menge), `einkaufsliste`, ab 1.3.17 `laden_reihenfolge` (Spalten in 4 „Einkauf“); ab Etappe 5 `semester`, `module`, `kurse`, `termine`, `uni_einstellungen` (`stundenplan` nur noch alt und seit 0.7.3 nicht mehr im Skript; das Blatt darf die Person löschen); ab 1.6.0 `bucketlist` (Spalten in 4 „Bucket List“); ab 1.8.0 `projekte` (Spalten in 4 „Projekte“); ab 1.9.0 `bingo` (Spalten in 4 „Projekte“, Unterpunkt „Bingo“) |
   | Döner | `bewertungen` (`laden, doener, yufka, pommes, ladennote, begruendung, fleisch` + Standardspalten), `laeden` (`name`),
     `kriterien` (`teil, name`, die Person pflegt sie), `details` (`bewertung_id, teil, kriterium, wert, begruendung`) |
   | DSA | `boegen` (ein Bogen je Zeile), `eintraege` (eine Zeile je Vorteil, Talent, Zauber, Waffe, Gegenstand), `verlauf` (Geld, AP, AsP, LeP), `abenteuer`, `sessions`; Spalten in 4 „Pen & Paper, Sheet ‚DSA‘“ |
@@ -408,6 +408,19 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
   - **Blatt `packliste`:** `id, liste, gruppe, name, anzahl, hin, zurueck, reihenfolge, besitz_id, erstellt_am, geaendert_am, geloescht`. Listen haben kein eigenes Blatt (Name als Text in `liste`, umbenennen mit „Suchen und ersetzen“). `hin`, `zurueck`: `TRUE` oder leer. Höchstens 50 Listen, 2000 Einträge. Löschen ist weich.
   - **Aktionen** (nur `APP_PIN`, alle mit `LockService`): `packliste` (lesen, mit Zählern der verknüpften Items; ohne Sperre, außer eingefügte Zeilen haben keine `id`), `pack_speichern`, `pack_haken`, `pack_loeschen`, `pack_zuruecksetzen`, `pack_reihenfolge` (eine Liste; ändert `geaendert_am` nicht), `besitz_nutzung`. Haken und Zähler ändern `geaendert_am` nicht.
   - **Aussehen:** Flieder `#A99AC6` (siehe „Erscheinungsbild“), grüner Wanderrucksack `icons/rucksack.svg` vor der Überschrift, Reiter-Symbol Rucksack.
+- **Bucket List, Sheet „Gemeinsam“** (Etappe 14, Plan eingearbeitet am 29.11.2026). Reiter `#/bucketlist`, Skript `gemeinsam`. Person und Partner*in dürfen alles (ab 1.8.3, Entscheidung der Person, 23.11.2026; vorher Partner*in nur lesen).
+  Am Handy nur als Kachel, am PC auch in der Seitenleiste (`nurBreit`). Hinweise im Code auf `docs/PLAN-ETAPPE-14.md` meinen diesen Abschnitt.
+  - **Ziel:** Ziele mit Titel (Pflicht, 80), Notiz (1000, Zeilenumbrüche bleiben), Haken mit Datum „erreicht am“ und einem Bild. Höchstens 500 Ziele.
+  - **Liste:** oben „Noch offen“, unten „Erreicht“ (mit Datum), beide mit Pfeilen ^ v sortierbar (wie die Abteilungen der Einkaufsliste; gespeichert kurz nach dem letzten Tippen, sonst „Nochmal speichern“). Neue Ziele und gerade erreichte stehen in ihrer Gruppe ganz oben.
+    Haken abnehmen = zurück nach oben zu den offenen, Datum weg. „Erreicht am“ lässt sich im Formular von Hand ändern (nicht in der Zukunft, prüft die App).
+    Ein Tipp auf den Titel klappt auf (Bild, Notiz, „erreicht am“, „Bearbeiten“), noch ein Tipp klappt zu. Formular: Titel, Notiz, Liste, Bild (hochladen oder Drive-Link, ×), „Erreicht am“ (leer = offen), Löschen.
+  - **Weitere Listen** (ab 1.6.2, Wunsch der Person, 23.11.2026): Die Hauptliste heißt „Meine“ (Spalte `liste` leer). Jede weitere Liste ist ein Unterreiter; die Unterreiter erscheinen erst, wenn es mindestens eine weitere Liste gibt.
+    Eine neue Liste entsteht, wenn ein Ziel im Formular unter „Liste“ einen neuen Namen bekommt (groß und klein egal). Die Namen stehen nur im Sheet, nie im Repo.
+  - **Blatt `bucketlist`:** `id, titel, notiz, erledigt_am, reihenfolge, bild, erstellt_am, geaendert_am, geloescht, liste`. `erledigt_am` leer = offen, sonst `JJJJ-MM-TT`. `reihenfolge`: kleine Zahl = oben, offene und erreichte je Liste für sich. `bild`: eine Drive-Kennung oder leer. `liste` (40) leer = Hauptliste. Löschen ist weich.
+  - **Bilder:** hochgeladene im privaten Drive-Ordner „Thetadex Bucket List“ der Person (Skripteigenschaft `BUCKET_ORDNER`, legt `einrichten` an). `bild` liest nur Bilder, die bei einem nicht gelöschten Ziel stehen. Nur im Arbeitsspeicher, nichts im Gerät.
+  - **Aktionen** (beide Rollen, Schreiben mit `LockService`): `bucket` (lesen), `bucket_speichern` (ohne `id` neu, sonst mit `geaendert_am`; `liste` und `erledigt_am` fehlen = bleiben; `bild` nur behalten oder leer), `bucket_haken`, `bucket_bild`, `bucket_loeschen`, `bucket_reihenfolge` (ändert nur `reihenfolge`, nicht `geaendert_am`).
+  - **Aussehen:** Rosé `#D98C9A` (siehe „Erscheinungsbild“), 🎯 vor der Überschrift, Reiter-Symbol Zielscheibe `icons/reiter/bucketlist.svg`.
+  - Datenschutz: nur Ziele (Titel, Notiz, Datum, Bild) im Sheet „Gemeinsam“, das mit niemandem geteilt wird. Über die Partnerin oder den Partner wird nichts gespeichert. Keine Ziele, Listennamen oder Bilder im Repo.
 - **Projekte, Sheet „Gemeinsam“** (Etappe 16, Plan eingearbeitet am 23.11.2026). Reiter `#/projekte`, Skript `gemeinsam`. Person und Partner*in dürfen alles (Entscheidung der Person, 23.11.2026).
   In der Leiste unten am Handy (kein `nurBreit`). Hinweise im Code auf `docs/PLAN-ETAPPE-16.md` meinen diesen Abschnitt.
   - **Ziel:** eine schlichte Übersicht über größere Vorhaben (Bastelprojekte, Smart Home, die App, ein Haus). Nur Titel (Pflicht, 80), Notiz (1000, Zeilenumbrüche bleiben) und Status. Keine Aufgaben, keine ToDos, keine Fristen, keine Bilder, keine Verbindung zu anderen Reitern (Wünsche der Person).
@@ -649,7 +662,7 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
 - `js/`: `app.js` (Routing, Reiterleiste, Update-Hinweis), `config.js` (VERSION, `features`, `BEREICHE`, `SKRIPTE`), `api.js`, `store.js`, `ui/dom.js`.
 - `js/views/`: `start.js` (Kacheln), `einstellungen.js`, `info.js`, `nichtgefunden.js`, `doener.js`, `tracking.js`, `finanzen.js`, `finanzen-auswertung.js`, `finanzen-sms.js` (Noch zuordnen, Vorschlag aus der SMS, ab 9.2), `besitz.js`, `einkauf.js`, `uni.js`, `uni-kalender.js` (Kalender zeichnen), `dsa.js` (Pen & Paper), `dsa-abenteuer.js` (Ansichten Abenteuer und DM, ab 0.6.8), `karte.js` (Visitenkarte für Besucher und `zeichneKarte` für die Vorschau, ab 10.2), `visitenkarte.js` (Vorschau, Links und QR-Code für die Person, ab 10.3), `herbarium.js` (Reiter Herbarium, ab 13.2), `bucketlist.js` (Reiter Bucket List, ab 14.2), `projekte.js` (Reiter Projekte, ab 16.2), `bingo.js` (Unterreiter Bingo im Reiter Projekte, ab 17.2), `packlisten.js` (Reiter Packlisten, ab 15.2). `vendor/qrcode.js`: QR Code Generator 1.4.4. `icons/social/`: Symbole für Instagram, LinkedIn, Signal (ab 1.2.8). `js/ui/kalender.js`: Rechenhelfer für den Kalender. `vendor/chart.umd.js`: Chart.js 4.4.1, nur in der Auswertung geladen. `js/ui/auswahl.js`: Auswahlfeld mit Freitext (Zweck, Kategorie, Ort, ausgeliehen an); Tipp ins Feld öffnet die Liste. `js/ui/overlay.js`: Fenster „Gespeichert“. `js/ui/farben.js`: Farbregeln der Tracking-Übersicht. `js/ui/aussehen.js`: Hell, Dunkel, Wie Gerät. `js/ui/bild.js`: Bilder verkleinern. `js/ui/wuerfel.js`: Würfel (Pen & Paper und geteilter Bogen).
 - `icons/`: `thetadex-icon.svg`, `thetadex-icon-512.png`, `-192.png`, `-180.png` (Apple), `thetadex-icon-maskable-512.png` (Android-Startbildschirm, füllt die Form aus). `icons/reiter/<id>.svg`: Symbole der Reiter (Farbe per CSS-Maske). `icons/einstellungen.svg`: Zahnrad in der Kopfzeile. `icons/thetadex-karte.svg`: Karteikarte ohne Grund (Startseite). `icons/w20.svg`: W20 bei Pen & Paper. `icons/reiter/visitenkarte.svg`: Kachel Visitenkarte (ab 10.3). `icons/reiter/herbarium.svg`: Blatt, Reiter Herbarium (ab 13.2). `icons/reiter/bucketlist.svg`: Zielscheibe, Reiter Bucket List (ab 14.2). `icons/reiter/projekte.svg`: Hammer, Reiter Projekte (ab 16.2). `icons/werkzeug.svg`: Hammer und Schraubenschlüssel vor der Überschrift Projekte (ab 1.8.4).
-- `docs/`: `STAND.md` (diese Datei), `GESCHICHTE.md` (Rückblick, nur bei Bedarf lesen); während einer Etappe ihr Plan (`PLAN-ETAPPE-<n>.md`, zurzeit `PLAN-ETAPPE-14.md`, `PLAN-ETAPPE-18.md`).
+- `docs/`: `STAND.md` (diese Datei), `GESCHICHTE.md` (Rückblick, nur bei Bedarf lesen); während einer Etappe ihr Plan (`PLAN-ETAPPE-<n>.md`, zurzeit `PLAN-ETAPPE-18.md`).
 - `apps-script/tracking/Code.gs` (ohne PIN), `apps-script/finanzen/Code.gs` (Passwort in den Skripteigenschaften),
   `apps-script/doener/Code.gs` (öffentlich, ohne Passwort, Funktion `einrichten`), `apps-script/leben/Code.gs` (Besitz, Herbarium, ab 1.7.0 Packlisten, mit Passwort, Funktion `einrichten`),
   `apps-script/gemeinsam/Code.gs` (Einkauf und Uni, `APP_PIN` und `PARTNER_PIN`, Funktion `einrichten`), `apps-script/dsa/Code.gs` (Pen & Paper, mit Passwort, ohne nur `geteilt`, Funktion `einrichten`),
@@ -677,9 +690,9 @@ Hinweise im Code wie „STAND.md 7.2, Etappe 2“ meinen diesen Teil. Neue Etapp
 Die Geschichte aller Versionen steht in `docs/GESCHICHTE.md` (Teil 3). Nach jedem Schritt kommt dort unten eine kurze Zeile dazu.
 Letzte Versionen:
 
-- **1.9.1** Schritt 17.2: Unterreiter Projekte · Bingo, Raster 5 × 5 mit Bild, Text und Kästchen, Jahre mit Pfeilen.
 - **1.9.2** Schritt 17.3: Das laufende Jahr des Bingos liegt im Gerät und steht beim Öffnen sofort da.
 - **1.9.3** Besitz: Passt die Hauptsache zur Suche, wird ihr ganzes Zubehör mit gezeigt.
 - **1.9.4** Schritt 17.4: Abschluss Etappe 17 „Bingo“: Prüfung, Plan in 4 eingearbeitet und gelöscht.
 - **1.10.0** Schritt 18.0: Plan Etappe 18 „Widget“.
 - **1.10.1** Schritt 18.1: Aktion `widget` mit eigenem `WIDGET_SCHLUESSEL` in den Skripten Tracking und Finanzen.
+- **1.10.2** Schritt 14.4: Abschluss Etappe 14 „Bucket List“: Prüfung, Plan in 4 eingearbeitet und gelöscht.

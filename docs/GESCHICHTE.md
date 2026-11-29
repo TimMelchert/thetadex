@@ -398,3 +398,4 @@ Prüfung gegen die Grundsätze (1.2):
 - **1.9.4** Schritt 17.4: Abschluss Etappe 17 „Bingo“ (Prüfung ohne schlimme Funde, Plan in `docs/STAND.md` 4 „Projekte“ eingearbeitet, `docs/PLAN-ETAPPE-17.md` gelöscht).
 - **1.10.0** Schritt 18.0: Plan `docs/PLAN-ETAPPE-18.md` „Widget“: eigene kleine Android-App mit Widget (Tracking heute und gestern, offene SMS) und Overlay am Abend; Skripte bekommen einen eigenen `WIDGET_SCHLUESSEL`, der nur ja/nein und eine Zahl liefert.
 - **1.10.1** Schritt 18.1: Skripte Tracking und Finanzen: Aktion `widget` nur mit eigenem `WIDGET_SCHLUESSEL` (ohne Passwort, keine Sperre, zählt nie als Passwort-Fehlversuch). Tracking antwortet nur, ob heute und gestern eine Zeile da ist; Finanzen nur die Zahl der offenen SMS. Funktion `widgetSchluesselErzeugen` in beiden.
+- **1.10.2** Schritt 14.4: Abschluss Etappe 14 „Bucket List“ (Prüfung ohne schlimme Funde, Plan in `docs/STAND.md` 4 „Bucket List“ eingearbeitet, `docs/PLAN-ETAPPE-14.md` gelöscht).
