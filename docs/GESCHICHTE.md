@@ -400,3 +400,4 @@ Prüfung gegen die Grundsätze (1.2):
 - **1.10.1** Schritt 18.1: Skripte Tracking und Finanzen: Aktion `widget` nur mit eigenem `WIDGET_SCHLUESSEL` (ohne Passwort, keine Sperre, zählt nie als Passwort-Fehlversuch). Tracking antwortet nur, ob heute und gestern eine Zeile da ist; Finanzen nur die Zahl der offenen SMS. Funktion `widgetSchluesselErzeugen` in beiden.
 - **1.10.2** Schritt 14.4: Abschluss Etappe 14 „Bucket List“ (Prüfung ohne schlimme Funde, Plan in `docs/STAND.md` 4 „Bucket List“ eingearbeitet, `docs/PLAN-ETAPPE-14.md` gelöscht).
 - **1.12.0** Schritt 20.0: Plan `docs/PLAN-ETAPPE-20.md` „Aktivismus“: Reiter mit Uploadplan für Instagram und LinkedIn; ein anderes Claude-Projekt legt den Plan als JSON-Datei in einen Drive-Ordner, das neue Skript `aktivismus` übernimmt ihn ins Sheet „Aktivismus“. Etappe 19 bleibt für „Bollerwagen“ frei.
+- **1.12.1** Nachbesserung zu 20.0: Die Datei des anderen Projekts enthält nur neue und geänderte Beiträge (spart Tokens).

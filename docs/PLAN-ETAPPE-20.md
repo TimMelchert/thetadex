@@ -1,6 +1,6 @@
 # Plan Etappe 20 „Aktivismus“ (1.12.x)
 
-Stand: 29.11.2026, Schritt 20.0. Grundlage: Wünsche und Antworten der Person (29.11.2026). Am Ende der Etappe wird dieser Plan in `docs/STAND.md` eingearbeitet und gelöscht.
+Stand: 29.11.2026, Schritt 20.0 (1.12.1). Grundlage: Wünsche und Antworten der Person (29.11.2026). Am Ende der Etappe wird dieser Plan in `docs/STAND.md` eingearbeitet und gelöscht.
 Die Nummer 19 bleibt frei für die Etappe „Bollerwagen“, die noch offen ist (Hinweis der Person, 29.11.2026).
 
 ## 1. Ziel
@@ -28,6 +28,7 @@ Anderes Projekt ◀──liest Sheet── (sieht Status „gepostet“ und Änd
 - **Warum eine JSON-Datei statt direkt ins Sheet:** Das andere Projekt erreicht Drive nur über die Google-Drive-Anbindung von Claude.
   Damit kann es Dateien lesen und neue anlegen, aber keine Zellen in einem Sheet ändern. Darum legt es je neuem Stand eine Datei
   `uploadplan-JJJJ-MM-TT-HHMM.json` in den Ordner. JSON statt CSV, weil Captions Zeilenumbrüche, Kommas und Emojis haben.
+  Die Datei enthält nur neue und geänderte Beiträge (spart Tokens im anderen Projekt); alles andere bleibt im Sheet stehen.
 - **Das Sheet ist die eine Quelle für die App.** Das Skript übernimmt die neueste JSON-Datei ins Blatt `uploadplan` (siehe 4).
 - **Das andere Projekt liest das Sheet zurück** (die Anbindung kann Sheets lesen). So sieht es, was gepostet ist und was in Thetadex geändert wurde,
   bevor es eine neue Datei schreibt.
@@ -107,9 +108,9 @@ Nur `APP_PIN` (Rolle `person`), Sperre wie überall, alle Schreibzugriffe mit `L
 
 ## 8. Schritte
 
-- **20.0** Dieser Plan (1.12.0). Anleitung für das andere Projekt und `00-LIESMICH` liegen im Drive-Ordner (nicht im Repo).
-- **20.1** Skript `aktivismus`: Blätter `uploadplan` und `import`, Übernahme der JSON-Datei, Aktionen, `einrichten` (1.12.1).
-- **20.2** Reiter in der App (1.12.2).
+- **20.0** Dieser Plan (1.12.0, Nachbesserung 1.12.1: Datei nur mit neuen und geänderten Beiträgen). Anleitung für das andere Projekt und `00-LIESMICH` liegen im Drive-Ordner (nicht im Repo).
+- **20.1** Skript `aktivismus`: Blätter `uploadplan` und `import`, Übernahme der JSON-Datei, Aktionen, `einrichten` (1.12.2).
+- **20.2** Reiter in der App (1.12.3).
 - **20.3** Abschluss: Prüfung, Plan in `docs/STAND.md` einarbeiten, diese Datei löschen.
 - Später (eigene Schritte, wenn die Person sie festlegt): weitere Unterreiter im Reiter Aktivismus.
 
