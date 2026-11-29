@@ -29,7 +29,7 @@ Anderes Projekt ◀──liest Sheet── (sieht Status „gepostet“ und Änd
   Damit kann es Dateien lesen und neue anlegen, aber keine Zellen in einem Sheet ändern. Darum legt es je neuem Stand eine Datei
   `uploadplan-JJJJ-MM-TT-HHMM.json` in den Ordner. JSON statt CSV, weil Captions Zeilenumbrüche, Kommas und Emojis haben.
   Die Datei enthält nur neue und geänderte Beiträge (spart Tokens im anderen Projekt); alles andere bleibt im Sheet stehen.
-- **Das Sheet ist die eine Quelle für die App.** Das Skript übernimmt die neueste JSON-Datei ins Blatt `uploadplan` (siehe 4).
+- **Das Sheet ist die eine Quelle für die App.** Das Skript übernimmt die neuen JSON-Dateien ins Blatt `uploadplan` (siehe 4).
 - **Das andere Projekt liest das Sheet zurück** (die Anbindung kann Sheets lesen). So sieht es, was gepostet ist und was in Thetadex geändert wurde,
   bevor es eine neue Datei schreibt.
 - **Regeln und Texte** (Ton, Hashtag-Regeln, längere Texte zu Karussells, Hintergrund) liegen als eigene Dateien im Ordner, damit alle Projekte sie lesen können.
@@ -68,11 +68,11 @@ Höchstens 2000 Beiträge. Zu lange Texte lehnt das Skript für diesen Beitrag a
 
 - Form der Datei (genau beschrieben in der Anleitung für das andere Projekt):
   `{ "format": 1, "erstellt_am": "<Zeitpunkt>", "beitraege": [ { "id", "datum", "uhrzeit", "kanal", "art", "titel", "caption", "hashtags", "status", "serie", "text_datei", "notiz" } ] }`
-- Das Skript sucht im Ordner (Skripteigenschaft `AKTIV_ORDNER`, legt `einrichten` an oder fragt die Kennung ab) die neueste Datei, deren Name mit `uploadplan-` beginnt und auf `.json` endet.
-  Ist sie neuer als die letzte Übernahme, übernimmt es sie. Das geschieht bei jedem Laden des Reiters (Aktion `uploadplan`) mit `LockService`, oder von Hand mit der Funktion `uebernehmen` im Editor.
+- Das Skript sucht im Ordner (Skripteigenschaft `AKTIV_ORDNER`, legt `einrichten` an oder fragt die Kennung ab) alle Dateien, deren Name mit `uploadplan-` beginnt und auf `.json` endet (Dateien in `archiv` nicht).
+  Es übernimmt sie der Reihe nach, älteste zuerst (nach dem Namen), weil jede Datei nur neue und geänderte Beiträge enthält. Das geschieht bei jedem Laden des Reiters (Aktion `uploadplan`) mit `LockService`, oder von Hand mit der Funktion `uebernehmen` im Editor.
 - **Je Beitrag nach `id`:** neu → neue Zeile. Schon da → nur die Plan-Felder (Spalte „Plan“ in 3) werden ersetzt. `gepostet_am` und `link` bleiben immer.
   Fehlt ein Beitrag in der Datei, bleibt seine Zeile (nichts geht verloren). Weg kommt ein Beitrag nur mit `status` `verworfen`; die App zeigt ihn dann nicht.
-- Danach verschiebt das Skript alle übernommenen und älteren Dateien `uploadplan-*.json` in den Unterordner `archiv` (legt es an). Gelöscht wird nichts.
+- Danach verschiebt das Skript jede übernommene Datei in den Unterordner `archiv` (legt es an). Gelöscht wird nichts.
 - Alle Texte laufen durch `bereinigeText_` bzw. `bereinigeLang_` (Formel-Schutz; Captions dürfen mit `@` oder `-` beginnen, das Hochkomma nimmt die App beim Anzeigen wieder weg).
 - Das Skript liest nur Dateien in diesem einen Ordner, nie anderswo im Drive.
 
