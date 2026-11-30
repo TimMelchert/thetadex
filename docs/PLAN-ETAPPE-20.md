@@ -1,11 +1,12 @@
 # Plan Etappe 20 „Aktivismus“ (1.12.x)
 
-Stand: 30.11.2026, Schritt 20.0 (1.12.2: gemeinsames Sheet statt Dateien). Grundlage: Wünsche und Antworten der Person (29. und 30.11.2026). Am Ende der Etappe wird dieser Plan in `docs/STAND.md` eingearbeitet und gelöscht.
+Stand: 30.11.2026, Schritt 20.0 (1.12.3: eine Zeile je Kanal, Anleitung als Google Doc, Farbe bestätigt). Grundlage: Wünsche und Antworten der Person (29. und 30.11.2026). Am Ende der Etappe wird dieser Plan in `docs/STAND.md` eingearbeitet und gelöscht.
 Die Nummer 19 bleibt frei für die Etappe „Bollerwagen“, die noch offen ist (Hinweis der Person, 29.11.2026).
 
 ## 1. Ziel
 
 Ein neuer Reiter **„Aktivismus“** für die politische und aktivistische Arbeit der Person in Social Media (Instagram und LinkedIn).
+Die Captions für Instagram und LinkedIn sind immer verschieden. Darum steht **jeder Kanal in einer eigenen Zeile** (Antwort der Person, 30.11.2026).
 Schritt 1 ist der **Uploadplan**: Welche Beiträge sind geplant, wann, auf welchem Kanal, mit welcher Caption, und was ist schon gepostet.
 Weitere Punkte im Reiter kommen später (die Person legt sie noch fest).
 
@@ -24,7 +25,8 @@ Anderes Projekt ──Google-Sheets-Anbindung──▶ Sheet „Aktivismus“, B
   (Entscheidung der Person, 30.11.2026; vorher geplant: JSON-Dateien über die Drive-Anbindung, die keine Zellen ändern kann).
 - Thetadex liest und schreibt es über das Skript `aktivismus`, das an dieses Sheet gebunden ist (wie bei allen anderen Reitern).
 - **Jede Seite schreibt nur in ihre eigenen Spalten** (siehe 3). So überschreibt keine Seite die andere. Ausnahme: Ändert die Person in Thetadex ausnahmsweise Plan-Felder, schreibt das Skript sie und setzt `geaendert_von` auf `thetadex`.
-- **Regeln und Texte** (Ton, Hashtag-Regeln, längere Texte, Hintergrund) liegen als eigene Dateien im Ordner, damit alle Projekte sie lesen können. Thetadex liest sie nicht.
+- **Regeln und Texte** (Ton, Hashtag-Regeln, längere Texte, Hintergrund) liegen als eigene Google Docs im Ordner, damit alle Projekte sie lesen können. Thetadex liest sie nicht.
+- Alle Docs im Ordner sind **lebende Dokumente**: Sie werden fortgeschrieben, nicht als neue Fassung mit Datum angelegt (Vorschlag des anderen Projekts, 30.11.2026). Die Anleitung für das andere Projekt ist seit 1.12.3 ebenfalls ein Google Doc.
 - **Navigationsdatei `00-LIESMICH`** im Ordner (Antwort auf die Frage der Person: ja): welche Datei wofür ist, wer was schreibt.
 
 ## 3. Sheet „Aktivismus“, Blatt `uploadplan`
@@ -36,11 +38,11 @@ Eigenes Sheet mit eigenem Skript (Antwort der Person, 29.11.2026; Grund wie STAN
 | A `id` | Plan | feste Kennung (Buchstaben, Ziffern, `-`, `_`, 3 bis 40); Vorsilbe `app-` = in Thetadex angelegt |
 | B `datum` | Plan | `JJJJ-MM-TT`, leer = noch ohne Termin |
 | C `uhrzeit` | Plan | `HH:MM` oder leer |
-| D `kanal` | Plan | `instagram`, `linkedin` oder `instagram,linkedin` |
+| D `kanal` | Plan | `instagram` oder `linkedin` (eine Zeile je Kanal; das alte `instagram,linkedin` liest das Skript noch, die App zeigt dann einen Hinweis) |
 | E `art` | Plan | `post`, `karussell`, `reel`, `story`, `artikel`, `sonstiges` |
 | F `titel` | Plan | Arbeitstitel (Pflicht, 100) |
 | G `caption` | Plan | fertiger Text zum Kopieren (3000, Zeilenumbrüche bleiben) |
-| H `hashtags` | Plan | mit Leerzeichen getrennt (500) |
+| H `hashtags` | Plan | mit Leerzeichen getrennt (500); bei LinkedIn höchstens 5 oder leer (der Person dort nicht wichtig) |
 | I `status` | Plan | `idee`, `entwurf`, `fertig`, `geplant`, `verworfen` |
 | J `serie` | Plan | Reihe oder Thema (60) |
 | K `text_datei` | Plan | Name einer Datei im Ordner mit mehr Text (120), nur als Hinweis |
@@ -70,7 +72,7 @@ An das Sheet gebunden (Erweiterungen → Apps Script), Datei `apps-script/aktivi
 
 - Name „Aktivismus“, Adresse `#/aktivismus`, Kennung `aktivismus`, Skript `aktivismus` (erscheint nur mit dessen Adresse).
   Kachel auf der Startseite und am PC in der Seitenleiste, am Handy nicht in der Leiste unten (`nurBreit`).
-- Farbe: Vorschlag **Lindgrün `#9DBF4E`** (`--farbe-aktivismus`, Kontrast 8,2:1 zur dunklen Schrift), ✊ vor der Überschrift, Symbol Megafon. Wie die anderen neueren Reiter eine Ausnahme von den sieben Farben, nicht im Icon.
+- Farbe: **Lindgrün `#9DBF4E`** (bestätigt 30.11.2026) (`--farbe-aktivismus`, Kontrast 8,2:1 zur dunklen Schrift), ✊ vor der Überschrift, Symbol Megafon. Wie die anderen neueren Reiter eine Ausnahme von den sieben Farben, nicht im Icon.
 - Unterreiter (für die späteren Punkte vorbereitet): zunächst nur **Uploadplan**.
 - Listen **„Überfällig“** (Datum vorbei, nicht gepostet), **„Geplant“** (nach Datum und Uhrzeit), **„Ohne Termin“**, **„Gepostet“** (neueste oben, eingeklappt).
   Filter Kanal (Alle, Instagram, LinkedIn). Je Zeile Datum, Uhrzeit, Kanal-Symbol (`icons/social/`), Art, Titel, Status als Wort.
@@ -88,13 +90,13 @@ An das Sheet gebunden (Erweiterungen → Apps Script), Datei `apps-script/aktivi
 
 ## 7. Schritte
 
-- **20.0** Dieser Plan (1.12.0; Nachbesserungen 1.12.1 und 1.12.2, zuletzt gemeinsames Sheet). Anleitung für das andere Projekt und `00-LIESMICH` liegen im Drive-Ordner (nicht im Repo).
-- **20.1** Skript `aktivismus` (1.12.3).
-- **20.2** Reiter in der App (1.12.4).
+- **20.0** Dieser Plan (1.12.0; Nachbesserungen 1.12.1 bis 1.12.3). Anleitung für das andere Projekt und `00-LIESMICH` liegen im Drive-Ordner (nicht im Repo).
+- **20.1** Skript `aktivismus` (1.12.4).
+- **20.2** Reiter in der App (1.12.5).
 - **20.3** Abschluss: Prüfung, Plan in `docs/STAND.md` einarbeiten, diese Datei löschen.
 - Später (eigene Schritte, wenn die Person sie festlegt): weitere Unterreiter im Reiter Aktivismus.
 
-## 8. Rückfragen (aus 20.0)
+## 8. Rückfragen (aus 20.0, geklärt)
 
-1. Spalten: Die Person fragt das andere Projekt, ob die Spalten in 3 passen. Änderungen kommen vor 20.1 in diesen Plan.
-2. Farbe Lindgrün `#9DBF4E`, ✊ und Symbol Megafon: passt das?
+1. Spalten: Das andere Projekt hat am 30.11.2026 zwölf Zeilen ohne Änderung der Spalten geschrieben. Die Spalten bleiben. Neu: eine Zeile je Kanal.
+2. Farbe Lindgrün `#9DBF4E`, ✊ und Symbol Megafon: bestätigt (30.11.2026).
