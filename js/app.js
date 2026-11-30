@@ -21,6 +21,7 @@ import * as herbarium from './views/herbarium.js';
 import * as bucketlist from './views/bucketlist.js';
 import * as packlisten from './views/packlisten.js';
 import * as projekte from './views/projekte.js';
+import * as aktivismus from './views/aktivismus.js';
 
 const aktiv = BEREICHE.filter((b) => features[b.id]);
 
@@ -53,6 +54,7 @@ ANSICHTEN.herbarium = herbarium;
 ANSICHTEN.bucketlist = bucketlist;
 ANSICHTEN.packlisten = packlisten;
 ANSICHTEN.projekte = projekte;
+ANSICHTEN.aktivismus = aktivismus;
 
 // Baut die Leiste nur neu, wenn sich die sichtbaren Reiter geändert haben (z. B. nach der Einrichtung).
 let leisteFuer = '';

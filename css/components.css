@@ -109,6 +109,7 @@
 [data-symbol="bucketlist"] { --symbol: url("../icons/reiter/bucketlist.svg"); }
 [data-symbol="packlisten"] { --symbol: url("../icons/reiter/packlisten.svg"); }
 [data-symbol="projekte"] { --symbol: url("../icons/reiter/projekte.svg"); }
+[data-symbol="aktivismus"] { --symbol: url("../icons/reiter/aktivismus.svg"); }
 [data-symbol="stift"]    { --symbol: url("../icons/symbole/stift.svg"); }
 [data-symbol="einstellungen"] { --symbol: url("../icons/einstellungen.svg"); }
 
@@ -1571,3 +1572,19 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
     .bingo-haken { bottom: 0; width: 40px; height: 40px; padding: 3px; }
     .bingo-haken::before { display: none; }
 }
+
+/* Aktivismus (Etappe 20, ab 1.12.5): Uploadplan. Kanal-Symbol links, Titel und Termin daneben */
+.akt-wahl { flex-direction: row; align-items: center; gap: 10px; padding-left: 4px; }
+.akt-kanaele { display: flex; gap: 4px; flex: 0 0 auto; }
+.akt-kanal { width: 24px; height: 24px; }
+.akt-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.akt-liste .einkauf-liste + .besitz-ort, .akt-liste .leise + .besitz-ort { margin-top: 28px; }
+.akt-status:empty { display: none; }
+.akt-feld { margin: 10px 0 2px; font-size: 0.85rem; color: var(--schrift-leise); font-weight: 600; }
+.akt-hashtags { overflow-wrap: anywhere; }
+.akt-hinweis { padding: 8px 10px; border-radius: var(--rund); background: var(--besitz-unklar); color: var(--schrift); }
+.akt-ueberfaellig { color: var(--minus-schrift); }
+.akt-auf { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; min-height: 44px; padding: 0; border: none; background: none; color: inherit; font: inherit; font-weight: inherit; text-align: left; cursor: pointer; }
+.akt-fehler { padding-left: 20px; }
+.akt-fehler > li { margin-bottom: 8px; }
+.akt-fehler ul { padding-left: 18px; margin: 2px 0 0; color: var(--schrift-leise); }

@@ -93,7 +93,7 @@ An das Sheet gebunden (Erweiterungen → Apps Script), Datei `apps-script/aktivi
 
 - **20.0** Dieser Plan (1.12.0; Nachbesserungen 1.12.1 bis 1.12.3). Anleitung für das andere Projekt und `00-LIESMICH` liegen im Drive-Ordner (nicht im Repo).
 - **20.1** Skript `aktivismus` (1.12.4), im Repo seit 30.11.2026.
-- **20.2** Reiter in der App (1.12.5).
+- **20.2** Reiter in der App (1.12.5), im Repo seit 30.11.2026.
 - **20.3** Abschluss: Prüfung, Plan in `docs/STAND.md` einarbeiten, diese Datei löschen.
 - Später (eigene Schritte, wenn die Person sie festlegt): weitere Unterreiter im Reiter Aktivismus.
 
