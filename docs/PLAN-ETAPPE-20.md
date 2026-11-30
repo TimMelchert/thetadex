@@ -64,7 +64,8 @@ An das Sheet gebunden (Erweiterungen → Apps Script), Datei `apps-script/aktivi
 - Aktionen: `ping`; `uploadplan` (alle Zeilen außer `verworfen`, mit Fehlern je Zeile);
   `upload_gepostet` (`id`, `gepostet_am` leer = wieder offen, `link`; schreibt nur M und N);
   `upload_speichern` (Plan-Felder einer Zeile ändern oder eine neue Zeile mit `id` `app-…` anlegen; setzt O = `thetadex`; schützt Texte mit `bereinigeText_`/`bereinigeLang_`).
-- Gegen Überschreiben: `upload_speichern` schickt die Plan-Felder mit, wie sie beim Laden waren. Sind sie im Sheet inzwischen anders (das andere Projekt hat geändert), speichert das Skript nicht und meldet „Inzwischen geändert“.
+- Gegen Überschreiben: `uploadplan` liefert je Beitrag einen Fingerabdruck `stand` der Spalten A bis L. `upload_speichern` schickt ihn mit. Sind die Plan-Felder im Sheet inzwischen anders (das andere Projekt hat geändert), speichert das Skript nicht und meldet „Inzwischen geändert“.
+- `upload_gepostet` lehnt ein Datum in der Zukunft ab (wie Fund 1 der Prüfung zu Etappe 14). `uploadplan` liefert auch `heute` (Zeitzone des Skripts), damit „Überfällig“ in der App richtig rechnet.
 - `einrichten` legt das Blatt `uploadplan` mit Kopfzeile an, falls es fehlt (vorhandene Spalten bleiben, fehlende kommen ans Ende).
 - Kein Drive-Zugriff nötig (das Skript liest nur sein Sheet).
 
@@ -91,7 +92,7 @@ An das Sheet gebunden (Erweiterungen → Apps Script), Datei `apps-script/aktivi
 ## 7. Schritte
 
 - **20.0** Dieser Plan (1.12.0; Nachbesserungen 1.12.1 bis 1.12.3). Anleitung für das andere Projekt und `00-LIESMICH` liegen im Drive-Ordner (nicht im Repo).
-- **20.1** Skript `aktivismus` (1.12.4).
+- **20.1** Skript `aktivismus` (1.12.4), im Repo seit 30.11.2026.
 - **20.2** Reiter in der App (1.12.5).
 - **20.3** Abschluss: Prüfung, Plan in `docs/STAND.md` einarbeiten, diese Datei löschen.
 - Später (eigene Schritte, wenn die Person sie festlegt): weitere Unterreiter im Reiter Aktivismus.
