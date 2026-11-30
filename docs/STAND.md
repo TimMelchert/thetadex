@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.12.3** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.12.4** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -25,7 +25,7 @@ Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); a
 - Etappe 17 „Bingo“ (1.9.x) ist fertig (26.11.2026): Jahres-Vorsatz-Bingo als Unterreiter im Reiter Projekte, Bilder klein im Sheet, laufendes Jahr im Gerät. Festlegungen in 4 („Projekte“, Unterpunkt „Bingo“), Prüfung `pruefung/etappe-17-bingo-bericht.md` in den Projektdateien.
 - Etappe 18 „Widget“ (1.10.x) ist geplant: Plan `docs/PLAN-ETAPPE-18.md` (eigene kleine Android-App mit Widget und Overlay am Abend, Skripte melden nur ja/nein und eine Zahl). Schritt 18.1 (Aktion `widget` in den Skripten Tracking und Finanzen) ist gebaut, nächster Schritt: 18.2 (Widget-App).
 - Etappe 19 „Bollerwagen“ ist noch offen (Nummer frei gehalten, Hinweis der Person, 29.11.2026).
-- Etappe 20 „Aktivismus“ (1.12.x) ist geplant: Plan `docs/PLAN-ETAPPE-20.md` (Reiter Aktivismus, zuerst Uploadplan für Instagram und LinkedIn; Plan und Texte schreibt ein anderes Claude-Projekt der Person über die Google-Sheets-Anbindung direkt ins eigene Sheet „Aktivismus“). Nächster Schritt: 20.1 (Skript).
+- Etappe 20 „Aktivismus“ (1.12.x) ist geplant: Plan `docs/PLAN-ETAPPE-20.md` (Reiter Aktivismus, zuerst Uploadplan für Instagram und LinkedIn; Plan und Texte schreibt ein anderes Claude-Projekt der Person über die Google-Sheets-Anbindung direkt ins eigene Sheet „Aktivismus“). Schritt 20.1 (Skript `aktivismus`, 1.12.4) ist im Repo. Nächster Schritt: 20.2 (Reiter in der App).
 
 Inhalt: 1 Arbeitsregeln · 2 Aufbau · 3 Aktueller Stand und Offen · 4 Festlegungen je Bereich · 5 Technik-Merkzettel ·
 6 Dateiübersicht · 7 Pläne · 8 Geschichte (Verweis auf `docs/GESCHICHTE.md`)
@@ -235,6 +235,7 @@ unter „Info“ die Version prüfen.
   | DSA und DnD | `apps-script/dsa/Code.gs` | neues Sheet „DSA“ (ab Etappe 6), Bögen per Link lesbar |
   | Döner | `apps-script/doener/Code.gs` | neues Sheet „Döner“ (ab Etappe 1), öffentlich lesen und bewerten |
   | Visitenkarte | `apps-script/karte/Code.gs` | neues Sheet „Visitenkarte“ (ab Etappe 10), je Karte per Link lesbar, eigenes Passwort `KARTE_PIN` |
+  | Aktivismus | `apps-script/aktivismus/Code.gs` | neues Sheet „Aktivismus“ (ab Etappe 20), nur die Person; Blatt `uploadplan`, Spalten A bis L schreibt ein anderes Claude-Projekt der Person direkt |
 - **Warum eigene Sheets statt einem:** Die Sheets sind nach „Wer darf das sehen?“ getrennt. Ein Fehler in der Freigabe
   eines Bogens, beim öffentlichen Bewerten oder im Partner-Zugang kann so nie Besitz, Tracking oder Finanzen verraten.
 - Aufruf per POST mit JSON als `text/plain`. Das Feld für die Aktion heißt `action` (wie im bestehenden Finanz-Skript).
@@ -302,7 +303,7 @@ unter „Info“ die Version prüfen.
   Die gültigen Regeln je Bereich stehen in Abschnitt 4. Bei Widerspruch gilt Abschnitt 4.
 ### 3.2 Offen
 
-- Alle sechs Skripte sind im Editor auf dem Stand des Repos (eingefügt und bereitgestellt nach 0.8.4, 1.11.2026). `finanzen` ist seit 9.2 (1.1.4) auf dem Stand des Repos; ab 1.3.16 neue Fassung (feste Einnahmen, Aktion `buchungen`, Vermögensverlauf) einfügen und als neue Version bereitstellen. Ab 1.3.26 wieder neue Fassung (Zwischenspeicher, Spalte `monate`) einfügen und als neue Version bereitstellen. `leben`: ab 1.3.25 neue Fassung (Spalte `unklar`) einfügen, `einrichten` ausführen, als neue Version bereitstellen. Ab 1.3.30: `karte` und `gemeinsam` neue Fassung einfügen und als neue Version bereitstellen (erst nachdem 1.3.29 auf den Geräten ist). Ab 1.5.3: `leben` neue Fassung (Herbarium) einfügen, `einrichten` ausführen, als neue Version bereitstellen. Ab 1.5.8: `leben` wieder neue Fassung einfügen und als neue Version bereitstellen (kein `einrichten` nötig). Ab 1.6.0: `gemeinsam` neue Fassung (Bucket List) einfügen, `einrichten` ausführen, als neue Version bereitstellen. Ab 1.7.0: `leben` neue Fassung (Packlisten, Spalte `nutzungen`) einfügen, `einrichten` ausführen, als neue Version bereitstellen. Ab 1.6.2: `gemeinsam` wieder neue Fassung (Spalte `liste`) einfügen, `einrichten` ausführen, als neue Version bereitstellen. Ab 1.8.0: `gemeinsam` neue Fassung (Projekte) einfügen, `einrichten` ausführen, als neue Version bereitstellen. Ab 1.8.3: `gemeinsam` wieder neue Fassung (Partner*in schreibt in Uni und Bucket List) einfügen und als neue Version bereitstellen (kein `einrichten` nötig). Ab 1.9.0: `gemeinsam` neue Fassung (Bingo) einfügen, `einrichten` ausführen, als neue Version bereitstellen.
+- Alle sechs Skripte sind im Editor auf dem Stand des Repos (eingefügt und bereitgestellt nach 0.8.4, 1.11.2026). `finanzen` ist seit 9.2 (1.1.4) auf dem Stand des Repos; ab 1.3.16 neue Fassung (feste Einnahmen, Aktion `buchungen`, Vermögensverlauf) einfügen und als neue Version bereitstellen. Ab 1.3.26 wieder neue Fassung (Zwischenspeicher, Spalte `monate`) einfügen und als neue Version bereitstellen. `leben`: ab 1.3.25 neue Fassung (Spalte `unklar`) einfügen, `einrichten` ausführen, als neue Version bereitstellen. Ab 1.3.30: `karte` und `gemeinsam` neue Fassung einfügen und als neue Version bereitstellen (erst nachdem 1.3.29 auf den Geräten ist). Ab 1.5.3: `leben` neue Fassung (Herbarium) einfügen, `einrichten` ausführen, als neue Version bereitstellen. Ab 1.5.8: `leben` wieder neue Fassung einfügen und als neue Version bereitstellen (kein `einrichten` nötig). Ab 1.6.0: `gemeinsam` neue Fassung (Bucket List) einfügen, `einrichten` ausführen, als neue Version bereitstellen. Ab 1.7.0: `leben` neue Fassung (Packlisten, Spalte `nutzungen`) einfügen, `einrichten` ausführen, als neue Version bereitstellen. Ab 1.6.2: `gemeinsam` wieder neue Fassung (Spalte `liste`) einfügen, `einrichten` ausführen, als neue Version bereitstellen. Ab 1.8.0: `gemeinsam` neue Fassung (Projekte) einfügen, `einrichten` ausführen, als neue Version bereitstellen. Ab 1.8.3: `gemeinsam` wieder neue Fassung (Partner*in schreibt in Uni und Bucket List) einfügen und als neue Version bereitstellen (kein `einrichten` nötig). Ab 1.9.0: `gemeinsam` neue Fassung (Bingo) einfügen, `einrichten` ausführen, als neue Version bereitstellen. Ab 1.12.4: neues Skript `aktivismus` im Sheet „Aktivismus“ einfügen, `APP_PIN` setzen, `einrichten` ausführen, als Web-App bereitstellen (Adresse kommt in 20.2 in die Einstellungen).
 - **ToDo für die Person:** Beträge für feste Zwecke im Finanz-Sheet, Blatt `Einstellungen`, Spalte D (`betrag`) eintragen. Die Auswertung zeigt daraus „Feste Ausgaben“ (bezahlt, wenn im Monat eine Ausgabe mit diesem Zweck gebucht ist) und ab 1.3.14 „Feste Einnahmen“ (Zweck, dessen Kategorie es nur bei den Einnahmen gibt, zum Beispiel Job).
 
 ---
@@ -701,3 +702,4 @@ Letzte Versionen:
 - **1.12.1** Nachbesserung zu 20.0: Datei des anderen Projekts nur mit neuen und geänderten Beiträgen.
 - **1.12.2** Nachbesserung zu 20.0: gemeinsames Sheet statt Dateien (Google-Sheets-Anbindung).
 - **1.12.3** Nachbesserung zu 20.0: eine Zeile je Kanal, Hashtag-Regel für LinkedIn, Anleitung als lebendes Google Doc, Farbe bestätigt.
+- **1.12.4** Schritt 20.1: Skript `aktivismus` (`uploadplan`, `upload_gepostet`, `upload_speichern`).
