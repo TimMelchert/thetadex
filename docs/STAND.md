@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.12.1** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.12.2** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -25,7 +25,7 @@ Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); a
 - Etappe 17 „Bingo“ (1.9.x) ist fertig (26.11.2026): Jahres-Vorsatz-Bingo als Unterreiter im Reiter Projekte, Bilder klein im Sheet, laufendes Jahr im Gerät. Festlegungen in 4 („Projekte“, Unterpunkt „Bingo“), Prüfung `pruefung/etappe-17-bingo-bericht.md` in den Projektdateien.
 - Etappe 18 „Widget“ (1.10.x) ist geplant: Plan `docs/PLAN-ETAPPE-18.md` (eigene kleine Android-App mit Widget und Overlay am Abend, Skripte melden nur ja/nein und eine Zahl). Schritt 18.1 (Aktion `widget` in den Skripten Tracking und Finanzen) ist gebaut, nächster Schritt: 18.2 (Widget-App).
 - Etappe 19 „Bollerwagen“ ist noch offen (Nummer frei gehalten, Hinweis der Person, 29.11.2026).
-- Etappe 20 „Aktivismus“ (1.12.x) ist geplant: Plan `docs/PLAN-ETAPPE-20.md` (Reiter Aktivismus, zuerst Uploadplan für Instagram und LinkedIn; Plan und Texte kommen aus einem anderen Claude-Projekt der Person über einen Drive-Ordner und ein eigenes Sheet „Aktivismus“). Nächster Schritt: 20.1 (Skript).
+- Etappe 20 „Aktivismus“ (1.12.x) ist geplant: Plan `docs/PLAN-ETAPPE-20.md` (Reiter Aktivismus, zuerst Uploadplan für Instagram und LinkedIn; Plan und Texte schreibt ein anderes Claude-Projekt der Person über die Google-Sheets-Anbindung direkt ins eigene Sheet „Aktivismus“). Nächster Schritt: 20.1 (Skript).
 
 Inhalt: 1 Arbeitsregeln · 2 Aufbau · 3 Aktueller Stand und Offen · 4 Festlegungen je Bereich · 5 Technik-Merkzettel ·
 6 Dateiübersicht · 7 Pläne · 8 Geschichte (Verweis auf `docs/GESCHICHTE.md`)
@@ -699,3 +699,4 @@ Letzte Versionen:
 - **1.10.2** Schritt 14.4: Abschluss Etappe 14 „Bucket List“: Prüfung, Plan in 4 eingearbeitet und gelöscht.
 - **1.12.0** Schritt 20.0: Plan Etappe 20 „Aktivismus“ (Uploadplan).
 - **1.12.1** Nachbesserung zu 20.0: Datei des anderen Projekts nur mit neuen und geänderten Beiträgen.
+- **1.12.2** Nachbesserung zu 20.0: gemeinsames Sheet statt Dateien (Google-Sheets-Anbindung).
