@@ -1,5 +1,8 @@
 // Reiter Aktivismus (Etappe 20, docs/PLAN-ETAPPE-20.md, Schritt 20.2). Nur die Person.
 // Unterreiter „Uploadplan“: geplante Beiträge für Instagram und LinkedIn aus dem Sheet „Aktivismus“ (Blatt „uploadplan“).
+// Ab 1.12.6 als Board (Wunsch der Person, 3.12.2026): Spalten Idee, Entwurf, Fertig, Geplant, Gepostet.
+// Am PC alle Spalten nebeneinander, am Handy eine Spalte mit Knöpfen darüber (Wischen wechselt die Spalte).
+// Den Status ändert sonst das andere Projekt; hier geht es mit „Zurück“, „Weiter“ oder der Auswahl (schreibt die Spalte status).
 // Plan und Captions schreibt ein anderes Claude-Projekt der Person direkt ins Sheet. Hier wird vor allem gelesen,
 // kopiert und „gepostet“ markiert (Spalten gepostet_am und link). Bearbeiten und Neu anlegen gehen auch, sind aber die Ausnahme.
 // Daten aus dem Skript „aktivismus“, nur im Arbeitsspeicher (nichts im Gerät).
@@ -10,12 +13,13 @@ import { zeigeGespeichert } from '../ui/overlay.js';
 
 // Zuletzt geladene Daten { beitraege, fehler, heute, zuViele }, nur im Arbeitsspeicher
 let daten = null;
-// Aufgeklappter Beitrag (id) oder null
-let offenId = null;
+// Am Handy sichtbare Spalte des Boards
+let spalteWahl = 'idee';
 // Filter Kanal: '' = alle, sonst 'instagram' oder 'linkedin'
 let kanalWahl = '';
-// Liste „Gepostet“ aufgeklappt?
-let gepostetOffen = false;
+// Spalte „Gepostet“: alle zeigen statt nur die neuesten
+let alleGepostet = false;
+const GEPOSTET_ANFANG = 10;
 
 const KANAELE = [{ wert: 'instagram', text: 'Instagram' }, { wert: 'linkedin', text: 'LinkedIn' }];
 const ARTEN = [
@@ -27,6 +31,10 @@ const STATUS = [
     { wert: 'geplant', text: 'Geplant' }, { wert: 'verworfen', text: 'Verworfen' }
 ];
 // Grenzen wie im Skript (apps-script/aktivismus/Code.gs, MAX_)
+// Spalten des Boards: die offenen nach Status, dazu „Gepostet“ (kommt aus gepostet_am, kein Status)
+const OFFEN = ['idee', 'entwurf', 'fertig', 'geplant'];
+const SPALTEN = [...OFFEN.map((s) => ({ id: s, text: STATUS.find((x) => x.wert === s).text })), { id: 'gepostet', text: 'Gepostet' }];
+const PLAN_FELDER = ['datum', 'uhrzeit', 'kanal', 'art', 'titel', 'caption', 'hashtags', 'status', 'serie', 'text_datei', 'notiz'];
 const MAX = { titel: 100, caption: 3000, hashtags: 500, serie: 60, text_datei: 120, notiz: 1000, link: 300 };
 
 const wort = (liste, wert) => (liste.find((x) => x.wert === wert) || {}).text || wert;
@@ -36,23 +44,23 @@ const istDoppelt = (b) => kanaele(b).length > 1;
 const heuteText = () => (daten && /^\d{4}-\d{2}-\d{2}$/.test(daten.heute) ? daten.heute : heute());
 const zeitpunkt = (b) => (b.datum || '') + ' ' + (b.uhrzeit || '99:99');
 
-// Die vier Listen (Plan 5): Überfällig, Geplant, Ohne Termin, Gepostet
-function gruppen() {
+const spalteVon = (b) => (b.gepostet_am ? 'gepostet' : b.status);
+const istUeberfaellig = (b) => !b.gepostet_am && Boolean(b.datum) && b.datum < heuteText();
+
+// Beiträge je Spalte. Offene: nach Datum und Uhrzeit, ohne Termin zuletzt. Gepostet: neueste oben.
+function spalten() {
     const alle = (daten ? daten.beitraege : []).filter((b) => !kanalWahl || kanaele(b).includes(kanalWahl));
-    const h = heuteText();
-    const offen = alle.filter((b) => !b.gepostet_am);
-    const nachZeit = (a, b) => zeitpunkt(a).localeCompare(zeitpunkt(b)) || vergleiche(a.titel, b.titel);
-    return {
-        ueberfaellig: offen.filter((b) => b.datum && b.datum < h).sort(nachZeit),
-        geplant: offen.filter((b) => b.datum && b.datum >= h).sort(nachZeit),
-        ohne: offen.filter((b) => !b.datum).sort((a, b) => vergleiche(a.titel, b.titel)),
-        gepostet: alle.filter((b) => b.gepostet_am)
-            .sort((a, b) => b.gepostet_am.localeCompare(a.gepostet_am) || zeitpunkt(b).localeCompare(zeitpunkt(a)))
-    };
+    const nachZeit = (a, b) => (a.datum ? zeitpunkt(a) : '9999').localeCompare(b.datum ? zeitpunkt(b) : '9999') || vergleiche(a.titel, b.titel);
+    const nachPost = (a, b) => b.gepostet_am.localeCompare(a.gepostet_am) || zeitpunkt(b).localeCompare(zeitpunkt(a));
+    const s = {};
+    SPALTEN.forEach((sp) => {
+        s[sp.id] = alle.filter((b) => spalteVon(b) === sp.id).sort(sp.id === 'gepostet' ? nachPost : nachZeit);
+    });
+    return s;
 }
 
 export function render(container, ctx) {
-    const dialog = el('dialog', { class: 'besitz-dialog', attrs: { 'aria-labelledby': 'akt-dialog-titel' } });
+    const dialog = el('dialog', { class: 'besitz-dialog akt-dialog', attrs: { 'aria-labelledby': 'akt-dialog-titel' } });
     let sendet = false; // gegen doppeltes Senden durch mehrfaches Tippen
 
     function oeffneDialog(titel, inhalt) {
@@ -108,10 +116,9 @@ export function render(container, ctx) {
             if (!antwort || !antwort.ok) return;
             b.gepostet_am = antwort.gepostet_am || '';
             b.link = antwort.link || '';
-            offenId = am ? null : b.id;
             dialog.close();
             zeigeGespeichert(am ? 'Gepostet' : 'Wieder offen', b.titel);
-            zeigeListe();
+            zeigeBoard();
         }
 
         oeffneDialog('Gepostet', [
@@ -178,10 +185,9 @@ export function render(container, ctx) {
             neu.titel = neu.titel.trim();
             if (b) daten.beitraege = daten.beitraege.filter((x) => x.id !== b.id);
             if (neu.status !== 'verworfen') daten.beitraege.push(neu);
-            offenId = neu.status !== 'verworfen' ? neu.id : null;
             dialog.close();
             zeigeGespeichert(neu.status === 'verworfen' ? 'Verworfen' : (b ? 'Geändert' : 'Gespeichert'), neu.titel);
-            zeigeListe();
+            zeigeBoard();
         }
 
         const label = (text, id) => el('label', { text, attrs: { for: id } });
@@ -206,37 +212,103 @@ export function render(container, ctx) {
         f.titel.focus();
     }
 
+    // --- Status ändern: schickt alle Plan-Felder wie geladen, nur mit neuem Status (Schutz über „stand“) ---
+    async function setzeStatus(b, neu, status, knoepfe) {
+        const werte = { id: b.id, stand: b.stand };
+        PLAN_FELDER.forEach((n) => { werte[n] = b[n] || ''; });
+        werte.status = neu;
+        const antwort = await senden(status, knoepfe, 'upload_speichern', werte);
+        if (!antwort || !antwort.ok) return;
+        b.status = neu;
+        b.stand = antwort.stand;
+        b.geaendert_von = 'thetadex';
+        if (neu === 'verworfen') daten.beitraege = daten.beitraege.filter((x) => x.id !== b.id);
+        else if (spalteVon(b) !== 'gepostet') spalteWahl = neu;
+        dialog.close();
+        zeigeGespeichert(wort(STATUS, neu), b.titel);
+        zeigeBoard();
+    }
+
     // --- Caption kopieren: Caption, Leerzeile, Hashtags ---
-    const listeStatus = el('p', { class: 'meldung akt-status', attrs: { role: 'status', 'aria-live': 'polite' } });
-    async function kopiere(b, knopf) {
+    async function kopiere(b, knopf, status) {
         const text = [b.caption, b.hashtags].filter((t) => t && t.trim()).join('\n\n');
         try {
             await navigator.clipboard.writeText(text);
             knopf.textContent = 'Kopiert ✓';
             setTimeout(() => { knopf.textContent = 'Caption kopieren'; }, 2000);
-            listeStatus.textContent = '';
+            status.textContent = '';
         } catch (e) {
-            listeStatus.textContent = 'Kopieren ging nicht. Bitte die Caption unten markieren und kopieren.';
+            status.textContent = 'Kopieren ging nicht. Bitte die Caption unten markieren und kopieren.';
         }
     }
 
-    // --- Ein aufgeklappter Beitrag ---
-    function inhalt(b) {
-        const teile = [];
+    const termin = (b) => (b.datum ? datumText(b.datum) + (b.uhrzeit ? ', ' + b.uhrzeit : '') : 'ohne Termin');
+    const symbole = (b) => el('span', { class: 'akt-kanaele' }, kanaele(b).map((k) => el('img', {
+        class: 'akt-kanal', attrs: { src: 'icons/social/' + k + '.svg', alt: wort(KANAELE, k), title: wort(KANAELE, k), width: 24, height: 24 }
+    })));
+
+    // --- Ein Beitrag im Fenster: Status verschieben, Caption kopieren, Gepostet, Bearbeiten, alle Texte ---
+    function zeigeBeitrag(b) {
+        const status = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' } });
+        const gepostet = Boolean(b.gepostet_am);
+        const i = OFFEN.indexOf(b.status);
+        // Zurück: einen Status früher; bei Gepostet = wieder offen. Weiter: einen Status später; nach „Geplant“ kommt „Gepostet“.
+        const zurueck = el('button', {
+            class: 'knopf knopf-zweit', text: '← ' + (gepostet ? 'Wieder offen' : (i > 0 ? wort(STATUS, OFFEN[i - 1]) : 'Zurück')),
+            attrs: { type: 'button', disabled: !gepostet && i <= 0 }
+        });
+        const weiter = el('button', {
+            class: 'knopf knopf-bereich', text: (gepostet ? 'Weiter' : (i >= 0 && i < OFFEN.length - 1 ? wort(STATUS, OFFEN[i + 1]) : 'Gepostet')) + ' →',
+            attrs: { type: 'button', disabled: gepostet }
+        });
+        const wahl = el('select', { attrs: { id: 'akt-b-status' } }, STATUS.map((o) => el('option', { text: o.text, attrs: { value: o.wert } })));
+        if (!STATUS.some((o) => o.wert === b.status)) wahl.prepend(el('option', { text: b.status, attrs: { value: b.status } }));
+        wahl.value = b.status;
+        const knoepfe = [zurueck, weiter, wahl];
+        zurueck.addEventListener('click', async () => {
+            if (!gepostet) { setzeStatus(b, OFFEN[i - 1], status, knoepfe); return; }
+            const antwort = await senden(status, knoepfe, 'upload_gepostet', { id: b.id, gepostet_am: '', link: '' });
+            if (!antwort || !antwort.ok) return;
+            b.gepostet_am = '';
+            b.link = '';
+            spalteWahl = b.status;
+            dialog.close();
+            zeigeGespeichert('Wieder offen', b.titel);
+            zeigeBoard();
+        });
+        weiter.addEventListener('click', () => {
+            if (i >= 0 && i < OFFEN.length - 1) setzeStatus(b, OFFEN[i + 1], status, knoepfe);
+            else zeigeGepostet(b);
+        });
+        wahl.addEventListener('change', () => {
+            const neu = wahl.value;
+            if (neu === b.status) return;
+            if (neu === 'verworfen' && !confirm('„' + b.titel + '“ verwerfen? Die App zeigt ihn dann nicht mehr (im Sheet bleibt er).')) { wahl.value = b.status; return; }
+            setzeStatus(b, neu, status, knoepfe).then(() => { if (dialog.open) wahl.value = b.status; });
+        });
+
+        const teile = [
+            el('p', { class: 'akt-meta' }, [symbole(b), el('span', { class: 'leise', text: [termin(b), wort(ARTEN, b.art), wort(STATUS, b.status)].join(' · ') })])
+        ];
+        if (istUeberfaellig(b)) teile.push(el('p', { class: 'meldung akt-rot', text: 'Überfällig: Der Termin ist vorbei und der Beitrag ist noch nicht gepostet.' }));
         if (istDoppelt(b)) {
             teile.push(el('p', { class: 'meldung akt-hinweis', text: 'Diese Zeile gilt für beide Kanäle. Bitte im anderen Projekt in zwei Zeilen aufteilen (eine je Kanal), denn die Captions sind verschieden.' }));
         }
-        const knoepfe = [];
+        teile.push(
+            knoepfeReihe([zurueck, weiter]),
+            el('div', { class: 'akt-status-wahl' }, [el('label', { text: 'Status', attrs: { for: 'akt-b-status' } }), wahl])
+        );
+        const unten = [];
         if (b.caption || b.hashtags) {
             const k = el('button', { class: 'knopf knopf-bereich', text: 'Caption kopieren', attrs: { type: 'button' } });
-            k.addEventListener('click', () => kopiere(b, k));
-            knoepfe.push(k);
+            k.addEventListener('click', () => kopiere(b, k, status));
+            unten.push(k);
         }
-        knoepfe.push(
-            el('button', { class: 'knopf knopf-zweit', text: b.gepostet_am ? 'Gepostet ändern' : 'Gepostet', attrs: { type: 'button' }, on: { click: () => zeigeGepostet(b) } }),
+        unten.push(
+            el('button', { class: 'knopf knopf-zweit', text: gepostet ? 'Gepostet ändern' : 'Gepostet', attrs: { type: 'button' }, on: { click: () => zeigeGepostet(b) } }),
             el('button', { class: 'knopf knopf-zweit', text: 'Bearbeiten', attrs: { type: 'button' }, on: { click: () => zeigeForm(b) } })
         );
-        teile.push(knoepfeReihe(knoepfe));
+        teile.push(knoepfeReihe(unten), status);
         const absatz = (titel, text, klasse) => (text ? [el('h3', { class: 'akt-feld', text: titel }), el('p', { class: klasse || 'einkauf-notiz', text })] : []);
         teile.push(
             ...absatz('Caption', b.caption),
@@ -246,7 +318,7 @@ export function render(container, ctx) {
             ...absatz('Textdatei', b.text_datei, '')
         );
         if (!b.caption) teile.push(el('p', { class: 'leise', text: 'Noch keine Caption.' }));
-        if (b.gepostet_am) {
+        if (gepostet) {
             const url = b.link ? sichereUrl(b.link) : null;
             teile.push(el('p', { class: 'leise' }, [
                 el('span', { text: 'Gepostet am ' + datumText(b.gepostet_am) }),
@@ -255,34 +327,25 @@ export function render(container, ctx) {
             ]));
         }
         if (b.geaendert_von === 'thetadex') teile.push(el('p', { class: 'leise', text: 'Zuletzt in Thetadex geändert.' }));
-        return el('div', { class: 'einkauf-rezept-inhalt' }, teile);
+        oeffneDialog(b.titel, teile);
+        weiter.disabled ? zurueck.focus() : weiter.focus();
     }
 
-    // Eine Zeile: Kanal-Symbol, Titel, darunter Datum, Uhrzeit, Art, Status
-    function zeile(b) {
-        const istOffen = offenId === b.id;
-        const termin = b.datum ? datumText(b.datum) + (b.uhrzeit ? ', ' + b.uhrzeit : '') : '';
-        const klein = [termin, wort(ARTEN, b.art), wort(STATUS, b.status)].filter(Boolean).join(' · ');
-        const symbole = el('span', { class: 'akt-kanaele' }, kanaele(b).map((k) => el('img', {
-            class: 'akt-kanal', attrs: { src: 'icons/social/' + k + '.svg', alt: wort(KANAELE, k), title: wort(KANAELE, k), width: 24, height: 24 }
-        })));
-        return el('li', { class: 'einkauf-zeile einkauf-lm einkauf-rezept akt-zeile' + (istOffen ? ' ist-offen' : '') }, [
-            el('button', {
-                class: 'einkauf-lm-wahl akt-wahl', attrs: { type: 'button', 'aria-expanded': istOffen ? 'true' : 'false' },
-                on: { click: () => { offenId = istOffen ? null : b.id; zeigeListe(); } }
-            }, [
-                symbole,
-                el('span', { class: 'akt-text' }, [
-                    el('span', { class: 'einkauf-lm-name' }, [
-                        el('span', { class: 'einkauf-pfeil', text: istOffen ? '▾ ' : '▸ ', attrs: { 'aria-hidden': 'true' } }),
-                        el('span', { text: b.titel }),
-                        istDoppelt(b) ? el('span', { class: 'akt-warn', text: ' ⚠', attrs: { title: 'Zeile für beide Kanäle', 'aria-label': 'Zeile für beide Kanäle' } }) : null
-                    ]),
-                    el('span', { class: 'leise einkauf-klein', text: klein })
-                ])
+    // Eine Karte: Kanal-Symbol und Art, Titel, Termin. Überfällig mit rotem Rand.
+    function karte(b) {
+        const rot = istUeberfaellig(b);
+        return el('li', {}, [el('button', {
+            class: 'akt-karte' + (rot ? ' ist-ueberfaellig' : ''), attrs: { type: 'button' },
+            on: { click: () => zeigeBeitrag(b) }
+        }, [
+            el('span', { class: 'akt-karte-kopf' }, [
+                symbole(b),
+                el('span', { class: 'leise', text: wort(ARTEN, b.art) }),
+                istDoppelt(b) ? el('span', { class: 'akt-warn', text: '⚠', attrs: { title: 'Zeile für beide Kanäle', 'aria-label': 'Zeile für beide Kanäle' } }) : null
             ]),
-            istOffen ? inhalt(b) : null
-        ]);
+            el('span', { class: 'akt-karte-titel', text: b.titel }),
+            el('span', { class: 'leise akt-karte-zeit', text: (rot ? 'Überfällig · ' : '') + (b.gepostet_am ? 'gepostet ' + datumText(b.gepostet_am) : termin(b)) })
+        ])]);
     }
 
     // --- Filter Kanal ---
@@ -292,43 +355,49 @@ export function render(container, ctx) {
         [{ wert: '', text: 'Alle' }, ...KANAELE].forEach((k) => filterLeiste.append(el('button', {
             class: 'ansicht', text: k.text,
             attrs: { type: 'button', 'aria-pressed': kanalWahl === k.wert ? 'true' : 'false' },
-            on: { click: () => { kanalWahl = k.wert; zeigeListe(); } }
+            on: { click: () => { kanalWahl = k.wert; zeigeBoard(); } }
         })));
     }
 
-    // --- Listen ---
-    const listeBox = el('div', { class: 'akt-liste' });
-    function zeigeListe() {
-        leeren(listeBox);
+    // --- Board ---
+    const spaltenWahl = el('div', { class: 'ansichten akt-spalten-wahl', attrs: { role: 'group', 'aria-label': 'Spalte' } });
+    const board = el('div', { class: 'akt-board' });
+    const unterBoard = el('div', { class: 'akt-unten' });
+    function zeigeBoard() {
         zeigeFilter();
-        if (!daten) return;
-        if (offenId && !daten.beitraege.some((b) => b.id === offenId)) offenId = null;
-        const g = gruppen();
-        const kopf = (titel, anzahl, extra) => el('h2', { class: 'besitz-ort' + (extra ? ' ' + extra : '') }, [
-            el('span', { text: titel }), el('span', { class: 'besitz-zahl', text: String(anzahl) })
-        ]);
-        const liste = (beitraege) => el('ul', { class: 'einkauf-liste' }, beitraege.map(zeile));
-
-        if (g.ueberfaellig.length) listeBox.append(kopf('Überfällig', g.ueberfaellig.length, 'akt-ueberfaellig'), liste(g.ueberfaellig));
-        listeBox.append(kopf('Geplant', g.geplant.length),
-            g.geplant.length ? liste(g.geplant) : el('p', { class: 'leise', text: 'Nichts mit Termin geplant.' }));
-        if (g.ohne.length) listeBox.append(kopf('Ohne Termin', g.ohne.length), liste(g.ohne));
-
-        // „Gepostet“: neueste oben, eingeklappt
-        const auf = el('button', {
-            class: 'akt-auf', attrs: { type: 'button', 'aria-expanded': gepostetOffen ? 'true' : 'false' },
-            on: { click: () => { gepostetOffen = !gepostetOffen; zeigeListe(); } }
-        }, [
-            el('span', { text: (gepostetOffen ? '▾ ' : '▸ ') + 'Gepostet' }),
-            el('span', { class: 'besitz-zahl', text: String(g.gepostet.length) })
-        ]);
-        listeBox.append(el('h2', { class: 'besitz-ort akt-gepostet' }, [auf]));
-        if (gepostetOffen) listeBox.append(g.gepostet.length ? liste(g.gepostet) : el('p', { class: 'leise', text: 'Noch nichts gepostet.' }));
+        leeren(spaltenWahl);
+        leeren(board);
+        leeren(unterBoard);
+        if (!daten) { spaltenWahl.hidden = true; return; }
+        spaltenWahl.hidden = false;
+        const s = spalten();
+        SPALTEN.forEach((sp) => spaltenWahl.append(el('button', {
+            class: 'ansicht',
+            attrs: { type: 'button', 'aria-pressed': spalteWahl === sp.id ? 'true' : 'false' },
+            on: { click: () => { spalteWahl = sp.id; zeigeBoard(); } }
+        }, [el('span', { text: sp.text }), el('span', { class: 'akt-wahl-zahl', text: String(s[sp.id].length) })])));
+        SPALTEN.forEach((sp) => {
+            let liste = s[sp.id];
+            const mehr = sp.id === 'gepostet' && !alleGepostet && liste.length > GEPOSTET_ANFANG;
+            if (mehr) liste = liste.slice(0, GEPOSTET_ANFANG);
+            const rot = liste.filter(istUeberfaellig).length;
+            board.append(el('section', { class: 'akt-spalte' + (spalteWahl === sp.id ? ' ist-gewaehlt' : ''), attrs: { 'aria-labelledby': 'akt-sp-' + sp.id } }, [
+                el('h2', { class: 'besitz-ort akt-spalte-kopf', attrs: { id: 'akt-sp-' + sp.id } }, [
+                    el('span', { text: sp.text }),
+                    el('span', { class: 'besitz-zahl', text: String(s[sp.id].length) + (rot ? ' · ' + rot + ' überfällig' : '') })
+                ]),
+                liste.length ? el('ul', { class: 'akt-karten' }, liste.map(karte)) : el('p', { class: 'leise', text: 'Leer.' }),
+                mehr ? el('button', {
+                    class: 'knopf knopf-zweit akt-mehr', text: 'Alle zeigen (' + s[sp.id].length + ')', attrs: { type: 'button' },
+                    on: { click: () => { alleGepostet = true; zeigeBoard(); } }
+                }) : null
+            ]));
+        });
 
         // Fehler im Plan: Zeilen, die das Skript nicht lesen konnte, mit Grund (nicht still weglassen)
         if (daten.fehler.length) {
-            listeBox.append(
-                kopf('Fehler im Plan', daten.fehler.length, 'akt-fehler-kopf'),
+            unterBoard.append(
+                el('h2', { class: 'besitz-ort akt-fehler-kopf' }, [el('span', { text: 'Fehler im Plan' }), el('span', { class: 'besitz-zahl', text: String(daten.fehler.length) })]),
                 el('p', { class: 'leise', text: 'Diese Zeilen im Sheet „Aktivismus“ zeigt die App nicht. Bitte im anderen Projekt oder im Sheet berichtigen.' }),
                 el('ul', { class: 'akt-fehler' }, daten.fehler.map((f) => el('li', {}, [
                     el('strong', { text: 'Zeile ' + f.zeile + (f.titel ? ': ' + f.titel : (f.id ? ': ' + f.id : '')) }),
@@ -336,8 +405,24 @@ export function render(container, ctx) {
                 ])))
             );
         }
-        if (daten.zuViele) listeBox.append(el('p', { class: 'meldung', text: 'Der Plan hat mehr als 2000 Zeilen. Die App zeigt nur die ersten 2000.' }));
+        if (daten.zuViele) unterBoard.append(el('p', { class: 'meldung', text: 'Der Plan hat mehr als 2000 Zeilen. Die App zeigt nur die ersten 2000.' }));
     }
+
+    // Am Handy: zur Seite wischen wechselt die Spalte
+    const schmal = window.matchMedia('(max-width: 767px)');
+    let wischStart = null;
+    board.addEventListener('touchstart', (ev) => { wischStart = ev.touches.length === 1 ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY } : null; }, { passive: true });
+    board.addEventListener('touchend', (ev) => {
+        if (!wischStart || !schmal.matches || !ev.changedTouches.length) return;
+        const dx = ev.changedTouches[0].clientX - wischStart.x;
+        const dy = ev.changedTouches[0].clientY - wischStart.y;
+        wischStart = null;
+        if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+        const i = SPALTEN.findIndex((sp) => sp.id === spalteWahl) + (dx < 0 ? 1 : -1);
+        if (i < 0 || i >= SPALTEN.length) return;
+        spalteWahl = SPALTEN[i].id;
+        zeigeBoard();
+    }, { passive: true });
 
     // --- Laden ---
     const ladeStatus = el('p', { class: 'meldung besitz-lade', attrs: { role: 'status', 'aria-live': 'polite' } });
@@ -355,7 +440,7 @@ export function render(container, ctx) {
             };
             ladeStatus.textContent = '';
             neuKnopf.hidden = false;
-            zeigeListe();
+            zeigeBoard();
         } catch (e) {
             ladeStatus.textContent = 'Laden fehlgeschlagen: ' + e.message
                 + (e.code === 'aktion' ? ' Bitte im Sheet „Aktivismus“ die neue Fassung des Skripts einfügen und bereitstellen (Schritt 20.1).' : '');
@@ -380,11 +465,12 @@ export function render(container, ctx) {
         unterreiter,
         filterLeiste,
         ladeStatus,
-        listeStatus,
-        listeBox,
+        spaltenWahl,
+        board,
+        unterBoard,
         neuLaden,
         dialog
     );
-    zeigeListe();
+    zeigeBoard();
     laden();
 }
