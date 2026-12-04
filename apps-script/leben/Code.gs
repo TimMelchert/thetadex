@@ -15,6 +15,7 @@
 // Bilder im privaten Drive-Ordner „Thetadex Herbarium“ (Skripteigenschaft HERBAR_ORDNER).
 // Packlisten (ab 1.7.0, Etappe 15): Blatt „packliste“, eine Zeile je Eintrag, die Liste steht als Name in „liste“.
 // Nutzungen (ab 1.7.0): freiwillige Spalte „nutzungen“ im Blatt „besitz“ (Zähler, zum Beispiel beim Wasserfilter).
+// Traumtagebuch (ab 1.13.0, Etappe 21): Blatt „traeume“, eine Zeile je Traum (Datum und Text). Sehr privat: nur mit Passwort.
 // Passwort steht NICHT hier, sondern in den Skripteigenschaften (APP_PIN).
 // Siehe docs/STAND.md 4 „Besitz, Blatt ‚besitz‘ im Sheet ‚Leben‘“ und 4 „Herbarium, Sheet ‚Leben‘“.
 // =====================================================
@@ -81,6 +82,13 @@ var PACK_MAX_ANZAHL_ = 999;
 var PACK_MAX_LISTEN_ = 50;
 var PACK_MAX_ZEILEN_ = 2000;
 
+// Traumtagebuch (ab 1.13.0). datum als Text JJJJ-MM-TT, text mit Zeilenumbrüchen. Siehe docs/PLAN-ETAPPE-21.md.
+var TRAUM_BLATT_ = "traeume";
+var TRAUM_KOPF_ = ["id", "datum", "text", "erstellt_am", "geaendert_am", "geloescht"];
+var TRAUM_TEXT_ = ["id", "datum", "text"];   // bleiben im Sheet reiner Text
+var TRAUM_MAX_TEXT_ = 10000;
+var TRAUM_MAX_ZEILEN_ = 5000;
+
 // --- 1. EINRICHTEN (im Editor ausführen, auch nach einem Update) ---
 
 // Legt das Blatt an und ergänzt fehlende Spalten am Ende. Vorhandene Daten bleiben unverändert.
@@ -110,6 +118,8 @@ function einrichten() {
   Object.keys(HERBAR_).forEach(function (name) { einrichtenHerbar_(ss, name); });
   // Packlisten (ab 1.7.0): Blatt „packliste“
   einrichtenPack_(ss);
+  // Traumtagebuch (ab 1.13.0): Blatt „traeume“
+  einrichtenTraum_(ss);
   // Drive-Ordner für Bilder anlegen (beim ersten Mal fragt Google nach der Erlaubnis für Drive)
   var ordner = bildOrdner_();
   Logger.log("Ordner für Bilder: '" + ordner.getName() + "'.");
@@ -160,6 +170,27 @@ function einrichtenPack_(ss) {
   }
   var karte = spalten_(sheet);
   PACK_TEXT_.forEach(function (k) { sheet.getRange(2, karte[k] + 1, sheet.getMaxRows() - 1, 1).setNumberFormat("@"); });
+}
+
+// Legt das Blatt „traeume“ an oder ergänzt fehlende Spalten am Ende (ab 1.13.0). Vorhandene Daten bleiben.
+function einrichtenTraum_(ss) {
+  var sheet = ss.getSheetByName(TRAUM_BLATT_) || ss.insertSheet(TRAUM_BLATT_);
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, TRAUM_KOPF_.length).setValues([TRAUM_KOPF_]).setFontWeight("bold");
+    sheet.setFrozenRows(1);
+    Logger.log("Blatt '" + TRAUM_BLATT_ + "' angelegt.");
+  } else {
+    var sp = spalten_(sheet);
+    var fehlen = TRAUM_KOPF_.filter(function (k) { return sp[k] == null; });
+    if (fehlen.length) {
+      sheet.getRange(1, sheet.getLastColumn() + 1, 1, fehlen.length).setValues([fehlen]).setFontWeight("bold");
+      Logger.log("Blatt '" + TRAUM_BLATT_ + "': Spalten ergänzt: " + fehlen.join(", "));
+    } else {
+      Logger.log("Blatt '" + TRAUM_BLATT_ + "' ist vollständig.");
+    }
+  }
+  var karte = spalten_(sheet);
+  TRAUM_TEXT_.forEach(function (k) { sheet.getRange(2, karte[k] + 1, sheet.getMaxRows() - 1, 1).setNumberFormat("@"); });
 }
 
 // Der private Ordner für hochgeladene Bilder. Seine Kennung steht in den Skripteigenschaften (BILD_ORDNER).
@@ -369,6 +400,24 @@ function doPost(e) {
         return jsonOut_(PACK_AKTIONEN_[data.action](data));
       } finally {
         packSperre.releaseLock();
+      }
+    }
+
+    // Traumtagebuch (ab 1.13.0). Laden liest ohne Sperre, außer eingefügte Zeilen haben noch keine id.
+    if (data.action === "traeume") {
+      var traumOhne = traumListe_(false);
+      if (traumOhne) return jsonOut_(traumOhne);
+    }
+    var TRAUM_AKTIONEN_ = { traeume: function () { return traumListe_(true); }, traum_speichern: traumSpeichern_, traum_loeschen: traumLoeschen_ };
+    if (Object.prototype.hasOwnProperty.call(TRAUM_AKTIONEN_, String(data.action))) {
+      var traumSperre = LockService.getScriptLock();
+      if (!traumSperre.tryLock(20000)) {
+        return jsonOut_({ error: "ausgelastet", message: "Script ausgelastet. Bitte gleich nochmal versuchen." });
+      }
+      try {
+        return jsonOut_(TRAUM_AKTIONEN_[data.action](data));
+      } finally {
+        traumSperre.releaseLock();
       }
     }
 
@@ -1121,4 +1170,117 @@ function besitzNutzung_(data) {
   var n = Math.min(MAX_NUTZUNGEN_, Math.max(0, (nutzungen_(gefunden.zeile[sp.nutzungen]) || 0) + schritt));
   sheet.getRange(gefunden.nr, sp.nutzungen + 1).setValue(n);
   return { id: String(data.id), nutzungen: n };
+}
+
+
+// --- 9. TRAUMTAGEBUCH (ab 1.13.0, Etappe 21) ---
+// Eine Zeile je Traum: Datum (die Nacht, Text JJJJ-MM-TT) und Freitext. Sehr privat: nur mit Passwort (APP_PIN),
+// kein Teilen. Die Schlafdauer steht nicht hier, die App holt sie beim Anzeigen aus Tracking.
+// Siehe docs/PLAN-ETAPPE-21.md.
+
+// Blatt mit Spalten und Zeilen; fehlt eine Spalte, Hinweis auf „einrichten“
+function traumBlatt_() {
+  var sheet = blatt_(TRAUM_BLATT_);
+  var sp = spalten_(sheet);
+  var fehlen = TRAUM_KOPF_.filter(function (k) { return sp[k] == null; });
+  if (fehlen.length) throw new Error("Im Blatt '" + TRAUM_BLATT_ + "' fehlen Spalten: " + fehlen.join(", ") + ". Bitte im Editor 'einrichten' ausführen.");
+  return { sheet: sheet, sp: sp, breite: sheet.getLastColumn(), zeilen: zeilen_(sheet) };
+}
+
+// Zählt eine Zeile? (nicht gelöscht, Datum und Text da)
+function traumAktiv_(t, z) {
+  return !istWahr_(zelle_(z, t.sp, "geloescht")) && tag_(zelle_(z, t.sp, "datum")) !== "" && String(zelle_(z, t.sp, "text")).trim() !== "";
+}
+
+// Eine Zeile als Objekt für die App
+function traumAus_(t, z) {
+  return {
+    id: String(zelle_(z, t.sp, "id")).trim(),
+    datum: tag_(zelle_(z, t.sp, "datum")),
+    text: ohneSchutz_(zelle_(z, t.sp, "text")),
+    geaendert_am: stempel_(zelle_(z, t.sp, "geaendert_am"))
+  };
+}
+
+// Index einer nicht gelöschten Zeile nach id, sonst -1
+function traumIndex_(t, id) {
+  id = String(id || "");
+  if (!id) return -1;
+  for (var i = 0; i < t.zeilen.length; i++) {
+    if (String(t.zeilen[i][t.sp.id]).trim() === id && !istWahr_(t.zeilen[i][t.sp.geloescht])) return i;
+  }
+  return -1;
+}
+
+// Alle Träume. Eingefügte Zeilen ohne id bekommen hier eine (darum mit Sperre).
+// schreiben = false: liest nur und liefert null, sobald eine id fehlt.
+function traumListe_(schreiben) {
+  var t = traumBlatt_();
+  var traeume = [];
+  for (var i = 0; i < t.zeilen.length; i++) {
+    var z = t.zeilen[i];
+    if (!traumAktiv_(t, z)) continue;
+    if (!String(z[t.sp.id]).trim()) {
+      if (!schreiben) return null;
+      z[t.sp.id] = Utilities.getUuid();
+      t.sheet.getRange(i + 2, t.sp.id + 1).setValue(z[t.sp.id]);
+    }
+    traeume.push(traumAus_(t, z));
+  }
+  return { traeume: traeume };
+}
+
+// Neu (ohne id) oder ändern (mit id und geaendert_am). data = { datum, text }.
+function traumSpeichern_(data) {
+  var datum = String(data.datum == null ? "" : data.datum).trim();
+  var heute = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  var probe = new Date(datum + "T12:00:00");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datum) || isNaN(probe) || probe.toISOString().substring(0, 10) !== datum) {
+    return { error: "eingabe", message: "Bitte ein Datum angeben." };
+  }
+  if (datum > heute) return { error: "eingabe", message: "Das Datum darf nicht in der Zukunft liegen." };
+  var roh = String(data.text == null ? "" : data.text).replace(/\r\n?/g, "\n").trim();
+  if (!roh) return { error: "eingabe", message: "Bitte einen Text eingeben." };
+  if (roh.length > TRAUM_MAX_TEXT_) return { error: "eingabe", message: "Der Text ist zu lang (höchstens " + TRAUM_MAX_TEXT_ + " Zeichen)." };
+
+  var t = traumBlatt_();
+  var id = String(data.id || "");
+  var zeile, nr;
+  if (!id) {
+    var aktive = t.zeilen.filter(function (z) { return traumAktiv_(t, z); });
+    if (aktive.length >= TRAUM_MAX_ZEILEN_) return { error: "eingabe", message: "Höchstens " + TRAUM_MAX_ZEILEN_ + " Träume." };
+    zeile = new Array(t.breite).fill("");
+    zeile[t.sp.id] = Utilities.getUuid();
+    zeile[t.sp.geloescht] = false;
+    nr = t.sheet.getLastRow() + 1;
+  } else {
+    var i = traumIndex_(t, id);
+    if (i < 0) return { error: "fehlt", message: "Diesen Traum gibt es nicht mehr. Bitte neu laden." };
+    zeile = t.zeilen[i];
+    if (stempel_(zeile[t.sp.geaendert_am]) !== String(data.geaendert_am || "")) {
+      return { error: "geaendert", message: "Wurde inzwischen geändert (zum Beispiel am anderen Gerät). Text kopieren, neu laden, dann einfügen." };
+    }
+    nr = i + 2;
+  }
+  var jetzt = jetzt_(zeile[t.sp.geaendert_am]);
+  if (!zeile[t.sp.erstellt_am]) zeile[t.sp.erstellt_am] = jetzt;
+  zeile[t.sp.datum] = datum;
+  zeile[t.sp.text] = bereinigeLang_(roh, TRAUM_MAX_TEXT_);
+  zeile[t.sp.geaendert_am] = jetzt;
+  t.sheet.getRange(nr, 1, 1, t.breite).setValues([zeile]);
+  var neu = t.sheet.getRange(nr, 1, 1, t.breite).getValues()[0];
+  return { traum: traumAus_(t, neu) };
+}
+
+// Weich löschen (geloescht = TRUE, im Sheet zurückholbar)
+function traumLoeschen_(data) {
+  var t = traumBlatt_();
+  var i = traumIndex_(t, data.id);
+  if (i < 0) return { error: "fehlt", message: "Diesen Traum gibt es nicht mehr. Bitte neu laden." };
+  if (stempel_(t.zeilen[i][t.sp.geaendert_am]) !== String(data.geaendert_am || "")) {
+    return { error: "geaendert", message: "Wurde inzwischen geändert (zum Beispiel am anderen Gerät). Bitte neu laden." };
+  }
+  t.sheet.getRange(i + 2, t.sp.geloescht + 1).setValue(true);
+  t.sheet.getRange(i + 2, t.sp.geaendert_am + 1).setValue(jetzt_(t.zeilen[i][t.sp.geaendert_am]));
+  return { ok: true };
 }
