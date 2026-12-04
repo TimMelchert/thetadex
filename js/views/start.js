@@ -15,15 +15,26 @@ export function render(container, ctx) {
 
     // Reihenfolge der Kacheln (16.3): zuerst wie in START, dann der Rest wie in der Leiste
     const platz = (b) => (START.includes(b.id) ? START.indexOf(b.id) : START.length + ctx.sichtbar.indexOf(b));
-    const kacheln = ctx.sichtbar.slice().sort((a, b) => platz(a) - platz(b));
+    // Reiter mit startBereich (ab 1.12.8: Aktivismus) stehen nicht zwischen den Kacheln, sondern darunter in einem eigenen Bereich
+    const kacheln = ctx.sichtbar.filter((b) => !b.startBereich).sort((a, b) => platz(a) - platz(b));
+    const kachel = (b, titel, adresse) => el('li', {}, [
+        el('a', { class: 'kachel-link', attrs: { href: adresse, 'data-bereich': b.id } }, [
+            el('span', { class: 'reiter-symbol', attrs: { 'data-symbol': b.id, 'aria-hidden': 'true' } }),
+            el('span', { text: titel })
+        ])
+    ]);
     if (kacheln.length) {
-        container.append(el('ul', { class: 'kacheln' }, kacheln.map((b) => el('li', {}, [
-            el('a', { class: 'kachel-link', attrs: { href: '#/' + b.id, 'data-bereich': b.id } }, [
-                el('span', { class: 'reiter-symbol', attrs: { 'data-symbol': b.id, 'aria-hidden': 'true' } }),
-                el('span', { text: b.titel })
-            ])
-        ]))));
+        container.append(el('ul', { class: 'kacheln' }, kacheln.map((b) => kachel(b, b.titel, '#/' + b.id))));
     }
+    ctx.sichtbar.filter((b) => b.startBereich).forEach((b) => {
+        container.append(el('section', { class: 'start-bereich', attrs: { 'data-bereich': b.id, 'aria-labelledby': 'start-' + b.id } }, [
+            el('h2', { class: 'start-bereich-titel', attrs: { id: 'start-' + b.id } }, [
+                b.emoji ? el('span', { text: b.emoji + ' ', attrs: { 'aria-hidden': 'true' } }) : null,
+                el('span', { text: b.titel })
+            ]),
+            el('ul', { class: 'kacheln' }, b.startBereich.map((k) => kachel(b, k.titel, k.adresse)))
+        ]));
+    });
 
     if (!istEingerichtet()) {
         container.append(el('div', { class: 'karte' }, [

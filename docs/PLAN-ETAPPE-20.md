@@ -73,6 +73,7 @@ An das Sheet gebunden (Erweiterungen → Apps Script), Datei `apps-script/aktivi
 
 - Name „Aktivismus“, Adresse `#/aktivismus`, Kennung `aktivismus`, Skript `aktivismus` (erscheint nur mit dessen Adresse).
   Kachel auf der Startseite und am PC in der Seitenleiste, am Handy nicht in der Leiste unten (`nurBreit`).
+  Ab 1.12.8 auf der Startseite ein **eigener Bereich** unter den anderen Kacheln: Überschrift „✊ Aktivismus“, darunter eine Kachel je Unterreiter, zurzeit „Uploadplan“ (Wunsch der Person, 4.12.2026).
 - Farbe: **Lindgrün `#9DBF4E`** (bestätigt 30.11.2026) (`--farbe-aktivismus`, Kontrast 8,2:1 zur dunklen Schrift), ✊ vor der Überschrift, Symbol Megafon. Wie die anderen neueren Reiter eine Ausnahme von den sieben Farben, nicht im Icon.
 - Unterreiter (für die späteren Punkte vorbereitet): zunächst nur **Uploadplan**.
 - Ab 1.12.6 ein **Board** (Wunsch der Person, 3.12.2026, statt der Listen aus 1.12.5): Spalten **Idee, Entwurf, Fertig, Geplant** (nach `status`) und **Gepostet** (nach `gepostet_am`, neueste oben, zuerst nur 10).
@@ -98,7 +99,7 @@ An das Sheet gebunden (Erweiterungen → Apps Script), Datei `apps-script/aktivi
 
 - **20.0** Dieser Plan (1.12.0; Nachbesserungen 1.12.1 bis 1.12.3). Anleitung für das andere Projekt und `00-LIESMICH` liegen im Drive-Ordner (nicht im Repo).
 - **20.1** Skript `aktivismus` (1.12.4), im Repo seit 30.11.2026.
-- **20.2** Reiter in der App (1.12.5; Board 1.12.6; Reihen je Kanal 1.12.7).
+- **20.2** Reiter in der App (1.12.5; Board 1.12.6; Reihen je Kanal 1.12.7; Bereich auf der Startseite 1.12.8).
 - **20.3** Abschluss: Prüfung, Plan in `docs/STAND.md` einarbeiten, diese Datei löschen.
 - Später (eigene Schritte, wenn die Person sie festlegt): weitere Unterreiter im Reiter Aktivismus.
 
