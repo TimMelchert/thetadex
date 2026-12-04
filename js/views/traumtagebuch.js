@@ -17,7 +17,7 @@ const SCHLAF_FELD = 'Schlaf';
 
 // Zuletzt geladene Träume, nur im Arbeitsspeicher. Beim Öffnen sofort zeigen, dann frisch laden.
 let traeume = null;
-// Schlafwerte aus Tracking, nur im Arbeitsspeicher: Jahr → { felder, werte: { datum: [werte] } }
+// Schlafwerte aus Tracking, nur im Arbeitsspeicher: Jahr → { datum: Wert }. Nur das Feld „Schlaf“, der Rest wird gleich verworfen (Fund 2 der Prüfung).
 const tracking = new Map();
 // Aufgeklappte Träume (ids), solange die Seite offen ist
 const offen = new Set();
@@ -34,10 +34,7 @@ function tagText(iso) {
 function schlafText(datum) {
     const jahr = tracking.get(Number(datum.slice(0, 4)));
     if (!jahr) return '';
-    const i = jahr.felder.findIndex((f) => f.feld === SCHLAF_FELD);
-    const zeile = jahr.werte[datum];
-    if (i < 0 || !zeile) return '';
-    const v = zeile[i];
+    const v = jahr[datum];
     if (v === null || v === undefined || v === '') return '';
     return typeof v === 'number' ? v.toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' h' : String(v);
 }
@@ -45,13 +42,21 @@ function schlafText(datum) {
 export function render(container, ctx) {
     const dialog = el('dialog', { class: 'besitz-dialog', attrs: { 'aria-labelledby': 'traum-dialog-titel' } });
     let sendet = false; // gegen doppeltes Senden durch mehrfaches Tippen
+    // Fund 1 der Prüfung: Escape und Zurück-Geste schließen das Fenster nicht (sonst wäre ein getippter Traum weg).
+    // × und Abbrechen fragen nach, wenn schon etwas geändert wurde.
+    let geaendert = () => false;
+    function schliessen() {
+        if (geaendert() && !confirm('Den getippten Text verwerfen?')) return;
+        dialog.close();
+    }
+    dialog.addEventListener('cancel', (ev) => ev.preventDefault());
 
     function oeffneDialog(titel, inhalt) {
         leeren(dialog);
         dialog.append(el('div', { class: 'besitz-dialog-inhalt' }, [
             el('div', { class: 'form-kopf' }, [
                 el('h2', { text: titel, attrs: { id: 'traum-dialog-titel' } }),
-                el('button', { class: 'form-zu', text: '×', attrs: { type: 'button', 'aria-label': 'Schließen' }, on: { click: () => dialog.close() } })
+                el('button', { class: 'form-zu', text: '×', attrs: { type: 'button', 'aria-label': 'Schließen' }, on: { click: () => schliessen() } })
             ]),
             ...inhalt
         ]));
@@ -87,8 +92,10 @@ export function render(container, ctx) {
 
         const speichern = el('button', { class: 'knopf knopf-bereich', text: 'Speichern', attrs: { type: 'submit' } });
         const loeschen = t ? el('button', { class: 'knopf knopf-zweit', text: 'Löschen', attrs: { type: 'button' }, on: { click: () => entfernen() } }) : null;
-        const abbrechen = el('button', { class: 'knopf knopf-zweit', text: 'Abbrechen', attrs: { type: 'button' }, on: { click: () => dialog.close() } });
+        const abbrechen = el('button', { class: 'knopf knopf-zweit', text: 'Abbrechen', attrs: { type: 'button' }, on: { click: () => schliessen() } });
         const knoepfe = [speichern, loeschen, abbrechen].filter(Boolean);
+        const anfang = { datum: datum.value, text: text.value };
+        geaendert = () => datum.value !== anfang.datum || text.value !== anfang.text;
 
         async function absenden(ev) {
             ev.preventDefault();
@@ -145,9 +152,10 @@ export function render(container, ctx) {
         try {
             for (const jahr of fehlen) {
                 const d = await api('tracking', 'tabelle', { jahr });
+                const i = (Array.isArray(d.felder) ? d.felder : []).findIndex((f) => f.feld === SCHLAF_FELD);
                 const werte = {};
-                (Array.isArray(d.zeilen) ? d.zeilen : []).forEach((z) => { werte[z.datum] = z.werte; });
-                tracking.set(jahr, { felder: Array.isArray(d.felder) ? d.felder : [], werte });
+                if (i >= 0) (Array.isArray(d.zeilen) ? d.zeilen : []).forEach((z) => { if (Array.isArray(z.werte)) werte[z.datum] = z.werte[i]; });
+                tracking.set(jahr, werte);
             }
             schlafStatus.textContent = '';
         } catch (e) {
