@@ -137,6 +137,10 @@
     font-weight: 600;
 }
 
+/* Eigener Bereich unter den Kacheln (ab 1.12.8, Aktivismus): Überschrift mit Linie in der Bereichsfarbe */
+.start-bereich { margin-top: 28px; }
+.start-bereich-titel { margin: 0; padding-bottom: 4px; border-bottom: 3px solid var(--bereich); }
+
 .formular select,
 .formular textarea {
     min-height: 44px;

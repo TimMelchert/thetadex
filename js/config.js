@@ -2,7 +2,7 @@
 // Hier stehen KEINE Script-Adressen und KEIN Passwort. Die gibt die Person in der Ersteinrichtung ein.
 
 // Muss exakt gleich sein wie VERSION in sw.js.
-export const VERSION = '1.12.7';
+export const VERSION = '1.12.8';
 
 // Welche Reiter sichtbar sind. false = Reiter wird ausgeblendet.
 export const features = {
@@ -46,8 +46,10 @@ export const BEREICHE = [
     { id: 'bucketlist', titel: 'Bucket List', oeffentlich: false, skript: 'gemeinsam', nurBreit: true },
     // Packlisten (15.2): am Handy nur als Kachel (Wunsch der Person, 23.11.2026). Daten im Sheet „Leben“, nur die Person.
     { id: 'packlisten', titel: 'Packlisten', oeffentlich: false, skript: 'leben', nurBreit: true },
-    // Aktivismus (20.2): am Handy nur als Kachel (Plan Etappe 20). Eigenes Sheet „Aktivismus“, nur die Person.
-    { id: 'aktivismus', titel: 'Aktivismus', oeffentlich: false, skript: 'aktivismus', nurBreit: true }
+    // Aktivismus (20.2): am Handy nicht in der Leiste (Plan Etappe 20). Eigenes Sheet „Aktivismus“, nur die Person.
+    // Ab 1.12.8 auf der Startseite ein eigener Bereich unter den Kacheln (Wunsch der Person, 4.12.2026) mit einer Kachel je Unterreiter.
+    { id: 'aktivismus', titel: 'Aktivismus', oeffentlich: false, skript: 'aktivismus', nurBreit: true, emoji: '✊',
+        startBereich: [{ titel: 'Uploadplan', adresse: '#/aktivismus' }] }
 ];
 
 // Kacheln der Startseite (16.3, Wunsch der Person, 23.11.2026): zuerst diese, dann der Rest in der Reihenfolge von BEREICHE.
