@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.13.3** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.13.4** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -26,7 +26,7 @@ Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); a
 - Etappe 18 „Widget“ (1.10.x) ist geplant: Plan `docs/PLAN-ETAPPE-18.md` (eigene kleine Android-App mit Widget und Overlay am Abend, Skripte melden nur ja/nein und eine Zahl). Schritt 18.1 (Aktion `widget` in den Skripten Tracking und Finanzen) ist gebaut, nächster Schritt: 18.2 (Widget-App).
 - Etappe 19 „Bollerwagen“ ist noch offen (Nummer frei gehalten, Hinweis der Person, 29.11.2026).
 - Etappe 20 „Aktivismus“ (1.12.x) ist fertig (4.12.2026): Reiter Aktivismus mit Uploadplan als Board (eine Reihe je Kanal), eigener Bereich auf der Startseite; Plan und Texte schreibt ein anderes Claude-Projekt der Person direkt ins Sheet „Aktivismus“. Festlegungen in 4 („Aktivismus“), Prüfung `pruefung/etappe-20-aktivismus-bericht.md` in den Projektdateien.
-- Etappe 21 „Traumtagebuch“ (1.13.x) ist fertig (4.12.2026): Reiter Traumtagebuch mit Datum und Freitext, Schlafdauer aus dem Tracking-Feld „Schlaf“, nur die Person, Sheet „Leben“. Festlegungen in 4 („Traumtagebuch“), Prüfung `pruefung/etappe-21-traumtagebuch-bericht.md` in den Projektdateien (zwei kleine Funde, Freigabe offen).
+- Etappe 21 „Traumtagebuch“ (1.13.x) ist fertig (4.12.2026): Reiter Traumtagebuch mit Datum und Freitext, Schlafdauer aus dem Tracking-Feld „Schlaf“, nur die Person, Sheet „Leben“. Festlegungen in 4 („Traumtagebuch“), Prüfung `pruefung/etappe-21-traumtagebuch-bericht.md` in den Projektdateien (zwei kleine Funde, behoben in 1.13.4).
 
 Inhalt: 1 Arbeitsregeln · 2 Aufbau · 3 Aktueller Stand und Offen · 4 Festlegungen je Bereich · 5 Technik-Merkzettel ·
 6 Dateiübersicht · 7 Pläne · 8 Geschichte (Verweis auf `docs/GESCHICHTE.md`)
@@ -437,8 +437,8 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
 - **Traumtagebuch, Sheet „Leben“** (Etappe 21, Plan eingearbeitet am 4.12.2026). Reiter `#/traumtagebuch`, Skript `leben`, nur die Person (`APP_PIN`), kein Teilen, kein Partner-Zugang, keine eigene Sperre (Entscheidungen der Person).
   Kachel auf der Startseite ganz hinten (nach Packlisten), am PC auch in der Seitenleiste, am Handy nicht in der Leiste unten (`nurBreit`). Hinweise im Code auf `docs/PLAN-ETAPPE-21.md` meinen diesen Abschnitt.
   - **Ziel:** Träume nach dem Aufwachen aufschreiben und wiederfinden. Ein Eintrag hat genau zwei Felder: **Datum** (die Nacht, Tag des Aufwachens, Vorgabe heute, nicht in der Zukunft) und **Text** (Pflicht, 10.000 Zeichen, Zeilenumbrüche bleiben). Mehrere Träume in einer Nacht = mehrere Einträge.
-  - **Schlafdauer:** Neben dem Datum steht „Schlaf: 7,5 h“, der Wert des Tracking-Felds „Schlaf“ (Zahl in Stunden) vom **selben Tag**: Die Person trägt abends ein, wie lange sie letzte Nacht geschlafen hat. Die App holt ihn beim Anzeigen mit der Tracking-Aktion `tabelle` (nur die Jahre, in denen Träume stehen), nur im Arbeitsspeicher; nichts wird kopiert, das Tracking-Skript bleibt unverändert. Kein Zusammenlegen von Tracking und Traumtagebuch in ein Sheet (Frage der Person, 4.12.2026: lohnt nicht). Feldname fest im Code, siehe Ausnahme unten.
-  - **Liste:** oben „+ Neuer Traum“ (Formular Datum, Text, Cursor im Text), darunter Suche (Text und Datum, nur im Gerät) und die Träume, neueste Nacht zuerst, je Monat eine Überschrift. Je Traum Wochentag und Datum, Schlafdauer und zwei Zeilen Vorschau; ein Tipp klappt den ganzen Text auf mit „Bearbeiten“. Löschen im Formular (mit Rückfrage, weich).
+  - **Schlafdauer:** Neben dem Datum steht „Schlaf: 7,5 h“, der Wert des Tracking-Felds „Schlaf“ (Zahl in Stunden) vom **selben Tag**: Die Person trägt abends ein, wie lange sie letzte Nacht geschlafen hat. Die App holt ihn beim Anzeigen mit der Tracking-Aktion `tabelle` (nur die Jahre, in denen Träume stehen), nur im Arbeitsspeicher und nur die Werte von „Schlaf“ (die übrigen Felder verwirft die App gleich nach dem Laden, ab 1.13.4, Fund 2); nichts wird kopiert, das Tracking-Skript bleibt unverändert. Kein Zusammenlegen von Tracking und Traumtagebuch in ein Sheet (Frage der Person, 4.12.2026: lohnt nicht). Feldname fest im Code, siehe Ausnahme unten.
+  - **Liste:** oben „+ Neuer Traum“ (Formular Datum, Text, Cursor im Text), darunter Suche (Text und Datum, nur im Gerät) und die Träume, neueste Nacht zuerst, je Monat eine Überschrift. Je Traum Wochentag und Datum, Schlafdauer und zwei Zeilen Vorschau; ein Tipp klappt den ganzen Text auf mit „Bearbeiten“. Löschen im Formular (mit Rückfrage, weich). Das Fenster schließt nur mit ×, Abbrechen oder nach dem Speichern, nicht mit Escape oder der Zurück-Geste; ist schon etwas getippt, fragen × und Abbrechen „Den getippten Text verwerfen?“ (ab 1.13.4, Fund 1 der Prüfung).
   - **Blatt `traeume`:** `id, datum, text, erstellt_am, geaendert_am, geloescht`. `datum` als Text `JJJJ-MM-TT`, Text über `bereinigeLang_`. Höchstens 5000 Träume. Fehlende `id` (von Hand eingefügte Zeilen) ergänzt `traeume` beim Laden.
   - **Aktionen** (nur `APP_PIN`, Schreiben mit `LockService`): `traeume` (lesen, ohne Sperre, außer eine `id` fehlt), `traum_speichern` (ohne `id` neu, sonst mit `geaendert_am`), `traum_loeschen` (weich, mit `geaendert_am`).
   - **Aussehen:** dunkles Lila (siehe „Erscheinungsbild“), Traumfänger `icons/reiter/traumtagebuch.svg` als Reiter-Symbol und vor der Überschrift.
@@ -714,6 +714,6 @@ Hinweise im Code wie „STAND.md 7.2, Etappe 2“ meinen diesen Teil. Neue Etapp
 Die Geschichte aller Versionen steht in `docs/GESCHICHTE.md` (Teil 3). Nach jedem Schritt kommt dort unten eine kurze Zeile dazu.
 Letzte Versionen:
 
-- **1.13.1** Schritt 21.2: Reiter Traumtagebuch (Kachel ganz hinten, Liste je Monat, Suche, Formular, Schlafdauer aus Tracking).
 - **1.13.2** Nachbesserung zu 21.2: Schlafdauer immer aus dem Tracking-Feld „Schlaf“, keine Auswahl mehr.
 - **1.13.3** Schritt 21.3: Abschluss Etappe 21 „Traumtagebuch“: Prüfung, Plan in 4 eingearbeitet und gelöscht.
+- **1.13.4** Schritt 21.4: Funde der Prüfung behoben (Formular schließt nicht aus Versehen, nur Schlafwerte im Speicher).
