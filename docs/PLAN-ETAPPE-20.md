@@ -78,7 +78,8 @@ An das Sheet gebunden (Erweiterungen → Apps Script), Datei `apps-script/aktivi
 - Ab 1.12.6 ein **Board** (Wunsch der Person, 3.12.2026, statt der Listen aus 1.12.5): Spalten **Idee, Entwurf, Fertig, Geplant** (nach `status`) und **Gepostet** (nach `gepostet_am`, neueste oben, zuerst nur 10).
   Offene Karten nach Datum und Uhrzeit, ohne Termin zuletzt. Überfällige Karten (Datum vorbei, nicht gepostet) mit rotem Rand.
   Am PC alle Spalten nebeneinander (Seite ab 1024 px breiter), am Handy eine Spalte mit Knöpfen darüber; Wischen zur Seite wechselt die Spalte. Kein Ziehen mit dem Finger (unzuverlässig, nicht barrierefrei).
-  Filter Kanal (Alle, Instagram, LinkedIn). Je Karte Kanal-Symbol (`icons/social/`), Art, Titel, Termin.
+  Ab 1.12.7 **eine Reihe je Kanal** (Wunsch der Person, 4.12.2026): oben Instagram, darunter LinkedIn, jede mit allen fünf Spalten; am Handy zeigen beide Reihen die gewählte Spalte. Eine alte Zeile für beide Kanäle steht in beiden Reihen.
+  Filter Kanal (Alle, Instagram, LinkedIn; blendet die andere Reihe aus). Je Karte Kanal-Symbol (`icons/social/`), Art, Titel, Termin.
 - Ein Tipp öffnet den Beitrag im Fenster: **„← Zurück“ / „Weiter →“** (einen Status früher oder später; nach „Geplant“ kommt das Fenster „Gepostet“, bei Gepostet heißt Zurück „Wieder offen“) und die Auswahl **Status** (auch „Verworfen“, mit Rückfrage).
   Der Status wird über `upload_speichern` mit allen Plan-Feldern und `stand` geschrieben (Schutz gegen Überschreiben). Den Status pflegt meist das andere Projekt; in der App ändern geht trotzdem (Antwort der Person, 3.12.2026).
   Dazu Caption mit Zeilenumbrüchen, Hashtags, Knopf **„Caption kopieren“** (Caption, Leerzeile, Hashtags), Serie, Notiz, Name der Textdatei, Knopf **„Gepostet“** (Datum heute, änderbar, Link freiwillig) und „Bearbeiten“ (selten).
@@ -97,7 +98,7 @@ An das Sheet gebunden (Erweiterungen → Apps Script), Datei `apps-script/aktivi
 
 - **20.0** Dieser Plan (1.12.0; Nachbesserungen 1.12.1 bis 1.12.3). Anleitung für das andere Projekt und `00-LIESMICH` liegen im Drive-Ordner (nicht im Repo).
 - **20.1** Skript `aktivismus` (1.12.4), im Repo seit 30.11.2026.
-- **20.2** Reiter in der App (1.12.5; Board 1.12.6).
+- **20.2** Reiter in der App (1.12.5; Board 1.12.6; Reihen je Kanal 1.12.7).
 - **20.3** Abschluss: Prüfung, Plan in `docs/STAND.md` einarbeiten, diese Datei löschen.
 - Später (eigene Schritte, wenn die Person sie festlegt): weitere Unterreiter im Reiter Aktivismus.
 
