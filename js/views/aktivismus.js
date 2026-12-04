@@ -2,6 +2,7 @@
 // Unterreiter „Uploadplan“: geplante Beiträge für Instagram und LinkedIn aus dem Sheet „Aktivismus“ (Blatt „uploadplan“).
 // Ab 1.12.6 als Board (Wunsch der Person, 3.12.2026): Spalten Idee, Entwurf, Fertig, Geplant, Gepostet.
 // Am PC alle Spalten nebeneinander, am Handy eine Spalte mit Knöpfen darüber (Wischen wechselt die Spalte).
+// Ab 1.12.7 eine Reihe je Kanal (Wunsch der Person, 4.12.2026): oben Instagram, darunter LinkedIn, jede mit allen Spalten.
 // Den Status ändert sonst das andere Projekt; hier geht es mit „Zurück“, „Weiter“ oder der Auswahl (schreibt die Spalte status).
 // Plan und Captions schreibt ein anderes Claude-Projekt der Person direkt ins Sheet. Hier wird vor allem gelesen,
 // kopiert und „gepostet“ markiert (Spalten gepostet_am und link). Bearbeiten und Neu anlegen gehen auch, sind aber die Ausnahme.
@@ -47,9 +48,9 @@ const zeitpunkt = (b) => (b.datum || '') + ' ' + (b.uhrzeit || '99:99');
 const spalteVon = (b) => (b.gepostet_am ? 'gepostet' : b.status);
 const istUeberfaellig = (b) => !b.gepostet_am && Boolean(b.datum) && b.datum < heuteText();
 
-// Beiträge je Spalte. Offene: nach Datum und Uhrzeit, ohne Termin zuletzt. Gepostet: neueste oben.
-function spalten() {
-    const alle = (daten ? daten.beitraege : []).filter((b) => !kanalWahl || kanaele(b).includes(kanalWahl));
+// Beiträge je Spalte, auf Wunsch nur eines Kanals (Reihe). Offene: nach Datum und Uhrzeit, ohne Termin zuletzt. Gepostet: neueste oben.
+function spalten(kanal = '') {
+    const alle = (daten ? daten.beitraege : []).filter((b) => (!kanalWahl || kanaele(b).includes(kanalWahl)) && (!kanal || kanaele(b).includes(kanal)));
     const nachZeit = (a, b) => (a.datum ? zeitpunkt(a) : '9999').localeCompare(b.datum ? zeitpunkt(b) : '9999') || vergleiche(a.titel, b.titel);
     const nachPost = (a, b) => b.gepostet_am.localeCompare(a.gepostet_am) || zeitpunkt(b).localeCompare(zeitpunkt(a));
     const s = {};
@@ -376,21 +377,36 @@ export function render(container, ctx) {
             attrs: { type: 'button', 'aria-pressed': spalteWahl === sp.id ? 'true' : 'false' },
             on: { click: () => { spalteWahl = sp.id; zeigeBoard(); } }
         }, [el('span', { text: sp.text }), el('span', { class: 'akt-wahl-zahl', text: String(s[sp.id].length) })])));
-        SPALTEN.forEach((sp) => {
-            let liste = s[sp.id];
-            const mehr = sp.id === 'gepostet' && !alleGepostet && liste.length > GEPOSTET_ANFANG;
-            if (mehr) liste = liste.slice(0, GEPOSTET_ANFANG);
-            const rot = liste.filter(istUeberfaellig).length;
-            board.append(el('section', { class: 'akt-spalte' + (spalteWahl === sp.id ? ' ist-gewaehlt' : ''), attrs: { 'aria-labelledby': 'akt-sp-' + sp.id } }, [
-                el('h2', { class: 'besitz-ort akt-spalte-kopf', attrs: { id: 'akt-sp-' + sp.id } }, [
-                    el('span', { text: sp.text }),
-                    el('span', { class: 'besitz-zahl', text: String(s[sp.id].length) + (rot ? ' · ' + rot + ' überfällig' : '') })
+        // Eine Reihe je Kanal. Eine alte Zeile für beide Kanäle steht in beiden Reihen (mit ⚠).
+        KANAELE.filter((k) => !kanalWahl || kanalWahl === k.wert).forEach((k) => {
+            const r = spalten(k.wert);
+            const anzahl = SPALTEN.reduce((n, sp) => n + r[sp.id].length, 0);
+            const reihe = el('div', { class: 'akt-reihe-spalten' });
+            SPALTEN.forEach((sp) => {
+                let liste = r[sp.id];
+                const mehr = sp.id === 'gepostet' && !alleGepostet && liste.length > GEPOSTET_ANFANG;
+                if (mehr) liste = liste.slice(0, GEPOSTET_ANFANG);
+                const rot = liste.filter(istUeberfaellig).length;
+                const kennung = 'akt-sp-' + k.wert + '-' + sp.id;
+                reihe.append(el('section', { class: 'akt-spalte' + (spalteWahl === sp.id ? ' ist-gewaehlt' : ''), attrs: { 'aria-labelledby': kennung } }, [
+                    el('h3', { class: 'besitz-ort akt-spalte-kopf', attrs: { id: kennung } }, [
+                        el('span', { text: sp.text }),
+                        el('span', { class: 'besitz-zahl', text: String(r[sp.id].length) + (rot ? ' · ' + rot + ' überfällig' : '') })
+                    ]),
+                    liste.length ? el('ul', { class: 'akt-karten' }, liste.map(karte)) : el('p', { class: 'leise', text: 'Leer.' }),
+                    mehr ? el('button', {
+                        class: 'knopf knopf-zweit akt-mehr', text: 'Alle zeigen (' + r[sp.id].length + ')', attrs: { type: 'button' },
+                        on: { click: () => { alleGepostet = true; zeigeBoard(); } }
+                    }) : null
+                ]));
+            });
+            board.append(el('section', { class: 'akt-reihe', attrs: { 'aria-labelledby': 'akt-reihe-' + k.wert } }, [
+                el('h2', { class: 'akt-reihe-kopf', attrs: { id: 'akt-reihe-' + k.wert } }, [
+                    el('img', { class: 'akt-kanal', attrs: { src: 'icons/social/' + k.wert + '.svg', alt: '', width: 24, height: 24 } }),
+                    el('span', { text: k.text }),
+                    el('span', { class: 'besitz-zahl leise', text: String(anzahl) })
                 ]),
-                liste.length ? el('ul', { class: 'akt-karten' }, liste.map(karte)) : el('p', { class: 'leise', text: 'Leer.' }),
-                mehr ? el('button', {
-                    class: 'knopf knopf-zweit akt-mehr', text: 'Alle zeigen (' + s[sp.id].length + ')', attrs: { type: 'button' },
-                    on: { click: () => { alleGepostet = true; zeigeBoard(); } }
-                }) : null
+                reihe
             ]));
         });
 

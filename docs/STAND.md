@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.12.6** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.12.7** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -25,7 +25,7 @@ Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); a
 - Etappe 17 „Bingo“ (1.9.x) ist fertig (26.11.2026): Jahres-Vorsatz-Bingo als Unterreiter im Reiter Projekte, Bilder klein im Sheet, laufendes Jahr im Gerät. Festlegungen in 4 („Projekte“, Unterpunkt „Bingo“), Prüfung `pruefung/etappe-17-bingo-bericht.md` in den Projektdateien.
 - Etappe 18 „Widget“ (1.10.x) ist geplant: Plan `docs/PLAN-ETAPPE-18.md` (eigene kleine Android-App mit Widget und Overlay am Abend, Skripte melden nur ja/nein und eine Zahl). Schritt 18.1 (Aktion `widget` in den Skripten Tracking und Finanzen) ist gebaut, nächster Schritt: 18.2 (Widget-App).
 - Etappe 19 „Bollerwagen“ ist noch offen (Nummer frei gehalten, Hinweis der Person, 29.11.2026).
-- Etappe 20 „Aktivismus“ (1.12.x) ist geplant: Plan `docs/PLAN-ETAPPE-20.md` (Reiter Aktivismus, zuerst Uploadplan für Instagram und LinkedIn; Plan und Texte schreibt ein anderes Claude-Projekt der Person über die Google-Sheets-Anbindung direkt ins eigene Sheet „Aktivismus“). Schritt 20.1 (Skript `aktivismus`, 1.12.4) und 20.2 (Reiter in der App, 1.12.5, ab 1.12.6 als Board) sind im Repo (20.2 im offenen Pull Request #147). Nächster Schritt: 20.3 (Abschluss: Prüfung, Plan einarbeiten).
+- Etappe 20 „Aktivismus“ (1.12.x) ist geplant: Plan `docs/PLAN-ETAPPE-20.md` (Reiter Aktivismus, zuerst Uploadplan für Instagram und LinkedIn; Plan und Texte schreibt ein anderes Claude-Projekt der Person über die Google-Sheets-Anbindung direkt ins eigene Sheet „Aktivismus“). Schritt 20.1 (Skript `aktivismus`, 1.12.4) und 20.2 (Reiter in der App, 1.12.5, ab 1.12.6 als Board) sind im Repo (20.2 im offenen Pull Request #147, darauf gestapelt die Reihen je Kanal, 1.12.7). Nächster Schritt: 20.3 (Abschluss: Prüfung, Plan einarbeiten).
 
 Inhalt: 1 Arbeitsregeln · 2 Aufbau · 3 Aktueller Stand und Offen · 4 Festlegungen je Bereich · 5 Technik-Merkzettel ·
 6 Dateiübersicht · 7 Pläne · 8 Geschichte (Verweis auf `docs/GESCHICHTE.md`)
@@ -694,6 +694,6 @@ Hinweise im Code wie „STAND.md 7.2, Etappe 2“ meinen diesen Teil. Neue Etapp
 Die Geschichte aller Versionen steht in `docs/GESCHICHTE.md` (Teil 3). Nach jedem Schritt kommt dort unten eine kurze Zeile dazu.
 Letzte Versionen:
 
-- **1.12.4** Schritt 20.1: Skript `aktivismus` (`uploadplan`, `upload_gepostet`, `upload_speichern`).
 - **1.12.5** Schritt 20.2: Reiter Aktivismus mit Uploadplan (Überfällig, Geplant, Ohne Termin, Gepostet; Caption kopieren, Gepostet, Bearbeiten).
 - **1.12.6** Nachbesserung zu 20.2: Uploadplan als Board (Idee, Entwurf, Fertig, Geplant, Gepostet), Status in der App änderbar.
+- **1.12.7** Nachbesserung zu 20.2: Board mit einer Reihe je Kanal (Instagram oben, LinkedIn darunter).

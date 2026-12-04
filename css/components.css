@@ -1582,6 +1582,11 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 .akt-wahl-zahl { font-size: 0.75rem; }
 .akt-dialog .meldung[role="status"]:empty { display: none; }
 .akt-board { margin-top: 6px; }
+/* Eine Reihe je Kanal (ab 1.12.7) */
+.akt-reihe + .akt-reihe { margin-top: 28px; }
+.akt-reihe-kopf { display: flex; align-items: center; gap: 8px; margin: 16px 0 0; }
+.akt-reihe-kopf .besitz-zahl { margin-left: auto; font-size: 0.9rem; font-weight: 400; }
+.akt-spalte-kopf { font-size: 1rem; }
 .akt-spalte:not(.ist-gewaehlt) { display: none; }
 .akt-spalte-kopf { margin-top: 12px; }
 .akt-karten { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -1606,9 +1611,9 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 .akt-fehler ul { padding-left: 18px; margin: 2px 0 0; color: var(--schrift-leise); }
 @media (min-width: 768px) {
     .akt-spalten-wahl { display: none; }
-    .akt-board { display: grid; grid-template-columns: repeat(5, minmax(170px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 6px; align-items: start; }
+    .akt-reihe-spalten { display: grid; grid-template-columns: repeat(5, minmax(170px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 6px; align-items: start; }
     .akt-spalte:not(.ist-gewaehlt) { display: block; }
-    .akt-spalte-kopf { font-size: 1rem; }
+    .akt-reihe-spalten .akt-spalte-kopf { font-size: 0.95rem; }
 }
 @media (min-width: 1024px) {
     body[data-seite="aktivismus"] .inhalt { max-width: 1240px; }
