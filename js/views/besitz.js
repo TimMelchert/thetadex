@@ -663,13 +663,19 @@ export function render(container, ctx) {
             orte.get(e.s.ort).push(e);
         });
         // Je Raum eine Überschrift, darunter je Unterort eine kleinere (Baum-Reihenfolge)
-        const zahlText = (n) => (n === 1 ? '1 Item' : n + ' Items');
+        // Zahl je Ort: Items und Stück, die dort zu sehen sind, Zubehör eingeschlossen (Stück ab 1.13.6, Wunsch der Person, 4.12.2026).
+        // Eine Hauptsache, die nur wegen ihres Zubehörs dasteht, zählt nicht mit.
+        const zahlText = (liste) => {
+            const items = liste.flatMap((e) => (e.selbst ? [e.s] : []).concat(e.kinder));
+            const stueck = items.reduce((n, x) => n + (Number(x.anzahl) || 0), 0);
+            return (items.length === 1 ? '1 Item' : items.length + ' Items') + ' · ' + stueck + ' Stück';
+        };
         let raum = null;
         ortBaum([...orte.keys()]).filter((o) => orte.has(o) || ortTeile(o).length === 1).forEach((o) => {
             const t = ortTeile(o);
             if (t[0] !== raum) {
                 raum = t[0];
-                const imRaum = [...orte.entries()].filter(([k]) => ortTeile(k)[0] === raum).reduce((n, [, l]) => n + l.length, 0);
+                const imRaum = [...orte.entries()].filter(([k]) => ortTeile(k)[0] === raum).flatMap(([, l]) => l);
                 listeBox.append(el('h2', { class: 'besitz-ort' }, [el('span', { text: raum }), el('span', { class: 'besitz-zahl', text: zahlText(imRaum) })]));
             }
             if (orte.has(o)) listeBox.append(ortGruppe(t.length > 1 ? t.slice(1).join(' › ') : '', orte.get(o), zahlText));
@@ -687,7 +693,7 @@ export function render(container, ctx) {
         return el('section', { class: 'besitz-gruppe' }, [
             unterort ? el('h3', { class: 'besitz-unterort' }, [
                 el('span', { text: unterort }),
-                el('span', { class: 'besitz-zahl', text: zahlText(liste.length) })
+                el('span', { class: 'besitz-zahl', text: zahlText(liste) })
             ]) : null,
             tabelle.length ? el('table', { class: 'besitz-tabelle' }, [
                 spaltenBreiten(),
