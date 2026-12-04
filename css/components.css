@@ -1622,3 +1622,5 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 @media (min-width: 1024px) {
     body[data-seite="aktivismus"] .inhalt { max-width: 1240px; }
 }
+/* Text nur für Bildschirmleser (ab 1.12.10) */
+.nur-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
