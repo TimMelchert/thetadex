@@ -23,6 +23,8 @@
     --farbe-packlisten: #A99AC6;
     /* Projekte (Wunsch der Person, 23.11.2026): Taupe, nur im Reiter Projekte, nicht im Icon */
     --farbe-projekte: #A39382;
+    /* Aktivismus (bestätigt 30.11.2026): Lindgrün, nur im Reiter Aktivismus, nicht im Icon. Kontrast 8,2:1 zur Schrift */
+    --farbe-aktivismus: #9DBF4E;
     /* Status der Projekte (Wunsch der Person, 23.11.2026): Fläche hinter dem Wort, Schrift --schrift-auf-farbe (Kontrast über 5:1). Gleich in hell und dunkel. */
     --status-idee: #A47BD9;
     --status-laeuft: #E3C567;
@@ -166,6 +168,7 @@
 [data-bereich="bucketlist"] { --bereich: var(--farbe-bucketlist); }
 [data-bereich="packlisten"] { --bereich: var(--farbe-packlisten); }
 [data-bereich="projekte"] { --bereich: var(--farbe-projekte); }
+[data-bereich="aktivismus"] { --bereich: var(--farbe-aktivismus); }
 
 *, *::before, *::after { box-sizing: border-box; }
 

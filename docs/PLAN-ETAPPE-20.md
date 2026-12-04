@@ -75,10 +75,14 @@ An das Sheet gebunden (Erweiterungen → Apps Script), Datei `apps-script/aktivi
   Kachel auf der Startseite und am PC in der Seitenleiste, am Handy nicht in der Leiste unten (`nurBreit`).
 - Farbe: **Lindgrün `#9DBF4E`** (bestätigt 30.11.2026) (`--farbe-aktivismus`, Kontrast 8,2:1 zur dunklen Schrift), ✊ vor der Überschrift, Symbol Megafon. Wie die anderen neueren Reiter eine Ausnahme von den sieben Farben, nicht im Icon.
 - Unterreiter (für die späteren Punkte vorbereitet): zunächst nur **Uploadplan**.
-- Listen **„Überfällig“** (Datum vorbei, nicht gepostet), **„Geplant“** (nach Datum und Uhrzeit), **„Ohne Termin“**, **„Gepostet“** (neueste oben, eingeklappt).
-  Filter Kanal (Alle, Instagram, LinkedIn). Je Zeile Datum, Uhrzeit, Kanal-Symbol (`icons/social/`), Art, Titel, Status als Wort.
-- Ein Tipp klappt auf: Caption mit Zeilenumbrüchen, Hashtags, Knopf **„Caption kopieren“** (Caption, Leerzeile, Hashtags in die Zwischenablage), Serie, Notiz, Name der Textdatei,
-  Knopf **„Gepostet“** (Datum heute, änderbar, Link freiwillig) und „Bearbeiten“ (selten).
+- Ab 1.12.6 ein **Board** (Wunsch der Person, 3.12.2026, statt der Listen aus 1.12.5): Spalten **Idee, Entwurf, Fertig, Geplant** (nach `status`) und **Gepostet** (nach `gepostet_am`, neueste oben, zuerst nur 10).
+  Offene Karten nach Datum und Uhrzeit, ohne Termin zuletzt. Überfällige Karten (Datum vorbei, nicht gepostet) mit rotem Rand.
+  Am PC alle Spalten nebeneinander (Seite ab 1024 px breiter), am Handy eine Spalte mit Knöpfen darüber; Wischen zur Seite wechselt die Spalte. Kein Ziehen mit dem Finger (unzuverlässig, nicht barrierefrei).
+  Filter Kanal (Alle, Instagram, LinkedIn). Je Karte Kanal-Symbol (`icons/social/`), Art, Titel, Termin.
+- Ein Tipp öffnet den Beitrag im Fenster: **„← Zurück“ / „Weiter →“** (einen Status früher oder später; nach „Geplant“ kommt das Fenster „Gepostet“, bei Gepostet heißt Zurück „Wieder offen“) und die Auswahl **Status** (auch „Verworfen“, mit Rückfrage).
+  Der Status wird über `upload_speichern` mit allen Plan-Feldern und `stand` geschrieben (Schutz gegen Überschreiben). Den Status pflegt meist das andere Projekt; in der App ändern geht trotzdem (Antwort der Person, 3.12.2026).
+  Dazu Caption mit Zeilenumbrüchen, Hashtags, Knopf **„Caption kopieren“** (Caption, Leerzeile, Hashtags), Serie, Notiz, Name der Textdatei, Knopf **„Gepostet“** (Datum heute, änderbar, Link freiwillig) und „Bearbeiten“ (selten).
+- Unten **„Fehler im Plan“** (Zeilen, die das Skript nicht lesen kann, mit Grund).
 - Nur mit Netz: Daten nur im Arbeitsspeicher, nichts im Gerät.
 
 ## 6. Datenschutz und Sicherheit
@@ -93,7 +97,7 @@ An das Sheet gebunden (Erweiterungen → Apps Script), Datei `apps-script/aktivi
 
 - **20.0** Dieser Plan (1.12.0; Nachbesserungen 1.12.1 bis 1.12.3). Anleitung für das andere Projekt und `00-LIESMICH` liegen im Drive-Ordner (nicht im Repo).
 - **20.1** Skript `aktivismus` (1.12.4), im Repo seit 30.11.2026.
-- **20.2** Reiter in der App (1.12.5).
+- **20.2** Reiter in der App (1.12.5; Board 1.12.6).
 - **20.3** Abschluss: Prüfung, Plan in `docs/STAND.md` einarbeiten, diese Datei löschen.
 - Später (eigene Schritte, wenn die Person sie festlegt): weitere Unterreiter im Reiter Aktivismus.
 

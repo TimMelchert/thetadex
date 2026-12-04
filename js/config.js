@@ -2,7 +2,7 @@
 // Hier stehen KEINE Script-Adressen und KEIN Passwort. Die gibt die Person in der Ersteinrichtung ein.
 
 // Muss exakt gleich sein wie VERSION in sw.js.
-export const VERSION = '1.12.4';
+export const VERSION = '1.12.6';
 
 // Welche Reiter sichtbar sind. false = Reiter wird ausgeblendet.
 export const features = {
@@ -17,7 +17,8 @@ export const features = {
     herbarium: true,
     bucketlist: true,
     projekte: true,
-    packlisten: true
+    packlisten: true,
+    aktivismus: true
 };
 
 // Reihenfolge = Reiterleiste (Wunsch der Person, 23.11.2026, Schritt 16.3): zuerst die Reiter der Leiste unten am Handy,
@@ -44,7 +45,9 @@ export const BEREICHE = [
     // Bucket List (14.2): wie das Herbarium am Handy nur als Kachel (Wunsch der Person, 23.11.2026). Daten im Sheet „Gemeinsam“, Partner*in darf ab 16.4 alles.
     { id: 'bucketlist', titel: 'Bucket List', oeffentlich: false, skript: 'gemeinsam', nurBreit: true },
     // Packlisten (15.2): am Handy nur als Kachel (Wunsch der Person, 23.11.2026). Daten im Sheet „Leben“, nur die Person.
-    { id: 'packlisten', titel: 'Packlisten', oeffentlich: false, skript: 'leben', nurBreit: true }
+    { id: 'packlisten', titel: 'Packlisten', oeffentlich: false, skript: 'leben', nurBreit: true },
+    // Aktivismus (20.2): am Handy nur als Kachel (Plan Etappe 20). Eigenes Sheet „Aktivismus“, nur die Person.
+    { id: 'aktivismus', titel: 'Aktivismus', oeffentlich: false, skript: 'aktivismus', nurBreit: true }
 ];
 
 // Kacheln der Startseite (16.3, Wunsch der Person, 23.11.2026): zuerst diese, dann der Rest in der Reihenfolge von BEREICHE.
@@ -60,5 +63,7 @@ export const SKRIPTE = [
     { id: 'gemeinsam', titel: 'Einkauf, Uni, Bucket List und Projekte', test: 'ping' },
     { id: 'dsa',      titel: 'Pen & Paper', test: 'ping' },
     // Visitenkarte (ab 10.1): eigenes Passwort KARTE_PIN, die App schickt diesem Skript nie das Hauptpasswort
-    { id: 'karte',    titel: 'Visitenkarte', test: 'ping', eigenesPasswort: 'karte_passwort' }
+    { id: 'karte',    titel: 'Visitenkarte', test: 'ping', eigenesPasswort: 'karte_passwort' },
+    // Aktivismus (ab 20.2): nur die Person, Hauptpasswort
+    { id: 'aktivismus', titel: 'Aktivismus', test: 'ping' }
 ];
