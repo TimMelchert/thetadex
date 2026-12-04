@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.13.4** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.13.5** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -383,6 +383,7 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
   Leer = klar, sonst ein kurzer Text, was zu klären ist. Die Kachel ist dann gelb (`--besitz-unklar`), das Fenster zeigt „Unklar“ mit dem Text, die Suche findet ihn.
   Nutzungen (ab 1.7.2, Wunsch der Person, 23.11.2026): freiwillige Spalte `nutzungen` am Ende des Blatts, ein Zähler (zum Beispiel beim Wasserfilter). Leer = kein Zähler. Das Fenster zeigt „Nutzungen“, das Formular kann die Zahl setzen (geschickt wird sie nur, wenn sie dort geändert wurde). + und − gibt es in den Packlisten.
   Übersicht zählt Items mit Anzahl über 0, Zubehör eingeschlossen, als Items und als Stück (ohne Hinweistext darunter).
+  Trefferzahl (ab 1.13.5, Wunsch der Person, 4.12.2026): Mit Suche oder Filter steht neben der Suche „21 von 300 Items · 23 Stück“; Stück = Anzahlen der passenden Items zusammen (zum Beispiel alle T-Shirts, auch drei gleiche in einem Eintrag).
   Bild-Kacheln (ab 1.3.23, Wunsch der Person, 16.11.2026): Items der Kategorien Filme, Bücher (auch „Bücher und Hefte“) und Spiele stehen je Ort als Kacheln nebeneinander (Handy zwei, PC vier je Reihe), ab 1.3.24 nur, wenn oben im Filter diese Kategorie gewählt ist (sonst Zeilen wie alle anderen), oben das Bild (ohne Bild ein Zeichen 🎬 📚 🎲), darunter der Name.
   Erkannt am Anfang der Kategorie (`GALERIE` in `js/views/besitz.js`). Bilder lädt die Liste erst, wenn die Kachel fast zu sehen ist, höchstens drei gleichzeitig, nur im Arbeitsspeicher.
 - **Herbarium, Sheet „Leben“** (Etappe 13, Plan eingearbeitet am 22.11.2026). Reiter `#/herbarium`, Skript `leben`, nur die Person (`APP_PIN`), kein Teilen, kein Partner-Zugang.
@@ -714,6 +715,6 @@ Hinweise im Code wie „STAND.md 7.2, Etappe 2“ meinen diesen Teil. Neue Etapp
 Die Geschichte aller Versionen steht in `docs/GESCHICHTE.md` (Teil 3). Nach jedem Schritt kommt dort unten eine kurze Zeile dazu.
 Letzte Versionen:
 
-- **1.13.2** Nachbesserung zu 21.2: Schlafdauer immer aus dem Tracking-Feld „Schlaf“, keine Auswahl mehr.
 - **1.13.3** Schritt 21.3: Abschluss Etappe 21 „Traumtagebuch“: Prüfung, Plan in 4 eingearbeitet und gelöscht.
 - **1.13.4** Schritt 21.4: Funde der Prüfung behoben (Formular schließt nicht aus Versehen, nur Schlafwerte im Speicher).
+- **1.13.5** Besitz: Trefferzahl bei Suche und Filter zeigt auch die Stück.
