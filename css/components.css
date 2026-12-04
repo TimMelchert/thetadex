@@ -110,6 +110,7 @@
 [data-symbol="packlisten"] { --symbol: url("../icons/reiter/packlisten.svg"); }
 [data-symbol="projekte"] { --symbol: url("../icons/reiter/projekte.svg"); }
 [data-symbol="aktivismus"] { --symbol: url("../icons/reiter/aktivismus.svg"); }
+[data-symbol="traumtagebuch"] { --symbol: url("../icons/reiter/traumtagebuch.svg"); }
 [data-symbol="stift"]    { --symbol: url("../icons/symbole/stift.svg"); }
 [data-symbol="einstellungen"] { --symbol: url("../icons/einstellungen.svg"); }
 
@@ -136,6 +137,8 @@
     text-decoration: none;
     font-weight: 600;
 }
+/* Lange Namen (ab 1.13.1: „Traumtagebuch“) brechen mit Trennstrich um, statt über die Kachel hinauszuragen */
+.kachel-link > span:last-child { min-width: 0; hyphens: auto; overflow-wrap: anywhere; }
 
 /* Eigener Bereich unter den Kacheln (ab 1.12.8, Aktivismus): Überschrift mit Linie in der Bereichsfarbe */
 .start-bereich { margin-top: 28px; }
@@ -1624,3 +1627,14 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 }
 /* Text nur für Bildschirmleser (ab 1.12.10) */
 .nur-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Traumtagebuch (21.2): Traumfänger vor der Überschrift, je Traum Datum, Schlafdauer und eine Vorschau von zwei Zeilen */
+.traum-symbol { width: 36px; height: 36px; color: var(--bereich); }
+.traum-liste .einkauf-liste + .besitz-ort { margin-top: 24px; }
+.traum-monat { margin: 16px 0 0; font-size: 1.05rem; }
+.traum-kopf { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.traum-schlaf { padding: 0 8px; border: 1px solid var(--bereich); border-radius: var(--rund); font-size: 0.85rem; }
+.traum-vorschau { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+.traum-zeile .einkauf-lm-wahl { padding-left: 4px; }
+.traum-schlaf-wahl { margin-top: 12px; }
+

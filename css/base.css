@@ -25,6 +25,10 @@
     --farbe-projekte: #A39382;
     /* Aktivismus (bestätigt 30.11.2026): Lindgrün, nur im Reiter Aktivismus, nicht im Icon. Kontrast 8,2:1 zur Schrift */
     --farbe-aktivismus: #9DBF4E;
+    /* Traumtagebuch (Wunsch der Person, 4.12.2026): dunkles Lila, nicht im Icon. Als einzige Bereichsfarbe mit heller Schrift darauf (--traum-schrift, Kontrast 8:1);
+       im dunklen Modus heller (#9A7BC2) mit dunkler Schrift (4,9:1), damit es sich vom dunklen Grund abhebt. */
+    --farbe-traumtagebuch: #5B3A7E;
+    --traum-schrift: #F4F2EE;
     /* Status der Projekte (Wunsch der Person, 23.11.2026): Fläche hinter dem Wort, Schrift --schrift-auf-farbe (Kontrast über 5:1). Gleich in hell und dunkel. */
     --status-idee: #A47BD9;
     --status-laeuft: #E3C567;
@@ -123,6 +127,8 @@
     --start-grund: #1C1B19;
     --start-groesse: 54px;
     --start-hoch: -14px;
+    --farbe-traumtagebuch: #9A7BC2;
+    --traum-schrift: #1C1B19;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -151,6 +157,8 @@
         --start-grund: #1C1B19;
         --start-groesse: 54px;
         --start-hoch: -14px;
+        --farbe-traumtagebuch: #9A7BC2;
+        --traum-schrift: #1C1B19;
     }
 }
 
@@ -169,6 +177,8 @@
 [data-bereich="packlisten"] { --bereich: var(--farbe-packlisten); }
 [data-bereich="projekte"] { --bereich: var(--farbe-projekte); }
 [data-bereich="aktivismus"] { --bereich: var(--farbe-aktivismus); }
+/* Traumtagebuch: helle Schrift auf dem dunklen Lila (im dunklen Modus dunkle Schrift, siehe --traum-schrift) */
+[data-bereich="traumtagebuch"] { --bereich: var(--farbe-traumtagebuch); --schrift-auf-farbe: var(--traum-schrift); }
 
 *, *::before, *::after { box-sizing: border-box; }
 

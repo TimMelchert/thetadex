@@ -20,6 +20,7 @@ import * as visitenkarte from './views/visitenkarte.js';
 import * as herbarium from './views/herbarium.js';
 import * as bucketlist from './views/bucketlist.js';
 import * as packlisten from './views/packlisten.js';
+import * as traumtagebuch from './views/traumtagebuch.js';
 import * as projekte from './views/projekte.js';
 import * as aktivismus from './views/aktivismus.js';
 
@@ -53,6 +54,7 @@ ANSICHTEN.visitenkarte = visitenkarte;
 ANSICHTEN.herbarium = herbarium;
 ANSICHTEN.bucketlist = bucketlist;
 ANSICHTEN.packlisten = packlisten;
+ANSICHTEN.traumtagebuch = traumtagebuch;
 ANSICHTEN.projekte = projekte;
 ANSICHTEN.aktivismus = aktivismus;
 
