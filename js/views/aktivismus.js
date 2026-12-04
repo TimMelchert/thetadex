@@ -1,4 +1,4 @@
-// Reiter Aktivismus (Etappe 20, docs/PLAN-ETAPPE-20.md, Schritt 20.2). Nur die Person.
+// Reiter Aktivismus (Etappe 20, Festlegungen in docs/STAND.md 4 „Aktivismus“). Nur die Person.
 // Unterreiter „Uploadplan“: geplante Beiträge für Instagram und LinkedIn aus dem Sheet „Aktivismus“ (Blatt „uploadplan“).
 // Ab 1.12.6 als Board (Wunsch der Person, 3.12.2026): Spalten Idee, Entwurf, Fertig, Geplant, Gepostet.
 // Am PC alle Spalten nebeneinander, am Handy eine Spalte mit Knöpfen darüber (Wischen wechselt die Spalte).
