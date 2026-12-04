@@ -2,17 +2,18 @@
 // Daten aus dem Skript „leben“ (Sheet „Leben“, Blatt „traeume“), nur die Person. Nur im Arbeitsspeicher, nichts im Gerät.
 // Schlafdauer: Die App holt sie beim Anzeigen aus Tracking (Aktion „tabelle“, je Jahr) und kopiert sie nirgends hin.
 // Der Traum vom 4.12. zeigt den Tracking-Wert vom 4.12. (die Person trägt abends ein, wie lange sie letzte Nacht geschlafen hat).
-// Welches Tracking-Feld die Schlafdauer ist, steht nicht im Repo (Tracking-Felder sind privat): Die Person wählt es einmal je Gerät.
+// Die Schlafdauer ist das Tracking-Feld „Schlaf“ (ab 1.13.2 fest im Code, Entscheidung der Person, 4.12.2026: Ausnahme von
+// „keine Tracking-Felder im Repo“, nur dieser eine Name; vorher wählte die Person das Feld je Gerät).
 
 import { el, leeren, heute, kalenderBeiKlick, MONATE, datumText } from '../ui/dom.js';
 import { api } from '../api.js';
-import { lesen, schreiben } from '../store.js';
+import { lesen } from '../store.js';
 import { zeigeGespeichert } from '../ui/overlay.js';
 
 const MAX_TEXT = 10000;
 const WOCHENTAGE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-// Gewähltes Tracking-Feld im Gerät: Name des Felds, '' = keins, null = noch nicht gewählt
-const SCHLAF_SCHLUESSEL = 'traum_schlaffeld';
+// Name des Tracking-Felds mit der Schlafdauer (in Stunden)
+const SCHLAF_FELD = 'Schlaf';
 
 // Zuletzt geladene Träume, nur im Arbeitsspeicher. Beim Öffnen sofort zeigen, dann frisch laden.
 let traeume = null;
@@ -31,11 +32,9 @@ function tagText(iso) {
 
 // Schlafdauer für ein Datum als Text („7,5 h“) oder leer
 function schlafText(datum) {
-    const feld = lesen(SCHLAF_SCHLUESSEL, null);
-    if (!feld) return '';
     const jahr = tracking.get(Number(datum.slice(0, 4)));
     if (!jahr) return '';
-    const i = jahr.felder.findIndex((f) => f.feld === feld);
+    const i = jahr.felder.findIndex((f) => f.feld === SCHLAF_FELD);
     const zeile = jahr.werte[datum];
     if (i < 0 || !zeile) return '';
     const v = zeile[i];
@@ -133,18 +132,16 @@ export function render(container, ctx) {
     }
 
     // --- Schlaf aus Tracking ---
-    const schlafBox = el('div', { class: 'karte traum-schlaf-wahl', attrs: { hidden: true } });
     const schlafStatus = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' } });
+    // Bis 1.13.1 lag hier die Wahl des Felds im Gerät; sie wird nicht mehr gebraucht
+    try { localStorage.removeItem('thetadex_traum_schlaffeld'); } catch (e) { /* kein Speicher */ }
 
     // Lädt die Tracking-Jahre, in denen Träume stehen (jedes Jahr nur einmal, solange die Seite offen ist)
     async function ladeSchlaf(frisch) {
         if (!hatTracking() || !traeume) return;
-        const wahl = lesen(SCHLAF_SCHLUESSEL, null);
-        if (wahl === '') return;
         const jahre = new Set(traeume.map((t) => Number(t.datum.slice(0, 4))));
-        if (wahl === null) jahre.add(Number(heute().slice(0, 4))); // für die Auswahl der Felder
         const fehlen = [...jahre].filter((j) => frisch || !tracking.has(j));
-        if (!fehlen.length) { zeigeSchlafWahl(); return; }
+        if (!fehlen.length) return;
         try {
             for (const jahr of fehlen) {
                 const d = await api('tracking', 'tabelle', { jahr });
@@ -156,35 +153,7 @@ export function render(container, ctx) {
         } catch (e) {
             schlafStatus.textContent = 'Schlafdauer aus Tracking nicht geladen: ' + e.message;
         }
-        zeigeSchlafWahl();
         zeigeListe();
-    }
-
-    // Einmal je Gerät: welches Tracking-Feld ist die Schlafdauer?
-    function zeigeSchlafWahl(aendern) {
-        leeren(schlafBox);
-        const wahl = lesen(SCHLAF_SCHLUESSEL, null);
-        schlafBox.hidden = !hatTracking() || (wahl !== null && !aendern);
-        if (schlafBox.hidden) return;
-        const felder = [];
-        tracking.forEach((j) => j.felder.forEach((f) => { if (f.art === 'zahl' && !felder.includes(f.feld)) felder.push(f.feld); }));
-        if (!felder.length) { schlafBox.append(el('p', { class: 'leise', text: 'Lade Felder aus Tracking …' })); return; }
-        const auswahl = el('select', { attrs: { id: 'traum-schlaf-feld' } }, [
-            el('option', { text: 'Keins (keine Schlafdauer zeigen)', attrs: { value: '' } }),
-            ...felder.map((f) => el('option', { text: f, attrs: { value: f } }))
-        ]);
-        auswahl.value = wahl && felder.includes(wahl) ? wahl : '';
-        schlafBox.append(el('div', { class: 'formular' }, [
-            el('label', { text: 'Welches Feld aus Tracking ist die Schlafdauer?', attrs: { for: 'traum-schlaf-feld' } }),
-            auswahl,
-            el('p', { class: 'leise einkauf-klein', text: 'Nur auf diesem Gerät gespeichert. Die Werte selbst bleiben in Tracking.' }),
-            el('div', { class: 'besitz-form-knoepfe' }, [
-                el('button', {
-                    class: 'knopf knopf-bereich', text: 'Übernehmen', attrs: { type: 'button' },
-                    on: { click: () => { schreiben(SCHLAF_SCHLUESSEL, auswahl.value); zeigeSchlafWahl(); zeigeListe(); ladeSchlaf(); } }
-                })
-            ])
-        ]));
     }
 
     // --- Suche (rechnet nur im Gerät) ---
@@ -259,10 +228,6 @@ export function render(container, ctx) {
     // --- Laden ---
     const ladeStatus = el('p', { class: 'meldung besitz-lade', attrs: { role: 'status', 'aria-live': 'polite' } });
     const neuLaden = el('button', { class: 'knopf knopf-zweit besitz-neu', text: 'Neu laden', attrs: { type: 'button' }, on: { click: () => laden(true) } });
-    const feldAendern = el('button', {
-        class: 'knopf knopf-zweit', text: 'Feld für Schlafdauer ändern', attrs: { type: 'button', hidden: !hatTracking() },
-        on: { click: async () => { if (!tracking.size) { schreiben(SCHLAF_SCHLUESSEL, null); await ladeSchlaf(); } zeigeSchlafWahl(true); schlafBox.scrollIntoView({ block: 'nearest' }); } }
-    });
     async function laden(frisch) {
         neuLaden.disabled = true;
         ladeStatus.textContent = traeume ? 'Aktualisiere …' : 'Lädt …';
@@ -290,15 +255,13 @@ export function render(container, ctx) {
             ]),
             neuKnopf
         ]),
-        schlafBox,
         schlafStatus,
         suchBox,
         ladeStatus,
         listeBox,
-        el('div', { class: 'besitz-form-knoepfe' }, [neuLaden, feldAendern]),
+        neuLaden,
         dialog
     );
-    zeigeSchlafWahl();
     zeigeListe();
     laden(false);
 }

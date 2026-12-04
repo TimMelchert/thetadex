@@ -27,7 +27,7 @@ Ein neuer Reiter **„Traumtagebuch“**: Träume nach dem Aufwachen aufschreibe
 - **Oben:** großer Knopf „+ Neuer Traum“ (Formular mit Datum heute, Cursor gleich im Textfeld).
 - **Darunter:** Suche im Text und die Liste, neueste Nacht zuerst, gruppiert nach Monat. Je Eintrag Datum, Schlafdauer (falls da) und die ersten Zeilen des Texts. Ein Tipp klappt den ganzen Text auf, darin „Bearbeiten“. Noch ein Tipp klappt zu (wie Rezepte und Projekte).
 - Formular: Datum, Text, Löschen (mit Rückfrage, weich).
-- **Welches Tracking-Feld die Schlafdauer ist,** steht nicht im Repo (Tracking-Felder sind privat, Regel 1.5). Beim ersten Mal fragt der Reiter einmal: „Welches Feld aus Tracking ist die Schlafdauer?“ (Auswahl aus den Zahlenfeldern von Tracking, oder „keins“). Die Wahl liegt nur im Gerät (`thetadex_traum_schlaffeld`), je Gerät einmal, änderbar über einen kleinen Knopf im Reiter.
+- **Die Schlafdauer ist das Tracking-Feld „Schlaf“** (ab 1.13.2 fest im Code, Entscheidung der Person, 4.12.2026; Ausnahme von Regel 1.5 nur für diesen einen Namen). Bis 1.13.1 wählte die Person das Feld je Gerät; das war umständlich.
 - Die Schlafwerte holt die App mit der vorhandenen Tracking-Aktion `tabelle` (je Jahr, nur für die Jahre, in denen Träume stehen), nur im Arbeitsspeicher. **Das Tracking-Skript bleibt unverändert.**
 - Nur mit Netz (Regel 1.5). Träume nur im Arbeitsspeicher, **nichts im Gerät** (sehr private Daten, wie Tracking). Schlägt das Speichern fehl, bleibt der Text im Formular stehen und eine Meldung erscheint.
 
@@ -48,7 +48,7 @@ In `docs/STAND.md` 4 „Erscheinungsbild“ wird „Kein Blau.“ gestrichen; Bl
 ## 5. Datenschutz und Sicherheit
 
 - Neue Daten: Trauminhalte, **sehr privat**. Nur Person, nur `APP_PIN`, nichts im Gerät, kein Teilen, keine neuen Adressen nach außen.
-- Im Gerät neu nur der Name des gewählten Tracking-Felds (`thetadex_traum_schlaffeld`), keine Werte. Abmelden löscht ihn.
+- Im Gerät wird nichts Neues gespeichert (bis 1.13.1 der Name des gewählten Felds, `thetadex_traum_schlaffeld`; die App löscht ihn ab 1.13.2).
 - Schlafwerte werden nicht doppelt gespeichert, sondern nur aus Tracking gelesen (dieselben Rechte wie der Reiter Tracking).
 - Keine Trauminhalte oder Feldnamen im Repo, in Beispielen oder Pull-Request-Texten.
 - Folge, ehrlich: Wer das entsperrte Handy mit eingeloggter App hat, kann die Träume lesen (wie Tracking). Die Person will keine eigene Sperre.
@@ -69,3 +69,4 @@ In `docs/STAND.md` 4 „Erscheinungsbild“ wird „Kein Blau.“ gestrichen; Bl
 2. Die Schlafdauer steht im Tracking-Sheet als Zahl (zum Beispiel 7,5). Die App zeigt „Schlaf: 7,5 h“.
 3. Die Person trägt abends den ganzen Tag ein, also auch, wie lange sie letzte Nacht geschlafen hat. Darum zeigt der Traum vom 4.12. den Tracking-Wert vom 4.12.
 4. Tracking und Traumtagebuch werden nicht in einem Sheet zusammengelegt: Die App verbindet sie nur beim Anzeigen, nichts zieht um.
+5. Die Auswahl des Felds je Gerät ist „blöd und komisch“: Der Name „Schlaf“ darf fest ins Repo (1.13.2).

@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.13.1** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.13.2** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -26,7 +26,7 @@ Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); a
 - Etappe 18 „Widget“ (1.10.x) ist geplant: Plan `docs/PLAN-ETAPPE-18.md` (eigene kleine Android-App mit Widget und Overlay am Abend, Skripte melden nur ja/nein und eine Zahl). Schritt 18.1 (Aktion `widget` in den Skripten Tracking und Finanzen) ist gebaut, nächster Schritt: 18.2 (Widget-App).
 - Etappe 19 „Bollerwagen“ ist noch offen (Nummer frei gehalten, Hinweis der Person, 29.11.2026).
 - Etappe 20 „Aktivismus“ (1.12.x) ist fertig (4.12.2026): Reiter Aktivismus mit Uploadplan als Board (eine Reihe je Kanal), eigener Bereich auf der Startseite; Plan und Texte schreibt ein anderes Claude-Projekt der Person direkt ins Sheet „Aktivismus“. Festlegungen in 4 („Aktivismus“), Prüfung `pruefung/etappe-20-aktivismus-bericht.md` in den Projektdateien.
-- Etappe 21 „Traumtagebuch“ (1.13.x) ist geplant: Plan `docs/PLAN-ETAPPE-21.md` (Reiter Traumtagebuch mit Datum und Freitext, Schlafdauer aus Tracking, nur die Person, Sheet „Leben“). Schritt 21.1 (Blatt `traeume` und Aktionen im Skript `leben`, 1.13.0) und 21.2 (Reiter in der App, 1.13.1) sind gebaut, nächster Schritt: 21.3 (Abschluss: Prüfung, Plan einarbeiten).
+- Etappe 21 „Traumtagebuch“ (1.13.x) ist geplant: Plan `docs/PLAN-ETAPPE-21.md` (Reiter Traumtagebuch mit Datum und Freitext, Schlafdauer aus Tracking, nur die Person, Sheet „Leben“). Schritt 21.1 (Blatt `traeume` und Aktionen im Skript `leben`, 1.13.0) und 21.2 (Reiter in der App, 1.13.1, Nachbesserung 1.13.2) sind gebaut, nächster Schritt: 21.3 (Abschluss: Prüfung, Plan einarbeiten).
 
 Inhalt: 1 Arbeitsregeln · 2 Aufbau · 3 Aktueller Stand und Offen · 4 Festlegungen je Bereich · 5 Technik-Merkzettel ·
 6 Dateiübersicht · 7 Pläne · 8 Geschichte (Verweis auf `docs/GESCHICHTE.md`)
@@ -580,6 +580,7 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
     (Kurs im Formular wählen). Beim Anlegen von Modul und Kurs kann gleich eine Prüfung mit (ohne Datum keine).
   - Fenster im Reiter Uni schließen nur mit × oder Abbrechen (kein Tipp daneben, keine Escape-Taste); in Einkauf und Besitz bleibt es wie es ist (Entscheidung der Person, 31.10.2026).
   - Partner*in sieht alles, auch die Module, und darf ab 1.8.3 auch ändern (Wunsch der Person, 23.11.2026; vorher ohne Knöpfe). Dozent*in-Namen stehen nur im Sheet, nie im Repo.
+- **Ausnahme von „keine Tracking-Felder im Repo“ (1.5), nur Traumtagebuch** (ab 1.13.2, Entscheidung der Person, 4.12.2026): Der Name des Tracking-Felds `Schlaf` steht fest in `js/views/traumtagebuch.js` (`SCHLAF_FELD`). Das Traumtagebuch zeigt dessen Wert vom selben Tag („Schlaf: 7,5 h“), geholt mit der Tracking-Aktion `tabelle`, nur im Arbeitsspeicher. Grund: Die Auswahl des Felds je Gerät war umständlich und zeigte alle Zahlenfelder. Alle anderen Tracking-Felder bleiben aus dem Repo. Heißt das Feld im Sheet einmal anders, hier und im Code mitändern.
 - **Reiter nach Script-Adressen** (Entscheidung der Person, 30.10.2026): Ein Reiter erscheint nur mit der Adresse seines Skripts (siehe 2.1).
   Die App speichert keine Rolle; die Rechte prüft immer das Skript.
 - **Farben der Arten im Uni-Kalender** (Wunsch der Person, Plan 7.2 und Etappe 5): Vorlesung, Prüfung, Arbeit, Zug, Urlaub, Hobby, Sonstiges und Semesterferien
@@ -603,7 +604,7 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
   Ab 1.7.5 merkt sich das Gerät auch die Zähler, die zuletzt über einer Liste standen (`thetadex_pack_zaehler_geraet`: Kennung, Name des Items, Zahl).
   Wird die App ohne Netz neu geöffnet, zeigt der Reiter nur diese Zähler mit − und +. Die Packliste selbst liegt weiter nur im Arbeitsspeicher (Wunsch der Person: nur der Zähler offline).
 - **Im Gerät (Ergänzung zu 5):** die Einkaufsliste (`thetadex_einkaufsliste`), abgehakte vor „Einkauf fertig“ (`thetadex_einkauf_haken`)
-  und die noch nicht gesendeten Haken (`thetadex_einkauf_offen`), die noch nicht gesendeten Zähler-Schritte der Packlisten (`thetadex_pack_zaehler_offen`, ab 1.7.4) und die zuletzt gezeigten Zähler (`thetadex_pack_zaehler_geraet`, ab 1.7.5), die Uni-Daten (`thetadex_uni`), das laufende Jahr des Bingos (`thetadex_bingo`, ab 1.9.2), der Name des Tracking-Felds für die Schlafdauer im Traumtagebuch (`thetadex_traum_schlaffeld`, ab 1.13.1, keine Werte); bei Besuchern die Kennung des
+  und die noch nicht gesendeten Haken (`thetadex_einkauf_offen`), die noch nicht gesendeten Zähler-Schritte der Packlisten (`thetadex_pack_zaehler_offen`, ab 1.7.4) und die zuletzt gezeigten Zähler (`thetadex_pack_zaehler_geraet`, ab 1.7.5), die Uni-Daten (`thetadex_uni`), das laufende Jahr des Bingos (`thetadex_bingo`, ab 1.9.2); bei Besuchern die Kennung des
   geteilten Döner-Skripts (`thetadex_oeffentlich`). Sonst nichts Neues.
 - **Döner öffentlich** (Wunsch der Person, 29.10.2026): Jede Person mit dem Link kann Bewertungen sehen und abgeben.
   Ändern und Löschen geht nur im Sheet durch die Person. Es werden keine Namen von Bewertenden gespeichert.
@@ -704,6 +705,6 @@ Hinweise im Code wie „STAND.md 7.2, Etappe 2“ meinen diesen Teil. Neue Etapp
 Die Geschichte aller Versionen steht in `docs/GESCHICHTE.md` (Teil 3). Nach jedem Schritt kommt dort unten eine kurze Zeile dazu.
 Letzte Versionen:
 
-- **1.12.10** Schritt 20.4: Funde der Prüfung behoben (Skript fängt „constructor“ ab, Knopf „Status setzen“, ⚠ vorlesbar).
 - **1.13.0** Schritt 21.1: Traumtagebuch im Skript `leben` (Blatt `traeume`, Aktionen `traeume`, `traum_speichern`, `traum_loeschen`); Regel „Kein Blau“ aufgehoben.
 - **1.13.1** Schritt 21.2: Reiter Traumtagebuch (Kachel ganz hinten, Liste je Monat, Suche, Formular, Schlafdauer aus Tracking).
+- **1.13.2** Nachbesserung zu 21.2: Schlafdauer immer aus dem Tracking-Feld „Schlaf“, keine Auswahl mehr.
