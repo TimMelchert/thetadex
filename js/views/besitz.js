@@ -635,9 +635,12 @@ export function render(container, ctx) {
             && passtMist(s);
         const passt = (s) => passtOhneWort(s)
             && (!wort || [s.name, s.kategorie, s.ort, s.notiz, verliehen(s), s.unklar].some((t) => klein(t).includes(wort)));
-        const treffer = sachen.filter(passt).length;
+        const passende = sachen.filter(passt);
+        const treffer = passende.length;
         if (filterAn) {
-            trefferText.textContent = treffer ? treffer + ' von ' + sachen.filter(sichtbar).length + ' Items' : 'Keine Treffer.';
+            // Dazu die Stück (alle Anzahlen zusammen), z. B. drei gleiche Shirts in einem Eintrag (Wunsch der Person, 4.12.2026)
+            const stueck = passende.reduce((n, s) => n + (Number(s.anzahl) || 0), 0);
+            trefferText.textContent = treffer ? treffer + ' von ' + sachen.filter(sichtbar).length + ' Items · ' + stueck + ' Stück' : 'Keine Treffer.';
         }
         // Hauptsachen mit ihrem Zubehör. Eine Hauptsache steht da, wenn sie selbst oder ihr Zubehör passt.
         // Bei Suche oder Filter wird passendes Zubehör aufgeklappt gezeigt, sonst alles Zubehör zugeklappt.
