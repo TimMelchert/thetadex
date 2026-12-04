@@ -4,7 +4,7 @@
 // Nur die Person: Ein Partner-Passwort gibt es in diesem Skript nicht.
 // Den Uploadplan (Spalten A bis L) schreibt ein anderes Claude-Projekt direkt ins Sheet.
 // Thetadex liest ihn und schreibt nur „gepostet am“ und Link (M, N), selten auch die Plan-Felder (dann O = thetadex).
-// Plan: docs/PLAN-ETAPPE-20.md
+// Festlegungen: docs/STAND.md, Abschnitt 4 „Aktivismus“
 // =====================================================
 
 var BLATT_ = "uploadplan";
@@ -253,8 +253,10 @@ function doPost(e) {
     if (aktion === "ping") return jsonOut_({ ok: true, rolle: "person" });
     if (aktion === "uploadplan") return jsonOut_(uploadplan_());
 
-    var f = { upload_gepostet: uploadGepostet_, upload_speichern: uploadSpeichern_ }[aktion];
-    if (!f) return jsonOut_({ error: "aktion", message: "Unbekannte Aktion" });
+    // Nur eigene Einträge (ab 1.12.10, Fund 1 der Prüfung): „constructor“ oder „toString“ sind keine Aktionen
+    var aktionen = { upload_gepostet: uploadGepostet_, upload_speichern: uploadSpeichern_ };
+    if (!Object.prototype.hasOwnProperty.call(aktionen, aktion)) return jsonOut_({ error: "aktion", message: "Unbekannte Aktion" });
+    var f = aktionen[aktion];
 
     // Schreiben: Es kann immer nur ein Schreibzugriff gleichzeitig laufen
     var lock = LockService.getScriptLock();

@@ -265,7 +265,9 @@ export function render(container, ctx) {
         const wahl = el('select', { attrs: { id: 'akt-b-status' } }, STATUS.map((o) => el('option', { text: o.text, attrs: { value: o.wert } })));
         if (!STATUS.some((o) => o.wert === b.status)) wahl.prepend(el('option', { text: b.status, attrs: { value: b.status } }));
         wahl.value = b.status;
-        const knoepfe = [zurueck, weiter, wahl];
+        // Status erst mit dem Knopf speichern, nicht schon beim Wählen (ab 1.12.10, Fund 2 der Prüfung, WCAG 3.2.2)
+        const setzen = el('button', { class: 'knopf knopf-zweit', text: 'Status setzen', attrs: { type: 'button', disabled: true } });
+        const knoepfe = [zurueck, weiter, wahl, setzen];
         zurueck.addEventListener('click', async () => {
             if (!gepostet) { setzeStatus(b, OFFEN[i - 1], status, knoepfe); return; }
             const antwort = await senden(status, knoepfe, 'upload_gepostet', { id: b.id, gepostet_am: '', link: '' });
@@ -281,11 +283,12 @@ export function render(container, ctx) {
             if (i >= 0 && i < OFFEN.length - 1) setzeStatus(b, OFFEN[i + 1], status, knoepfe);
             else zeigeGepostet(b);
         });
-        wahl.addEventListener('change', () => {
+        wahl.addEventListener('change', () => { setzen.disabled = wahl.value === b.status; });
+        setzen.addEventListener('click', () => {
             const neu = wahl.value;
             if (neu === b.status) return;
-            if (neu === 'verworfen' && !confirm('„' + b.titel + '“ verwerfen? Die App zeigt ihn dann nicht mehr (im Sheet bleibt er).')) { wahl.value = b.status; return; }
-            setzeStatus(b, neu, status, knoepfe).then(() => { if (dialog.open) wahl.value = b.status; });
+            if (neu === 'verworfen' && !confirm('„' + b.titel + '“ verwerfen? Die App zeigt ihn dann nicht mehr (im Sheet bleibt er).')) return;
+            setzeStatus(b, neu, status, knoepfe).then(() => { if (dialog.open) setzen.disabled = wahl.value === b.status; });
         });
 
         const teile = [
@@ -297,7 +300,7 @@ export function render(container, ctx) {
         }
         teile.push(
             knoepfeReihe([zurueck, weiter]),
-            el('div', { class: 'akt-status-wahl' }, [el('label', { text: 'Status', attrs: { for: 'akt-b-status' } }), wahl])
+            el('div', { class: 'akt-status-wahl' }, [el('label', { text: 'Status', attrs: { for: 'akt-b-status' } }), wahl, setzen])
         );
         const unten = [];
         if (b.caption || b.hashtags) {
@@ -342,7 +345,11 @@ export function render(container, ctx) {
             el('span', { class: 'akt-karte-kopf' }, [
                 symbole(b),
                 el('span', { class: 'leise', text: wort(ARTEN, b.art) }),
-                istDoppelt(b) ? el('span', { class: 'akt-warn', text: '⚠', attrs: { title: 'Zeile für beide Kanäle', 'aria-label': 'Zeile für beide Kanäle' } }) : null
+                // Zeichen nur zum Sehen, der Text für Bildschirmleser daneben (ab 1.12.10, Fund 3 der Prüfung)
+                istDoppelt(b) ? el('span', { class: 'akt-warn', attrs: { title: 'Zeile für beide Kanäle' } }, [
+                    el('span', { text: '⚠', attrs: { 'aria-hidden': 'true' } }),
+                    el('span', { class: 'nur-vorlesen', text: 'Zeile für beide Kanäle' })
+                ]) : null
             ]),
             el('span', { class: 'akt-karte-titel', text: b.titel }),
             el('span', { class: 'leise akt-karte-zeit', text: (rot ? 'Überfällig · ' : '') + (b.gepostet_am ? 'gepostet ' + datumText(b.gepostet_am) : termin(b)) })
