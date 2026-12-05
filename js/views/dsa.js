@@ -5,7 +5,9 @@
 // 6.5: Knopf „🎲 Würfeln“ (js/ui/wuerfel.js) und Bild des Helden im Kopf (hochladen oder Drive-Link, Ordner „Thetadex DSA“).
 // 6.6: Teilen. Knopf „🔗 Teilen“ je Bogen. Die Adresse #/bogen/<skript>/<schluessel> zeigt denselben Reiter ohne Passwort,
 // nur lesen: ein Bogen mit den aktuellen Werten und Würfel, ohne Verlauf und ohne Knöpfe zum Ändern (Aktion „geteilt“).
-// Daten aus dem Skript „dsa“ (eigenes Sheet „DSA“). Nur mit Passwort.
+// 1.13.8: Gruppen-Link #/pnp/<skript> ohne Passwort (Entscheidung der Person, 5.12.2026): alle Bögen nur lesen, die gespielten
+// Abenteuer darf jede Person mit dem Link anlegen, ändern, löschen (weich) und Bilder anhängen. Nie DM. Aktionen „offen…“ im Skript.
+// Daten aus dem Skript „dsa“ (eigenes Sheet „DSA“). Sonst nur mit Passwort.
 // Die Bögen liegen nur im Arbeitsspeicher, solange die Seite offen ist. Im Gerät steht nur, welcher Bogen gewählt war
 // (thetadex_dsa_bogen). Siehe docs/STAND.md 4 „Pen & Paper, Sheet ‚DSA‘“.
 
@@ -27,6 +29,8 @@ let datenFuer = '';
 // Ansicht (ab 0.6.8): 'bogen', 'abenteuer' oder 'dm'. Bleibt beim Wechsel erhalten; im geteilten Link nur bogen und abenteuer, ohne Speichern.
 const MODI = [['bogen', 'Charakterbogen', 'Bogen'], ['abenteuer', 'Abenteuer', 'Abenteuer'], ['dm', 'DM', 'DM']];
 let modusGeteilt = 'bogen';
+// Gewählter Bogen im Gruppen-Link: nur im Arbeitsspeicher (Besucher bekommen nichts ins Gerät geschrieben)
+let wahlOffen = '';
 // Kennung des Skripts und Schlüssel im geteilten Link
 const KENNUNG = /^[A-Za-z0-9_-]{20,120}$/;
 const SCHLUESSEL = /^[a-f0-9]{64}$/;
@@ -177,13 +181,17 @@ export function render(container, ctx = {}) {
     // Geteilter Bogen (6.6): nur lesen, ohne Passwort
     const teile = ctx.teile || [];
     const geteilt = ctx.route === 'bogen' ? { kennung: String(teile[0] || ''), schluessel: String(teile[1] || '') } : null;
-    const nurLesen = Boolean(geteilt);
+    // Gruppen-Link (1.13.8): Bögen nur lesen, Abenteuer schreiben
+    const offenKennung = ctx.route === 'pnp' ? String(teile[0] || '') : '';
+    const oeffentlich = ctx.route === 'pnp';
+    const offenAdresse = 'https://script.google.com/macros/s/' + offenKennung + '/exec';
+    const nurLesen = Boolean(geteilt) || oeffentlich;
     if (nurLesen) container.setAttribute('data-bereich', 'dsa');
-    const fuer = nurLesen ? 'geteilt:' + geteilt.schluessel : 'eigen';
+    const fuer = oeffentlich ? 'offen:' + offenKennung : geteilt ? 'geteilt:' + geteilt.schluessel : 'eigen';
     if (datenFuer !== fuer) { daten = null; datenFuer = fuer; }
     const leerText = nurLesen ? 'Leer.' : null;
     const ladeStatus = el('p', { class: 'meldung besitz-lade', attrs: { role: 'status', 'aria-live': 'polite' } });
-    const auswahl = el('select', { attrs: { id: 'dsa-bogen', 'aria-label': 'Bogen' }, on: { change: () => { schreiben('dsa_bogen', auswahl.value); zeigeAlles(); } } });
+    const auswahl = el('select', { attrs: { id: 'dsa-bogen', 'aria-label': 'Bogen' }, on: { change: () => { if (oeffentlich) wahlOffen = auswahl.value; else schreiben('dsa_bogen', auswahl.value); zeigeAlles(); } } });
     const marke = el('span', { class: 'dsa-marke', attrs: { hidden: true } });
     // Name des Bogens als große Überschrift. Darüber liegt die (unsichtbare) Auswahl, Tipp öffnet sie (Wunsch der Person, 31.10.2026).
     const bogenName = el('h2', { class: 'dsa-bogen-name' });
@@ -218,13 +226,14 @@ export function render(container, ctx = {}) {
 
     function zeigeAlles() {
         const boegen = daten ? [...daten.boegen].sort((a, b) => a.name.localeCompare(b.name, 'de')) : [];
-        const gemerkt = lesen('dsa_bogen', '');
+        const gemerkt = oeffentlich ? wahlOffen : lesen('dsa_bogen', '');
         const wahl = boegen.some((b) => b.id === auswahl.value) ? auswahl.value
             : (boegen.some((b) => b.id === gemerkt) ? gemerkt : (boegen[0] ? boegen[0].id : ''));
         leeren(auswahl);
         boegen.forEach((b) => auswahl.append(el('option', { text: b.name, attrs: { value: b.id } })));
         auswahl.value = wahl;
-        auswahl.hidden = !boegen.length || nurLesen;
+        const mitWahl = !nurLesen || (oeffentlich && boegen.length > 1);
+        auswahl.hidden = !boegen.length || !mitWahl;
         neuKnopf.disabled = !daten;
 
         const bogen = gewaehlt();
@@ -232,13 +241,13 @@ export function render(container, ctx = {}) {
         schalterKnoepfe.forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.modus === m)));
         const mitBogen = bogen && m !== 'dm';
         nameZeile.hidden = !mitBogen;
-        nameZeile.classList.toggle('ist-wahl', !nurLesen);
-        namePfeil.hidden = nurLesen;
+        nameZeile.classList.toggle('ist-wahl', mitWahl);
+        namePfeil.hidden = !mitWahl;
         bogenName.textContent = bogen ? bogen.name : '';
         // Die Leiste mit dem Schalter steht immer da (DM geht auch ohne Bogen), im geteilten Link nur mit Bogen
         leiste.hidden = nurLesen ? !bogen : !daten;
         teilenKnopf.hidden = nurLesen || !mitBogen;
-        teilenText.textContent = bogen && bogen.geteilt ? 'Geteilt' : 'Teilen';
+        teilenText.textContent = 'Teilen';
         teilenKnopf.setAttribute('aria-label', teilenText.textContent);
         marke.hidden = !mitBogen;
         marke.textContent = bogen ? (bogen.regelwerk === 'dnd' ? 'DnD' : 'DSA') : '';
@@ -263,9 +272,11 @@ export function render(container, ctx = {}) {
     }
 
     // Helfer für js/views/dsa-abenteuer.js
-    const helfer = () => ({ daten, nurLesen, karte, oeffneDialog, senden, formKnoepfe, textFeld, feld, dialog, zeigeAlles, datumText, offen, holeBild: holeAbBild, jetzt: () => daten });
+    // abSchreiben: Abenteuer dürfen geändert werden (mit Passwort oder im Gruppen-Link)
+    const helfer = () => ({ daten, nurLesen, abSchreiben: !nurLesen || oeffentlich, karte, oeffneDialog, senden, formKnoepfe, textFeld, feld, dialog, zeigeAlles, datumText, offen, holeBild: holeAbBild, jetzt: () => daten });
     // Bild eines gespielten Abenteuers (ab 0.6.9): mit Passwort wie das Bogenbild, im geteilten Link über „geteilt“ mit dem Schlüssel
     async function holeAbBild(id) {
+        if (oeffentlich) return holeOffenBild(id);
         if (!nurLesen) return holeBild(id);
         const key = 'geteilt-ab-' + id;
         if (bilder.has(key)) return bilder.get(key);
@@ -274,6 +285,17 @@ export function render(container, ctx = {}) {
         bilder.set(key, adresse);
         return adresse;
     }
+
+    // Gruppen-Link: Bilder über „offen“. Bogenbild mit „bogen:<id>“, Abenteuerbild mit seiner Kennung.
+    async function holeOffenBild(wunsch) {
+        const key = 'offen-' + wunsch;
+        if (bilder.has(key)) return bilder.get(key);
+        const adresse = bildAdresse(await apiOeffentlich(offenAdresse, 'offen', { bild: wunsch }));
+        if (!adresse) throw new Error('Unbekannte Bildart.');
+        bilder.set(key, adresse);
+        return adresse;
+    }
+    const holeBogenBild = (bogen) => (oeffentlich ? holeOffenBild('bogen:' + bogen.id) : holeBild(bogen.bild));
 
     // Zähler (Geld, LeP, AsP, AP) und Eigenschaften-Leiste, kleben beim Scrollen oben
     function zeigeOben(bogen) {
@@ -312,7 +334,8 @@ export function render(container, ctx = {}) {
 
     // Eine aufklappbare Karte mit Titel, Zahl, Knopf (✎ oder +) und Inhalt. Auf- und Zuklappen bleibt beim Neuzeichnen.
     function karte(key, titel, knopf, inhalt, anzahl = '') {
-        const k = nurLesen || !knopf ? null : el('button', {
+        // Im Gruppen-Link haben nur die Abenteuer (ab-…) einen Knopf
+        const k = !knopf || (nurLesen && !(oeffentlich && /^ab-/.test(key))) ? null : el('button', {
             class: 'dsa-stift', text: knopf.zeichen,
             attrs: { type: 'button', 'aria-label': knopf.label }, on: { click: (ev) => { ev.preventDefault(); knopf.tun(); } }
         });
@@ -441,7 +464,7 @@ export function render(container, ctx = {}) {
                 box.style.height = Math.round(w / r) + 'px';
             };
             if ('ResizeObserver' in window) new ResizeObserver(() => requestAnimationFrame(passe)).observe(liste);
-            holeBild(bogen.bild)
+            holeBogenBild(bogen)
                 .then((adresse) => { bild.addEventListener('load', passe, { once: true }); bild.src = adresse; bild.hidden = false; bildText.remove(); })
                 .catch((e) => { bildText.textContent = 'Bild nicht geladen: ' + e.message; });
             inhalt.push(reihe);
@@ -617,60 +640,52 @@ export function render(container, ctx = {}) {
         ].filter(Boolean));
     }
 
-    // --- Teilen (6.6): Link erstellen, kopieren, neu erstellen, nicht mehr teilen ---
-    // Den Schlüssel gibt das Skript nur beim Erstellen heraus. Die App merkt ihn sich im Gerät (thetadex_dsa_links).
+    // --- Teilen: ab 1.13.8 ein Gruppen-Link für alle Bögen und Abenteuer (Entscheidung der Person, 5.12.2026) ---
+    // Die alten Links je Bogen (6.6, #/bogen/…) gehen weiter, solange sie nicht beendet sind. Neue gibt es nicht mehr.
     function zeigeTeilen(b) {
         const status = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' } });
         const kennung = (ADRESSE.exec((lesen('skripte', {}) || {}).dsa || '') || [])[1] || '';
-        const links = lesen('dsa_links', {}) || {};
-        // Nicht mehr geteilt (zum Beispiel an einem anderen Gerät beendet): gemerkten Link vergessen
-        if (!b.geteilt && links[b.id]) { delete links[b.id]; schreiben('dsa_links', links); }
-        const schluessel = b.geteilt && SCHLUESSEL.test(links[b.id] || '') ? links[b.id] : '';
-        const link = schluessel && kennung ? location.origin + location.pathname + '#/bogen/' + kennung + '/' + schluessel : '';
         const inhalt = [];
         const knoepfe = [];
-
-        async function freigabe(was) {
-            const antwort = await senden(status, knoepfe, 'freigabe', { id: b.id, geaendert_am: b.geaendert_am, was });
-            if (!antwort) return;
-            const neu = lesen('dsa_links', {}) || {};
-            if (was === 'neu' && SCHLUESSEL.test(antwort.schluessel || '')) neu[b.id] = antwort.schluessel; else delete neu[b.id];
-            schreiben('dsa_links', neu);
-            zeigeAlles();
-            const jetzt = daten.boegen.find((x) => x.id === b.id);
-            if (jetzt) zeigeTeilen(jetzt); else dialog.close();
-            zeigeGespeichert(was === 'neu' ? 'Link erstellt' : 'Nicht mehr geteilt');
-        }
-
         if (!kennung) {
             inhalt.push(el('p', { text: 'Die Script-Adresse von „dsa“ hat nicht die erwartete Form (https://script.google.com/macros/s/…/exec). Bitte in den Einstellungen prüfen.' }));
-        } else if (!b.geteilt) {
-            inhalt.push(el('p', { text: 'Dieser Bogen ist nicht geteilt.' }),
-                el('p', { class: 'leise', text: 'Mit dem Link sehen andere den Bogen ohne Passwort: alle Werte und Listen, das Bild und die Würfel. Sie sehen keine Notiz, keinen Verlauf und können nichts ändern.' }));
-            knoepfe.push(el('button', { class: 'knopf knopf-bereich', text: 'Link erstellen', attrs: { type: 'button' }, on: { click: () => freigabe('neu') } }));
         } else {
-            if (link) {
-                const feldLink = el('input', { attrs: { id: 'dsa-link', type: 'text', readonly: true, value: link } });
-                feldLink.addEventListener('focus', () => feldLink.select());
-                inhalt.push(el('p', { text: 'Dieser Bogen ist geteilt. Jeder mit diesem Link kann ihn ansehen:' }),
-                    el('label', { class: 'reiter-name', text: 'Link', attrs: { for: 'dsa-link' } }), feldLink);
-                knoepfe.push(el('button', {
-                    class: 'knopf knopf-bereich', text: 'Link kopieren', attrs: { type: 'button' },
-                    on: { click: async () => { try { await navigator.clipboard.writeText(link); status.textContent = 'Link kopiert.'; } catch (e) { feldLink.focus(); status.textContent = 'Bitte den Link oben markieren und kopieren.'; } } }
-                }));
-                if (navigator.share) {
-                    knoepfe.push(el('button', { class: 'knopf knopf-zweit', text: 'Senden …', attrs: { type: 'button' }, on: { click: () => navigator.share({ title: b.name, url: link }).catch(() => {}) } }));
-                }
-            } else {
-                inhalt.push(el('p', { text: 'Dieser Bogen ist geteilt. Der Link wurde auf einem anderen Gerät erstellt und ist hier nicht bekannt.' }),
-                    el('p', { class: 'leise', text: 'Mit „Neuen Link erstellen“ bekommst du hier einen Link. Der alte gilt dann nicht mehr.' }));
-            }
-            knoepfe.push(
-                el('button', { class: 'knopf knopf-zweit', text: 'Neuen Link erstellen', attrs: { type: 'button' }, on: { click: () => { if (confirm('Neuen Link erstellen? Der alte Link gilt dann sofort nicht mehr.')) freigabe('neu'); } } }),
-                el('button', { class: 'knopf knopf-zweit', text: 'Nicht mehr teilen', attrs: { type: 'button' }, on: { click: () => { if (confirm('Nicht mehr teilen? Der Link gilt dann sofort nicht mehr.')) freigabe('aus'); } } })
+            const link = location.origin + location.pathname + '#/pnp/' + kennung;
+            const feldLink = el('input', { attrs: { id: 'dsa-link', type: 'text', readonly: true, value: link } });
+            feldLink.addEventListener('focus', () => feldLink.select());
+            inhalt.push(
+                el('p', { text: 'Mit diesem Link sehen alle deine Charakterbögen, ohne Passwort und nur zum Ansehen (ohne Notiz und Verlauf). Abenteuer, Sessions und Bilder darf jede*r anlegen, ändern und löschen. Die DM-Ansicht sieht niemand.' }),
+                el('label', { class: 'reiter-name', text: 'Link', attrs: { for: 'dsa-link' } }), feldLink,
+                el('p', { class: 'leise', text: 'Der Link geht nur, wenn im Skript „dsa“ die Skripteigenschaft OEFFENTLICH = ja steht. Mit „nein“ ist er sofort zu.' })
             );
+            knoepfe.push(el('button', {
+                class: 'knopf knopf-bereich', text: 'Link kopieren', attrs: { type: 'button' },
+                on: { click: async () => { try { await navigator.clipboard.writeText(link); status.textContent = 'Link kopiert.'; } catch (e) { feldLink.focus(); status.textContent = 'Bitte den Link oben markieren und kopieren.'; } } }
+            }));
+            if (navigator.share) {
+                knoepfe.push(el('button', { class: 'knopf knopf-zweit', text: 'Senden …', attrs: { type: 'button' }, on: { click: () => navigator.share({ title: 'Pen & Paper', url: link }).catch(() => {}) } }));
+            }
         }
-        oeffneDialog('🔗 ' + b.name + ' teilen', [...inhalt, status, el('div', { class: 'besitz-form-knoepfe' }, knoepfe)]);
+        if (b.geteilt) {
+            inhalt.push(el('p', { class: 'leise', text: 'Für „' + b.name + '“ gibt es noch einen alten Link nur für diesen Bogen. Du kannst ihn beenden.' }));
+            knoepfe.push(el('button', {
+                class: 'knopf knopf-zweit', text: 'Alten Link beenden', attrs: { type: 'button' },
+                on: {
+                    click: async () => {
+                        if (!confirm('Alten Link für diesen Bogen beenden? Er gilt dann sofort nicht mehr.')) return;
+                        if (!await senden(status, knoepfe, 'freigabe', { id: b.id, geaendert_am: b.geaendert_am, was: 'aus' })) return;
+                        const links = lesen('dsa_links', {}) || {};
+                        delete links[b.id];
+                        schreiben('dsa_links', links);
+                        zeigeAlles();
+                        const jetzt = daten.boegen.find((x) => x.id === b.id);
+                        if (jetzt) zeigeTeilen(jetzt); else dialog.close();
+                        zeigeGespeichert('Beendet');
+                    }
+                }
+            }));
+        }
+        oeffneDialog('🔗 Pen & Paper teilen', [...inhalt, status, el('div', { class: 'besitz-form-knoepfe' }, knoepfe)]);
     }
 
     // --- Fenster und Senden ---
@@ -694,8 +709,8 @@ export function render(container, ctx = {}) {
         knoepfe.forEach((k) => { k.disabled = true; });
         status.textContent = 'Sende …';
         try {
-            const antwort = await api('dsa', action, werte);
-            setzeDaten(antwort);
+            const antwort = oeffentlich ? await apiOeffentlich(offenAdresse, 'offen_' + action, werte) : await api('dsa', action, werte);
+            setzeDaten(oeffentlich ? alsOffen(antwort) : antwort);
             status.textContent = '';
             return antwort;
         } catch (e) {
@@ -983,13 +998,25 @@ export function render(container, ctx = {}) {
         };
     }
 
+    // Gruppen-Link: die aktuellen Werte der Zähler werden zum Startwert, ein Verlauf fehlt
+    function alsOffen(d) {
+        const liste = (x) => (Array.isArray(x) ? x : []);
+        return {
+            boegen: liste(d && d.boegen).map((b) => ({ ...b, bild: b.bild ? 'ja' : '', notiz: '', zaehler: liste(b.zaehler).map((z) => ({ k: z.k, n: z.n, art: z.art, start: Number(z.stand) || 0, max: z.max })) })),
+            eintraege: liste(d && d.eintraege), verlauf: [],
+            abenteuer: liste(d && d.abenteuer).filter((a) => a.art === 'spieler'),
+            sessions: liste(d && d.sessions)
+        };
+    }
+
     async function laden() {
         if (laedt) return;
         laedt = true;
         neuLaden.disabled = true;
         ladeStatus.textContent = daten ? 'Aktualisiere …' : 'Lade …';
         try {
-            setzeDaten(nurLesen ? await ladeGeteilt() : await api('dsa', 'liste'));
+            if (oeffentlich && !KENNUNG.test(offenKennung)) throw new Error('Dieser Link ist unvollständig. Bitte den ganzen Link öffnen.');
+            setzeDaten(oeffentlich ? alsOffen(await apiOeffentlich(offenAdresse, 'offen')) : nurLesen ? await ladeGeteilt() : await api('dsa', 'liste'));
             ladeStatus.textContent = '';
         } catch (e) {
             if (nurLesen) daten = null;
@@ -1011,7 +1038,7 @@ export function render(container, ctx = {}) {
             ]),
             nurLesen ? null : neuKnopf
         ]),
-        nurLesen ? el('p', { class: 'leise dsa-geteilt-hinweis', text: 'Geteilter Bogen, nur zum Ansehen.' }) : null,
+        nurLesen ? el('p', { class: 'leise dsa-geteilt-hinweis', text: oeffentlich ? 'Charakterbögen nur zum Ansehen. Abenteuer, Sessions und Bilder darf jede*r ergänzen.' : 'Geteilter Bogen, nur zum Ansehen.' }) : null,
         leiste,
         nameZeile,
         ladeStatus,

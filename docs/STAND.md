@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.13.7** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.13.8** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -211,7 +211,7 @@ unter „Info“ die Version prüfen.
   `css/` (base, layout, components), `js/` (app, config, api, store, ui/, views/), `vendor/` (lokale Bibliotheken, siehe 4),
   `apps-script/` (Code aller Google-Skripte, je Bereich ein Ordner).
 - Hash-Routing: `#/tracking`, `#/doener`, `#/finanzen`, `#/dsa`, `#/einkauf`, `#/besitz`, `#/uni`, `#/einstellungen`, `#/info`, ab 10.3 `#/visitenkarte` (Kachel auf der Startseite, am PC auch in der Seitenleiste, am Handy nicht in der Leiste: `nurBreit` in `BEREICHE`, CSS `.reiter-nur-breit`), ab 13.2 `#/herbarium` (genauso `nurBreit`, Skript `leben`), ab 14.2 `#/bucketlist` (genauso `nurBreit`, Skript `gemeinsam`), ab 16.2 `#/projekte` (Skript `gemeinsam`, ab 16.3 in der Leiste unten; Pen & Paper und Döner ab 16.3 `nurBreit`), ab 15.2 `#/packlisten` (genauso `nurBreit`, Skript `leben`), ab 20.2 `#/aktivismus` (genauso `nurBreit`, Skript `aktivismus`, nur die Person), ab 21.2 `#/traumtagebuch` (genauso `nurBreit`, Skript `leben`, nur die Person, Kachel ganz hinten).
-  Dazu ohne Anmeldung `#/bogen/<skript>/<schluessel>` (geteilter Charakterbogen, nur lesen, siehe 4 „DSA teilen“)
+  Dazu ohne Anmeldung `#/bogen/<skript>/<schluessel>` (geteilter Charakterbogen, nur lesen, siehe 4 „DSA teilen“), ab 1.13.8 `#/pnp/<skript>` (Gruppen-Link Pen & Paper)
   und `#/doener/<skript>` (öffentliche Döner-Bewertung, siehe 4 „Döner öffentlich“)
   und `#/karte/<skript>/<schluessel>` (Visitenkarte, nur lesen, ohne Reiterleiste und Kopf-Links, ab 10.2, siehe 4 „Visitenkarte“).
   Unbekannte Adressen zeigen „Seite nicht gefunden“.
@@ -249,7 +249,7 @@ unter „Info“ die Version prüfen.
   Damit darf die Partnerin oder der Partner alles im Skript `gemeinsam` lesen und ändern: Einkauf und Essen, ab 1.8.0 Projekte, ab 1.8.3 auch Uni und Bucket List (vorher nur lesen; Entscheidung der Person, 23.11.2026). Alle anderen Skripte kennen `PARTNER_PIN` nicht.
   Die Aktion `ping` antwortet mit der Rolle (`person` oder `partner`). Die App zeigt danach nur die erlaubten Reiter.
   Die Rechte prüft immer das Skript, nie nur die App.
-- **Ohne Passwort** gibt nur das Skript `dsa` etwas heraus (genau einen Bogen, nur lesen, nur mit seinem Freigabe-Schlüssel),
+- **Ohne Passwort** gibt nur das Skript `dsa` etwas heraus (genau einen Bogen, nur lesen, nur mit seinem Freigabe-Schlüssel; ab 1.13.8 über den Gruppen-Link alle Bögen nur lesen und die gespielten Abenteuer lesen und schreiben, nur wenn `OEFFENTLICH` = `ja`, siehe 4 „DSA teilen“),
   das Skript `karte` (genau eine Visitenkarte, nur lesen, nur mit ihrem Schlüssel, ab 10.1) und das Skript `doener` (Bewertungen lesen und neue anlegen, nie ändern oder löschen).
 - **Sonst liefert ohne Passwort kein Skript Daten.** `doGet` antwortet nur mit dem Namen der Schnittstelle.
 - **Freigabe der Sheets:** Die Sheets werden mit niemandem geteilt. Wer ein Sheet bearbeiten darf, sieht auch das Skript
@@ -358,7 +358,7 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
   | Tracking, Finanzen, Besitz | lesen, ändern | – | – |
   | Einkauf und Essen | lesen, ändern | lesen, ändern | – |
   | Uni (alle Zeiten, auch Arbeit und Zug), Bucket List, Projekte | lesen, ändern | lesen, ändern (ab 1.8.3, vorher Uni und Bucket List nur lesen) | – |
-  | DSA-Bögen | lesen, ändern | – | ein Bogen per Link, nur lesen |
+  | DSA-Bögen | lesen, ändern | – | Gruppen-Link (ab 1.13.8): alle Bögen nur lesen; gespielte Abenteuer, Sessions und Bilder anlegen, ändern, weich löschen; nie DM und Ideen. Alte Links je Bogen: ein Bogen, nur lesen |
   | Visitenkarte | lesen, Links verwalten (eigenes Passwort `KARTE_PIN`); ändern nur im Sheet | – | eine Karte per Link, nur lesen; E-Mail und Telefon gleich sichtbar (ab 1.2.8) |
   | Döner | lesen, bewerten; löschen nur im Sheet | wie alle | lesen, bewerten |
 - **Besitz: keine Daten öffentlich** (Wunsch der Person). Wie bei Finanzen: keine Gegenstände, Orte oder Preise im Repo.
@@ -404,6 +404,12 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
 - **DSA teilen:** Jeder Bogen hat einen zufälligen, langen Freigabe-Schlüssel (Spalte `freigabe` im Blatt `boegen`).
   Der Link enthält die Skript-Kennung und diesen Schlüssel, nie das Passwort. „Neuen Link erstellen“ macht alte Links ungültig.
   Die geteilte Ansicht zeigt den ganzen Bogen, aber keine Knöpfe zum Ändern. Grund: Bögen sollen ohne Passwort an andere gehen.
+  - **Gruppen-Link** (ab 1.13.8, Entscheidung der Person, 5.12.2026: „Bögen und Abenteuer immer öffentlich, Abenteuer darf jeder bearbeiten“, Weg „ohne Schlüssel“ wie Döner):
+    `#/pnp/<skript>`. Ganz ohne Link geht es nicht, weil die Skript-Adresse nicht ins Repo darf. Der Knopf „🔗 Teilen“ zeigt den Link; neue Links je Bogen gibt es nicht mehr, alte gehen weiter, bis sie beendet sind („Alten Link beenden“).
+    Alle Bögen nur lesen (ohne Notiz, Verlauf, Schlüssel; Zähler mit aktuellem Stand), gespielte Abenteuer mit Sessions und Bildern anlegen, ändern und weich löschen (zurückholbar im Sheet). Ändern überschreibt, es gibt keine alten Fassungen (Entscheidung der Person). Nie DM, nie Abenteuerideen.
+    Schalter: Skripteigenschaft `OEFFENTLICH` = `ja` (an), alles andere oder fehlt = aus (Meldung „gerade nicht öffentlich“). Neue Adresse nur durch eine neue Bereitstellung des Skripts (Bereitstellungen verwalten → alte archivieren → neue Bereitstellung), dann in den Einstellungen die neue Adresse eintragen.
+    Aktionen im Skript `dsa`: `offen` (lesen, mit `bild` = `bogen:<id>` oder Kennung eines Abenteuerbilds), `offen_abenteuer_speichern`, `offen_abenteuer_loeschen`, `offen_session_speichern`, `offen_session_loeschen`, `offen_abenteuer_bild`, `offen_abenteuer_bild_weg`.
+    Grenzen für alle Besucher zusammen: 150 Änderungen je 10 Minuten, 40 Bilder je Stunde. Besucher bekommen nichts ins Gerät geschrieben (gewählter Bogen nur im Arbeitsspeicher).
 - **Packlisten, Sheet „Leben“** (Etappe 15, Plan eingearbeitet am 23.11.2026). Reiter `#/packlisten`, Skript `leben`, nur die Person (`APP_PIN`), kein Teilen, kein Partner-Zugang.
   Am Handy nur als Kachel, am PC auch in der Seitenleiste (`nurBreit`). Hinweise im Code auf `docs/PLAN-ETAPPE-15.md` meinen diesen Abschnitt.
   - **Ziel:** feste Listen je Anlass (Wunsch der Person: keine Vorlagen, keine Kopien je Reise). Namen der Listen stehen nur im Sheet. Jede Liste ist ein Unterreiter, „+ Neue Liste“ legt sie mit dem ersten Eintrag an.
@@ -663,7 +669,7 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
 - **Skript `gemeinsam`:** `tabelle_` liest jedes Blatt je Anfrage nur einmal (ab 1.3.30). Wer nicht über `neu_` oder `aendere_` ins Blatt schreibt, ruft danach `vergiss_(name)` auf.
 - **Skript:** Keine `appsscript.json` im Repo. Bewährte Helfer aus dem Finanz-Skript wiederverwenden:
   `jsonOut_`, `pruefePin_`, `bereinigeText_`, `pruefeEingabe_`, `LockService`-Muster.
-- **Skripteigenschaften** (nur im Editor, je Skript): `APP_PIN`; im Skript `gemeinsam` zusätzlich `PARTNER_PIN`; im Skript `karte` statt `APP_PIN` nur `KARTE_PIN` (eigenes Passwort, mindestens 12 Zeichen, ab 10.1; die App speichert es als `thetadex_karte_passwort` und schickt es nur an `karte`); im Skript `finanzen` zusätzlich `SMS_SCHLUESSEL` (nur für die Aktion `sms`, legt die Funktion `smsSchluesselErzeugen` an, ab 9.1); in den Skripten `leben`, `dsa` und `gemeinsam` (ab 1.3.4) legt `einrichten` selbst `BILD_ORDNER` an (Kennung des Bild-Ordners); im Skript `leben` ab 1.5.3 zusätzlich `HERBAR_ORDNER` (Ordner „Thetadex Herbarium“); im Skript `gemeinsam` ab 1.6.0 zusätzlich `BUCKET_ORDNER` (Ordner „Thetadex Bucket List“, legt `einrichten` an).
+- **Skripteigenschaften** (nur im Editor, je Skript): `APP_PIN`; im Skript `gemeinsam` zusätzlich `PARTNER_PIN`; im Skript `karte` statt `APP_PIN` nur `KARTE_PIN` (eigenes Passwort, mindestens 12 Zeichen, ab 10.1; die App speichert es als `thetadex_karte_passwort` und schickt es nur an `karte`); im Skript `finanzen` zusätzlich `SMS_SCHLUESSEL` (nur für die Aktion `sms`, legt die Funktion `smsSchluesselErzeugen` an, ab 9.1); im Skript `dsa` ab 1.13.8 `OEFFENTLICH` (`ja` = Gruppen-Link an, von Hand); in den Skripten `leben`, `dsa` und `gemeinsam` (ab 1.3.4) legt `einrichten` selbst `BILD_ORDNER` an (Kennung des Bild-Ordners); im Skript `leben` ab 1.5.3 zusätzlich `HERBAR_ORDNER` (Ordner „Thetadex Herbarium“); im Skript `gemeinsam` ab 1.6.0 zusätzlich `BUCKET_ORDNER` (Ordner „Thetadex Bucket List“, legt `einrichten` an).
 - **Im Gerät (localStorage):** nur Passwort, Script-Adressen, geladene Einstellungen, zuletzt bekannte Kontostände, die Wahl beim Aussehen (`thetadex_aussehen`),
   die offene Einkaufsliste (`thetadex_einkaufsliste`, nur Einträge mit Namen, Abteilung, Einheit), abgehakte Einträge vor „Einkauf fertig“ (`thetadex_einkauf_haken`)
   und noch nicht gesendete Haken (`thetadex_einkauf_offen`), die zuletzt geladenen Uni-Daten (`thetadex_uni`, ab 0.5.3), der gewählte Bogen bei Pen & Paper (`thetadex_dsa_bogen`, nur die Kennung, ab 0.6.1), die selbst erstellten Links zum Teilen (`thetadex_dsa_links`, Bogen-Kennung → Schlüssel, ab 0.6.6), die gewählte Ansicht bei Pen & Paper (`thetadex_dsa_modus`, ab 0.6.8), bei der Visitenkarte das eigene Passwort (`thetadex_karte_passwort`, ab 10.1), die selbst erstellten Schlüssel (`thetadex_karte_links`, Karte → Schlüssel) und die gewählte Karte (`thetadex_karte_wahl`, ab 10.3).
@@ -720,3 +726,4 @@ Letzte Versionen:
 - **1.13.5** Besitz: Trefferzahl bei Suche und Filter zeigt auch die Stück.
 - **1.13.6** Besitz: Items und Stück auch an jeder Orts- und Unterort-Überschrift.
 - **1.13.7** Pen & Paper: farbige Abschnitte in Rosa (Streifen links, Hauch hinter der Überschrift).
+- **1.13.8** Pen & Paper: Gruppen-Link ohne Passwort, Bögen nur lesen, Abenteuer darf jede*r ergänzen.

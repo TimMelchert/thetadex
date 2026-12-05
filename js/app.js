@@ -48,6 +48,8 @@ ANSICHTEN.uni = uni;
 ANSICHTEN.dsa = dsa;
 // Geteilter Bogen (6.6): #/bogen/<skript>/<schluessel>, ohne Einrichtung, nur lesen
 ANSICHTEN.bogen = dsa;
+// Gruppen-Link (1.13.8): #/pnp/<skript>, ohne Einrichtung. Bögen nur lesen, Abenteuer schreiben
+ANSICHTEN.pnp = dsa;
 // Visitenkarte (10.2): #/karte/<skript>/<schluessel>, ohne Einrichtung, nur lesen. Ohne Reiterleiste und Kopf-Links (CSS über data-seite).
 ANSICHTEN.karte = karte;
 ANSICHTEN.visitenkarte = visitenkarte;

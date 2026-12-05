@@ -3,7 +3,8 @@
 // DM: ein Textfeld „Abenteuerideen“ und Abenteuer, die die Person leitet (Titel, Text, Haken „abgeschlossen“).
 // DM-Inhalte gibt das Skript nie über den geteilten Link heraus.
 // Ab 0.6.9: Bilder je gespieltem Abenteuer (Wunsch der Person, 1.11.2026), auch im geteilten Link zu sehen.
-// h = Helfer aus js/views/dsa.js: daten, nurLesen, karte, oeffneDialog, senden, formKnoepfe, textFeld, feld, dialog, zeigeAlles, datumText,
+// Ab 1.13.8: Im Gruppen-Link (#/pnp/…) darf jede Person Abenteuer, Sessions und Bilder anlegen, ändern und löschen (h.abSchreiben).
+// h = Helfer aus js/views/dsa.js: daten, nurLesen, abSchreiben, karte, oeffneDialog, senden, formKnoepfe, textFeld, feld, dialog, zeigeAlles, datumText,
 //     offen, holeBild (lädt ein Bild nach), jetzt (die aktuellen Daten nach dem Senden)
 
 import { el, heute, kalenderBeiKlick } from '../ui/dom.js';
@@ -17,7 +18,9 @@ const status = () => el('p', { class: 'meldung', attrs: { role: 'status', 'aria-
 
 // --- Abenteuer eines Charakters ---
 export function abenteuerAnsicht(h, bogen) {
-    const { daten, nurLesen } = h;
+    const { daten } = h;
+    // Nur ansehen (geteilter Bogen) oder auch ändern (mit Passwort, Gruppen-Link)
+    const nurLesen = !h.abSchreiben;
     const sessionsVon = (a) => daten.sessions.filter((s) => s.abenteuer_id === a.id)
         .sort((x, y) => (x.datum < y.datum ? 1 : x.datum > y.datum ? -1 : 0));
     // Neueste zuerst: nach der letzten Session, Abenteuer ohne Session ganz oben
@@ -83,7 +86,7 @@ function zeigeGross(h, a, id, src, i, n) {
     const st = status();
     const zu = el('button', { class: 'knopf knopf-zweit', text: 'Schließen', attrs: { type: 'button' }, on: { click: () => h.dialog.close() } });
     const knoepfe = [zu];
-    if (!h.nurLesen) {
+    if (h.abSchreiben) {
         knoepfe.unshift(el('button', {
             class: 'knopf knopf-zweit', text: 'Bild entfernen', attrs: { type: 'button' },
             on: {
