@@ -135,6 +135,13 @@
 .reiter-start[aria-current="page"] .reiter-start-kreis { outline: 2px solid var(--schrift); outline-offset: 1px; }
 .reiter-start-icon { display: block; width: 34px; height: 38px; }
 
+/* Geteilte Links ohne Einrichtung (ab 1.13.16): Die Leiste unten hätte nur „Start“, darum am Handy keine Leiste */
+@media (max-width: 767px) {
+    body[data-nur-start] .reiter { display: none; }
+    body[data-nur-start] .inhalt { padding-bottom: calc(var(--abstand) + env(safe-area-inset-bottom)); }
+    body[data-nur-start] .wuerfel-schwebend { bottom: calc(16px + env(safe-area-inset-bottom)); }
+}
+
 /* Visitenkarte: am Handy nicht in der Reiterleiste, nur als Kachel auf der Startseite (Wunsch der Person, 4.11.2026) */
 @media (max-width: 767px) {
     .reiter-nur-breit { display: none; }

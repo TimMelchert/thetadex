@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.13.15** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.13.16** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -219,7 +219,7 @@ unter „Info“ die Version prüfen.
 - Eine Ansicht ist `js/views/<name>.js` mit `render(container, ctx)`. Welche Reiter es gibt, steht in `js/config.js` (`features`).
   Sichtbar ist ein Reiter nur, wenn die Adresse seines Skripts eingetragen ist (`BEREICHE[].skript`, ab 0.4.8): Tracking `tracking`, Finanzen `finanzen`,
   Pen & Paper (Kennung `dsa`) `dsa` (ab 6.1), Einkauf, Uni und Bucket List `gemeinsam`, Besitz, Packlisten und Traumtagebuch `leben`, Aktivismus `aktivismus` (ab 20.2). Döner ist immer da.
-- PC und Handy: Reiterleiste unten am Handy, Seitenleiste links am PC (ab 768 px). Ab 16.3 (Wunsch der Person, 23.11.2026): Leiste unten Tracking, Finanzen, Projekte, **Start** (Thetadex-Icon, führt zu `#/`, in der Mitte der Reiter ohne `nurBreit`; ab 1.8.4 größer und etwas höher in einem Kreis; ab 1.8.5 mit der Karteikarte `icons/thetadex-karte.svg`: hell ein Kreis in Kohle mit Ring (Variante D), dunkel etwas kleiner und flacher mit feinem Ring (Variante B), Werte `--start-…` in `css/base.css`), Einkauf, Besitz, Uni; die Seitenleiste am PC genauso, aber ohne Start (ab 1.8.4, Wunsch der Person), danach die übrigen (Reihenfolge von `BEREICHE`). Die Kacheln der Startseite ordnet `START` in `js/config.js`: Tracking, Finanzen, Projekte, Einkauf, Uni, Besitz, Visitenkarte, dann der Rest. Einstellungen (Zahnrad, am Handy ohne Text) und Info in der Kopfzeile.
+- PC und Handy: Reiterleiste unten am Handy, Seitenleiste links am PC (ab 768 px). Ab 16.3 (Wunsch der Person, 23.11.2026): Leiste unten Tracking, Finanzen, Projekte, **Start** (Thetadex-Icon, führt zu `#/`, in der Mitte der Reiter ohne `nurBreit`; ab 1.8.4 größer und etwas höher in einem Kreis; ab 1.8.5 mit der Karteikarte `icons/thetadex-karte.svg`: hell ein Kreis in Kohle mit Ring (Variante D), dunkel etwas kleiner und flacher mit feinem Ring (Variante B), Werte `--start-…` in `css/base.css`), Einkauf, Besitz, Uni; die Seitenleiste am PC genauso, aber ohne Start (ab 1.8.4, Wunsch der Person), danach die übrigen (Reihenfolge von `BEREICHE`). Die Kacheln der Startseite ordnet `START` in `js/config.js`: Tracking, Finanzen, Projekte, Einkauf, Uni, Besitz, Visitenkarte, dann der Rest. Einstellungen (Zahnrad, am Handy ohne Text) und Info in der Kopfzeile. Ab 1.13.16 (Wunsch der Person, 6.12.2026): Hat die Leiste unten keinen Reiter (Besucher*innen eines geteilten Links ohne Einrichtung), zeigt das Handy sie gar nicht, statt nur „Start“ links (`body[data-nur-start]`, CSS in `css/layout.css`).
 - Name, Icon und Farben: Thetadex, siehe Abschnitt 4 „Erscheinungsbild“. Die Kopfzeile zeigt immer das vollständige Icon (Karte mit Reitern).
 - **Einstellungen** (`#/einstellungen`, bis 0.3.1 „Einrichtung“): Aussehen (Hell, Dunkel, Wie Gerät), Passwort und die Script-Adressen je Bereich. Gespeichert nur im Gerät.
   Ein Knopf „Abmelden“ löscht alles wieder aus dem Gerät.
@@ -742,3 +742,4 @@ Letzte Versionen:
 - **1.13.13** Pen & Paper: Datum rechts in der Kopfleiste der Abenteuer, „+ Session“ im Abenteuer.
 - **1.13.14** Pen & Paper: neueste Abenteuer oben, Titelbild in der Kopfleiste, „Wer war dabei“ als Namen zum Antippen.
 - **1.13.15** Pen & Paper: mehr Luft in den Abenteuern, „Wer hat gemastert“, Grenze fürs Lesen im Gruppen-Link, Aufräumen; Prüfung 1.13.7 bis 1.13.14 (`pruefung/pnp-ausweiten-bericht.md`).
+- **1.13.16** Geteilte Links: am Handy keine Leiste unten, wenn dort nur „Start“ stünde (Besucher von Gruppen-Link und Döner-Link).
