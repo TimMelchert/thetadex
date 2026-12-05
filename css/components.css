@@ -1247,10 +1247,11 @@ button.dsa-zaehler-kachel:focus-visible { outline: 3px solid var(--bereich); out
 .dsa-ab-text { margin: 0 0 10px; }
 .dsa-sessions { list-style: none; margin: 0; padding: 0; }
 .dsa-sessions > li + li { border-top: 1px solid var(--linie); }
-.dsa-session { display: grid; grid-template-columns: 6.5em 1fr; gap: 10px; width: 100%; padding: 10px 0; text-align: left; }
+.dsa-session { display: grid; grid-template-columns: 1fr auto; gap: 10px; width: 100%; padding: 10px 0; text-align: left; }
 .dsa-session-knopf { min-height: 44px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .dsa-session-knopf:focus-visible { outline: 3px solid var(--bereich); outline-offset: 2px; }
-.dsa-session-datum { font-weight: 700; font-size: 0.9rem; white-space: nowrap; }
+.dsa-session-datum { font-weight: 700; font-size: 0.9rem; white-space: nowrap; text-align: right; }
+.dsa-ab-session-neu { margin-bottom: 4px; }
 .dsa-session-text { margin: 0; overflow-wrap: anywhere; }
 .dsa-dm-box { padding: var(--abstand); }
 .dsa-dm-titel { margin: 0; font-size: 1.1rem; }
