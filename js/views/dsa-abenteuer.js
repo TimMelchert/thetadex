@@ -76,16 +76,22 @@ export function abenteuerAnsicht(h, bogen) {
         const aenderungen = daten.verlauf.filter((v) => v.abenteuer_id === a.id)
             .sort((x, y) => ((y.tag || '') + y.datum).localeCompare((x.tag || '') + x.datum));
         const amTag = (tag) => aenderungen.filter((v) => v.tag === tag);
+        // Ab 1.13.13 (Wunsch der Person, 5.12.2026): „+ Session“ steht im Abenteuer über den Sessions, nicht mehr in der Kopfleiste
+        if (!nurLesen) {
+            inhalt.push(el('div', { class: 'dsa-ab-session-neu' }, [
+                el('button', { class: 'knopf knopf-zweit dsa-klein', text: '+ Session', attrs: { type: 'button', 'aria-label': 'Neue Session bei ' + a.titel }, on: { click: () => zeigeSessionForm(h, a, null) } })
+            ]));
+        }
         if (sessions.length) {
             inhalt.push(el('ol', { class: 'dsa-sessions' }, sessions.map((s) => {
-                const kinder = [el('span', { class: 'dsa-session-datum', text: h.datumText(s.datum, true) }), el('span', { class: 'dsa-notiz dsa-session-text', text: s.text || '–' })];
+                const kinder = [el('span', { class: 'dsa-notiz dsa-session-text', text: s.text || '–' }), el('span', { class: 'dsa-session-datum', text: h.datumText(s.datum, true) })];
                 const dazu = amTag(s.datum);
                 return el('li', {}, [nurLesen ? el('div', { class: 'dsa-session' }, kinder)
                     : el('button', { class: 'dsa-session dsa-session-knopf', attrs: { type: 'button', 'aria-label': 'Session vom ' + h.datumText(s.datum, true) + ' bearbeiten' }, on: { click: () => zeigeSessionForm(h, a, s) } }, kinder),
                 dazu.length ? el('ul', { class: 'dsa-verlauf-liste dsa-session-verlauf' }, dazu.map(zeile)) : null].filter(Boolean));
             })));
         } else if (!a.datum) {
-            inhalt.push(el('p', { class: 'leise', text: nurLesen ? 'Noch keine Session.' : 'Noch keine Session. Tippe auf +.' }));
+            inhalt.push(el('p', { class: 'leise', text: 'Noch keine Session.' }));
         }
         // Änderungen an einem Tag ohne Session (zum Beispiel Session später gelöscht)
         const ohne = aenderungen.filter((v) => !sessions.some((s) => s.datum === v.tag));
@@ -103,7 +109,8 @@ export function abenteuerAnsicht(h, bogen) {
             inhalt.push(el('div', { class: 'dsa-ab-knoepfe' }, [...knoepfe, datei]), st);
         }
         const d = datumVon(a);
-        teile.push(h.karte('ab-' + a.id, a.titel + (d ? ' · ' + h.datumText(d, true) : ''), { zeichen: '+', label: 'Neue Session bei ' + a.titel, tun: () => zeigeSessionForm(h, a, null) }, inhalt, sessions.length));
+        // Ab 1.13.13: rechts in der Kopfleiste steht das Datum (eigenes Datum oder letzte Session) statt „+“ und Anzahl
+        teile.push(h.karte('ab-' + a.id, a.titel, null, inhalt, d ? h.datumText(d, true) : ''));
     });
     return teile;
 }
