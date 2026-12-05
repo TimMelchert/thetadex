@@ -19,7 +19,7 @@ var KOEPFE_ = {
   boegen: ["id", "name", "regelwerk", "kopf", "eigenschaften", "zaehler", "bild", "freigabe", "notiz", "erstellt_am", "geaendert_am", "geloescht"],
   eintraege: ["id", "bogen_id", "abschnitt", "gruppe", "name", "wert", "probe", "felder", "text", "reihenfolge", "erstellt_am", "geaendert_am", "geloescht"],
   verlauf: ["id", "bogen_id", "zaehler", "aenderung", "notiz", "datum", "erstellt_am", "geaendert_am", "geloescht", "abenteuer_id", "tag"],
-  abenteuer: ["id", "bogen_id", "art", "titel", "text", "abgeschlossen", "bilder", "erstellt_am", "geaendert_am", "geloescht"],
+  abenteuer: ["id", "bogen_id", "art", "titel", "text", "abgeschlossen", "bilder", "erstellt_am", "geaendert_am", "geloescht", "dabei", "mitspieler"],
   sessions: ["id", "abenteuer_id", "datum", "text", "erstellt_am", "geaendert_am", "geloescht"]
 };
 // Diese Spalten bleiben im Sheet reiner Text (kein Datum, keine Zahl)
@@ -27,14 +27,16 @@ var TEXT_SPALTEN_ = {
   boegen: ["id", "name", "regelwerk", "kopf", "eigenschaften", "zaehler", "bild", "freigabe", "notiz"],
   eintraege: ["id", "bogen_id", "abschnitt", "gruppe", "name", "wert", "probe", "felder", "text"],
   verlauf: ["id", "bogen_id", "zaehler", "notiz", "datum", "abenteuer_id", "tag"],
-  abenteuer: ["id", "bogen_id", "art", "titel", "text", "bilder"],
+  abenteuer: ["id", "bogen_id", "art", "titel", "text", "bilder", "dabei", "mitspieler"],
   sessions: ["id", "abenteuer_id", "datum", "text"]
 };
 // Arten im Blatt „abenteuer“: spieler = Abenteuer eines Charakters (mit Sessions), dm = Abenteuer, das die Person leitet,
 // ideen = das eine Textfeld „Abenteuerideen“. dm und ideen gehen nie über den geteilten Link hinaus.
 var ABENTEUER_ARTEN_ = ["spieler", "dm", "ideen"];
 // Spalten ab 1.13.9 (Verlauf je Abenteuer und Tag): fehlen sie noch (einrichten nicht ausgeführt), läuft alles andere weiter
-var NEUE_SPALTEN_ = { verlauf: ["abenteuer_id", "tag"] };
+// Ab 1.13.11 (Wer war dabei): dabei = JSON-Liste weiterer Bögen, mitspieler = freier Text (200)
+var NEUE_SPALTEN_ = { verlauf: ["abenteuer_id", "tag"], abenteuer: ["dabei", "mitspieler"] };
+var MAX_DABEI_ = 20;
 var MAX_ATEXT_ = 10000;
 
 var REGELWERKE_ = ["dsa", "dnd"];
@@ -262,6 +264,17 @@ function bogenAus_(z, sp) {
   };
 }
 
+// Weitere Bögen, die bei einem gespielten Abenteuer dabei waren (ab 1.13.11)
+function dabeiListe_(v) {
+  var liste = json_(v, []);
+  return Array.isArray(liste) ? liste.map(function (x) { return String(x); }).filter(function (x) { return /^[A-Za-z0-9-]{8,60}$/.test(x); }) : [];
+}
+
+// Gehört ein gespieltes Abenteuer zu diesem Bogen (eigener Bogen oder dabei)?
+function gehoertZu_(a, bogenId) {
+  return a.bogen_id === bogenId || (a.dabei || []).indexOf(bogenId) >= 0;
+}
+
 function abenteuerAus_(z, sp) {
   return {
     id: String(zelle_(z, sp, "id")),
@@ -271,6 +284,8 @@ function abenteuerAus_(z, sp) {
     text: ohneSchutz_(zelle_(z, sp, "text")),
     abgeschlossen: istWahr_(zelle_(z, sp, "abgeschlossen")),
     bilder: bilderListe_(zelle_(z, sp, "bilder")),
+    dabei: dabeiListe_(zelle_(z, sp, "dabei")),
+    mitspieler: ohneSchutz_(zelle_(z, sp, "mitspieler")),
     geaendert_am: stempel_(zelle_(z, sp, "geaendert_am"))
   };
 }
@@ -471,7 +486,7 @@ function geteilt_(data) {
   var ids = {};
   ids[bogen.id] = true;
   var ab = abenteuerListe_(ids);
-  var abenteuer = ab.abenteuer.filter(function (x) { return x.art === "spieler" && x.bogen_id === bogen.id; })
+  var abenteuer = ab.abenteuer.filter(function (x) { return x.art === "spieler" && gehoertZu_(x, bogen.id); })
     .map(function (x) { return { id: x.id, bogen_id: x.bogen_id, art: x.art, titel: x.titel, text: x.text, bilder: x.bilder }; });
   // Ein Bild eines gespielten Abenteuers dieses Bogens nachladen (ab 0.6.9): nur Bilder, die dort eingetragen sind
   if (data.bild != null) {
@@ -500,7 +515,7 @@ var OFFEN_SCHREIBEND_ = {
   offen_abenteuer_speichern: function (data) {
     var x = data.abenteuer || {};
     if (String(x.art || "spieler") !== "spieler") return { error: "eingabe", message: "Unbekannte Art." };
-    return abenteuerSpeichern_({ abenteuer: { id: x.id, geaendert_am: x.geaendert_am, art: "spieler", bogen_id: x.bogen_id, titel: x.titel, text: x.text } });
+    return abenteuerSpeichern_({ abenteuer: { id: x.id, geaendert_am: x.geaendert_am, art: "spieler", bogen_id: x.bogen_id, titel: x.titel, text: x.text, dabei: x.dabei, mitspieler: x.mitspieler } });
   },
   offen_abenteuer_loeschen: function (data) {
     if (!istSpielerAbenteuer_(data.id)) return { error: "eingabe", message: "Welches Abenteuer?" };
@@ -599,7 +614,7 @@ function offenListe_() {
     .map(function (x) { delete x.geaendert_am; return x; });
   var ab = abenteuerListe_(ids);
   var abenteuer = ab.abenteuer.filter(function (x) { return x.art === "spieler"; })
-    .map(function (x) { return { id: x.id, bogen_id: x.bogen_id, art: x.art, titel: x.titel, text: x.text, bilder: x.bilder, geaendert_am: x.geaendert_am }; });
+    .map(function (x) { return { id: x.id, bogen_id: x.bogen_id, art: x.art, titel: x.titel, text: x.text, bilder: x.bilder, dabei: x.dabei, mitspieler: x.mitspieler, geaendert_am: x.geaendert_am }; });
   var aids = {};
   abenteuer.forEach(function (x) { aids[x.id] = true; });
   var sessions = ab.sessions.filter(function (x) { return aids[x.abenteuer_id]; });
@@ -868,6 +883,20 @@ function abenteuerSpeichern_(data) {
       text: bereinigeLang_(freiLang_(x.text, MAX_ATEXT_), MAX_ATEXT_),
       abgeschlossen: art === "dm" && x.abgeschlossen === true
     };
+    // Wer war dabei (ab 1.13.11): nur bei gespielten Abenteuern, nur Bögen, die es gibt, ohne den eigenen
+    if (art === "spieler" && (x.dabei != null || x.mitspieler != null)) {
+      var bs = blatt_("boegen"), bsp = spalten_(bs), gibt = {};
+      lebende_(bs, bsp).forEach(function (r) { gibt[String(r.zeile[bsp.id])] = true; });
+      var dabei = (Array.isArray(x.dabei) ? x.dabei : []).map(String).filter(function (id, i, l) { return gibt[id] && id !== bogenId && l.indexOf(id) === i; });
+      if (dabei.length > MAX_DABEI_) throw new Eingabe_("Höchstens " + MAX_DABEI_ + " weitere Charaktere.");
+      var mit = bereinigeText_(freiText_(x.mitspieler, 200, "Weitere Mitspieler"), 200);
+      if (sp.dabei == null || sp.mitspieler == null) {
+        if (dabei.length || mit) throw new Eingabe_("Im Sheet fehlen die Spalten für „Wer war dabei“. Bitte im Skript-Editor einmal „einrichten“ ausführen.");
+      } else {
+        werte.dabei = JSON.stringify(dabei);
+        werte.mitspieler = mit;
+      }
+    }
     var z = zeileFuer_(sheet, sp, x);
     if (!z.neu && String(z.zeile[sp.art]) !== art) throw new Eingabe_("Die Art lässt sich nicht ändern.");
     if (!z.neu && art === "spieler" && String(z.zeile[sp.bogen_id]) !== bogenId) throw new Eingabe_("Das Abenteuer gehört zu einem anderen Charakter.");
@@ -999,7 +1028,7 @@ function verlaufNeu_(data) {
     if (aid) {
       var as = blatt_("abenteuer"), asp = spalten_(as);
       var a = finde_(as, asp, aid);
-      if (!a || String(a.zeile[asp.art]) !== "spieler" || String(a.zeile[asp.bogen_id]) !== String(data.bogen_id)) throw new Eingabe_("Das Abenteuer gibt es bei diesem Charakter nicht (mehr). Bitte neu laden.");
+      if (!a || String(a.zeile[asp.art]) !== "spieler" || !gehoertZu_(abenteuerAus_(a.zeile, asp), String(data.bogen_id))) throw new Eingabe_("Das Abenteuer gibt es bei diesem Charakter nicht (mehr). Bitte neu laden.");
     }
     // Session des Tages im Abenteuer anlegen, falls es sie noch nicht gibt (Entscheidung der Person, 5.12.2026: „Nur eine Session wählen“)
     if (aid && data.neue_session === true && sp.abenteuer_id != null && sp.tag != null) {

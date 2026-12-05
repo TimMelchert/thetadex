@@ -559,7 +559,7 @@ export function render(container, ctx = {}) {
     // Gespielte Abenteuer eines Bogens, das zuletzt gespielte zuerst (nach der letzten Session, ohne Session nach dem Anlegen)
     function abenteuerVon(bogen) {
         const letzte = (a) => daten.sessions.filter((x) => x.abenteuer_id === a.id).reduce((m, x) => (x.datum > m ? x.datum : m), '');
-        return daten.abenteuer.filter((a) => a.art === 'spieler' && a.bogen_id === bogen.id)
+        return daten.abenteuer.filter((a) => a.art === 'spieler' && (a.bogen_id === bogen.id || (a.dabei || []).includes(bogen.id)))
             .map((a) => ({ a, l: letzte(a) }))
             .sort((x, y) => (x.l < y.l ? 1 : x.l > y.l ? -1 : String(y.a.geaendert_am).localeCompare(String(x.a.geaendert_am))))
             .map(({ a }) => a);

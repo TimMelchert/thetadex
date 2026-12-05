@@ -26,7 +26,8 @@ export function abenteuerAnsicht(h, bogen) {
         .sort((x, y) => (x.datum < y.datum ? 1 : x.datum > y.datum ? -1 : 0));
     // Neueste zuerst: nach der letzten Session, Abenteuer ohne Session ganz oben
     const zuletzt = (a) => (sessionsVon(a)[0] || { datum: '9999' }).datum;
-    const liste = daten.abenteuer.filter((a) => a.art === 'spieler' && a.bogen_id === bogen.id)
+    // Ab 1.13.11 auch Abenteuer anderer Bögen, bei denen dieser Bogen dabei war
+    const liste = daten.abenteuer.filter((a) => a.art === 'spieler' && (a.bogen_id === bogen.id || (a.dabei || []).includes(bogen.id)))
         .sort((x, y) => (zuletzt(x) < zuletzt(y) ? 1 : zuletzt(x) > zuletzt(y) ? -1 : x.titel.localeCompare(y.titel, 'de')));
 
     const teile = [];
@@ -41,11 +42,13 @@ export function abenteuerAnsicht(h, bogen) {
     liste.forEach((a) => {
         const sessions = sessionsVon(a);
         const inhalt = [];
+        const wer = dabeiText(h, a);
+        if (wer) inhalt.push(el('p', { class: 'leise dsa-ab-dabei', text: 'Dabei: ' + wer }));
         if (a.text) inhalt.push(el('p', { class: 'dsa-notiz dsa-ab-text', text: a.text }));
         const fotos = Array.isArray(a.bilder) ? a.bilder : [];
         if (fotos.length) inhalt.push(bilderLeiste(h, a, fotos));
         // Ab 1.13.9: Änderungen an Geld, LeP, AP … dieses Abenteuers stehen unter der Session ihres Tages (nur mit Passwort; der Gruppen-Link hat keinen Verlauf)
-        const aenderungen = daten.verlauf.filter((v) => v.abenteuer_id === a.id)
+        const aenderungen = daten.verlauf.filter((v) => v.abenteuer_id === a.id && v.bogen_id === bogen.id)
             .sort((x, y) => ((y.tag || '') + y.datum).localeCompare((x.tag || '') + x.datum));
         const amTag = (tag) => aenderungen.filter((v) => v.tag === tag);
         if (sessions.length) {
@@ -146,8 +149,36 @@ async function ladeHoch(h, a, dateien, st, knoepfe) {
     }
 }
 
+// „Dabei: Name, Name, Mitspieler“ (ab 1.13.11): eigener Bogen, weitere Bögen, freier Text
+function dabeiText(h, a) {
+    const namen = [a.bogen_id, ...(a.dabei || [])].map((id) => (h.daten.boegen.find((b) => b.id === id) || {}).name).filter(Boolean);
+    if (a.mitspieler) namen.push(a.mitspieler);
+    return namen.length > 1 || a.mitspieler || (a.dabei || []).length ? namen.join(', ') : '';
+}
+
 function zeigeAbenteuerForm(h, bogen, a) {
     const st = status();
+    // Wer war dabei (ab 1.13.11, Wunsch der Person): ein Haken je Charakter, der eigene ist immer dabei; dazu freier Text
+    const eigner = a ? a.bogen_id : bogen.id;
+    const haken = [...h.daten.boegen].sort((x, y) => x.name.localeCompare(y.name, 'de')).map((b) => {
+        const box = el('input', { attrs: { type: 'checkbox', value: b.id, checked: b.id === eigner || (a && (a.dabei || []).includes(b.id)), disabled: b.id === eigner } });
+        return { b, box, zeile: el('label', { class: 'dsa-dabei-zeile' }, [box, el('span', { text: ' ' + b.name })]) };
+    });
+    const mitspieler = h.textFeld('dsa-ab-mit', a && a.mitspieler, 200, { placeholder: 'freiwillig, Namen mit Komma getrennt' });
+    // Vorschläge (Wunsch der Person): Namen, die schon einmal bei einem Abenteuer dabei waren. Tipp hängt den Namen an.
+    const namenIn = (t) => String(t || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const bekannt = [...new Set(h.daten.abenteuer.flatMap((x) => namenIn(x.mitspieler)))].sort((x, y) => x.localeCompare(y, 'de'));
+    const vorschlaege = el('div', { class: 'dsa-chips dsa-dabei-vorschlaege' });
+    const zeigeVorschlaege = () => {
+        const schon = namenIn(mitspieler.value).map((x) => x.toLowerCase());
+        vorschlaege.replaceChildren(...bekannt.filter((n) => !schon.includes(n.toLowerCase())).map((n) => el('button', {
+            class: 'dsa-chip', text: '+ ' + n, attrs: { type: 'button', 'aria-label': n + ' dazunehmen' },
+            on: { click: () => { mitspieler.value = [...namenIn(mitspieler.value), n].join(', '); zeigeVorschlaege(); } }
+        })));
+        vorschlaege.hidden = !vorschlaege.childElementCount;
+    };
+    mitspieler.addEventListener('input', zeigeVorschlaege);
+    zeigeVorschlaege();
     const titel = h.textFeld('dsa-ab-titel', a && a.titel, 80);
     const text = el('textarea', { attrs: { id: 'dsa-ab-text', maxlength: MAX_ATEXT, rows: 4, placeholder: 'freiwillig, worum es geht' } });
     text.value = a ? a.text : '';
@@ -155,7 +186,8 @@ function zeigeAbenteuerForm(h, bogen, a) {
     async function absenden(ev) {
         ev.preventDefault();
         if (!titel.value.trim()) { st.textContent = 'Bitte einen Titel angeben.'; titel.focus(); return; }
-        const werte = { art: 'spieler', bogen_id: bogen.id, titel: titel.value.trim(), text: text.value.trim() };
+        const werte = { art: 'spieler', bogen_id: eigner, titel: titel.value.trim(), text: text.value.trim(),
+            dabei: haken.filter((x) => x.box.checked && x.b.id !== eigner).map((x) => x.b.id), mitspieler: mitspieler.value.trim() };
         if (a) Object.assign(werte, { id: a.id, geaendert_am: a.geaendert_am });
         if (!await h.senden(st, knoepfe, 'abenteuer_speichern', { abenteuer: werte })) return;
         h.dialog.close();
@@ -166,6 +198,9 @@ function zeigeAbenteuerForm(h, bogen, a) {
         el('form', { class: 'formular', on: { submit: absenden } }, [
             ...h.feld('dsa-ab-titel', 'Titel', titel),
             ...h.feld('dsa-ab-text', 'Beschreibung', text),
+            el('fieldset', { class: 'dsa-dabei' }, [el('legend', { text: 'Wer war dabei' }), ...haken.map((x) => x.zeile)]),
+            ...h.feld('dsa-ab-mit', 'Weitere Mitspieler', mitspieler),
+            vorschlaege,
             st,
             el('div', { class: 'besitz-form-knoepfe' }, knoepfe)
         ])
