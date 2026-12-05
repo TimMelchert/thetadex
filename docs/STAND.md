@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.13.9** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.13.10** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -495,7 +495,7 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
   - **Stand eines Zählers** = Startwert plus alle Änderungen; Leben und AsP nie über dem Höchstwert, Geld nie unter 0. Geld: 1 Dukaten = 10 Silbertaler
     = 100 Heller = 1000 Kreuzer. **AP** (Entscheidung der Person): „+“ gesammelt, „−“ ausgegeben; oben nur die gesammelten, im Verlauf beide.
     Verlauf löschen nur im Sheet (wie ein Kassenbuch).
-  - **Verlauf je Session** (ab 1.13.9, Entscheidung der Person, 5.12.2026: „Nur eine Session wählen“): Im Fenster für „+“ oder „−“ steht „Session“: eine Auswahl „Datum · Titel des Abenteuers“ der gespielten Abenteuer des Bogens, neueste oben, dazu „ohne Session“. Vorgewählt ist die Session von heute; gibt es keine, steht oben „heute (neue Session)“ je Abenteuer, vorgewählt im zuletzt gespielten (jüngste Session). Dann legt das Skript die Session (leerer Text) beim Speichern an (`neue_session`). Gespeichert werden `abenteuer_id` und `tag` (= Datum der Session). Der Verlauf sortiert nach diesem Tag und zeigt den Titel des Abenteuers; im Abenteuer stehen die Änderungen unter ihrer Session (Tage ohne Session unter „Weitere Änderungen“). Im Gruppen-Link gibt es weiter keinen Verlauf. Fehlen die neuen Spalten (einrichten noch nicht ausgeführt), geht „+“/„−“ ohne Session weiter.
+  - **Verlauf je Session** (ab 1.13.9, Entscheidung der Person, 5.12.2026: „Nur eine Session wählen“): Im Fenster für „+“ oder „−“ steht „Session“: eine Auswahl „Datum · Titel des Abenteuers“ der gespielten Abenteuer des Bogens, neueste oben, dazu „ohne Session“. Vorgewählt ist die Session von heute; gibt es keine, steht oben „heute (neue Session)“ je Abenteuer, vorgewählt im zuletzt gespielten (jüngste Session). Dann legt das Skript die Session (leerer Text) beim Speichern an (`neue_session`). Gespeichert werden `abenteuer_id` und `tag` (= Datum der Session). Der Verlauf sortiert nach diesem Tag und zeigt den Titel des Abenteuers; im Abenteuer stehen die Änderungen unter ihrer Session (Tage ohne Session unter „Weitere Änderungen“). Im Gruppen-Link gibt es weiter keinen Verlauf. Fehlen die neuen Spalten (einrichten noch nicht ausgeführt), geht „+“/„−“ ohne Session weiter. Ab 1.13.10 steht in der Auswahl auch „heute · Neues Abenteuer …“ (vorgewählt, wenn der Bogen noch kein gespieltes Abenteuer hat): Ein Feld für den Titel erscheint, die App legt beim Speichern erst das Abenteuer, dann Session und Änderung an.
   - **Geteilt:** nie `freigabe`, kein Verlauf (nur aktuelle Werte, Entscheidung der Person), nichts von anderen Bögen, nie DM oder Ideen.
     Falsche Schlüssel zählen für eine Sperre (20 in 15 Minuten).
   - Im Gerät nur die Wahl des Bogens (`thetadex_dsa_bogen`), die eigenen Links (`thetadex_dsa_links`) und die Ansicht (`thetadex_dsa_modus`).
@@ -729,3 +729,4 @@ Letzte Versionen:
 - **1.13.7** Pen & Paper: farbige Abschnitte in Rosa (Streifen links, Hauch hinter der Überschrift).
 - **1.13.8** Pen & Paper: Gruppen-Link ohne Passwort, Bögen nur lesen, Abenteuer darf jede*r ergänzen.
 - **1.13.9** Pen & Paper: jede Änderung am Verlauf gehört zu einer Session.
+- **1.13.10** Pen & Paper: neues Abenteuer direkt im Fenster für „+“ oder „−“.
