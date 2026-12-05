@@ -304,11 +304,12 @@ function sessionAus_(z, sp) {
 }
 
 // Abenteuer und Sessions (ab 0.6.8). Abenteuer eines Charakters nur, wenn es den Bogen noch gibt.
+// Ab 1.13.14 darf ein gespieltes Abenteuer auch ohne Charakter sein (bogen_id leer, nur Mitspieler*innen).
 function abenteuerListe_(ids) {
   var a = lebendeOptional_("abenteuer"), s = lebendeOptional_("sessions");
   var abenteuer = a.zeilen.map(function (r) { return abenteuerAus_(r.zeile, a.sp); }).filter(function (x) {
     if (ABENTEUER_ARTEN_.indexOf(x.art) < 0) return false;
-    return x.art === "spieler" ? Boolean(ids[x.bogen_id]) : true;
+    return x.art === "spieler" ? (!x.bogen_id || Boolean(ids[x.bogen_id])) : true;
   });
   var aids = {};
   abenteuer.forEach(function (x) { if (x.art === "spieler") aids[x.id] = true; });
@@ -391,7 +392,7 @@ function doPost(e) {
     verlauf_neu: verlaufNeu_, freigabe: freigabe_,
     abenteuer_speichern: abenteuerSpeichern_, abenteuer_loeschen: abenteuerLoeschen_,
     session_speichern: sessionSpeichern_, session_loeschen: sessionLoeschen_,
-    abenteuer_bild: abenteuerBild_, abenteuer_bild_weg: abenteuerBildWeg_
+    abenteuer_bild: abenteuerBild_, abenteuer_bild_weg: abenteuerBildWeg_, abenteuer_titelbild: abenteuerTitelbild_
   };
   try {
     if (data.action === "ping") return jsonOut_({ ok: true });
@@ -538,6 +539,9 @@ var OFFEN_SCHREIBEND_ = {
   },
   offen_abenteuer_bild_weg: function (data) {
     return abenteuerBildWeg_({ abenteuer_id: data.abenteuer_id, geaendert_am: data.geaendert_am, bild: data.bild });
+  },
+  offen_abenteuer_titelbild: function (data) {
+    return abenteuerTitelbild_({ abenteuer_id: data.abenteuer_id, geaendert_am: data.geaendert_am, bild: data.bild });
   }
 };
 
@@ -578,6 +582,7 @@ function istSpielerAbenteuer_(id) {
   var a = blatt_("abenteuer"), sp = spalten_(a);
   var z = finde_(a, sp, String(id || ""));
   if (!z || String(z.zeile[sp.art]) !== "spieler") return false;
+  if (!String(z.zeile[sp.bogen_id] || "")) return true;
   return Boolean(finde_(blatt_("boegen"), spalten_(blatt_("boegen")), String(z.zeile[sp.bogen_id])));
 }
 
@@ -810,9 +815,16 @@ function bogenLoeschen_(data) {
     if (abs) {
       var asp = spalten_(abs);
       lebende_(abs, asp).forEach(function (r) {
+        // Ab 1.13.14: gespielte Abenteuer bleiben (alle können sie bearbeiten); der gelöschte Charakter fällt nur heraus
         if (String(r.zeile[asp.art]) === "spieler" && String(r.zeile[asp.bogen_id]) === String(data.id)) {
-          schreibeZeile_(abs, asp, r, { geloescht: true });
-          sessionsLoeschen_(String(r.zeile[asp.id]));
+          var rest = asp.dabei == null ? [] : json_(r.zeile[asp.dabei], []);
+          rest = Array.isArray(rest) ? rest.map(String).filter(function (id) { return id !== String(data.id); }) : [];
+          var neuWerte = { bogen_id: rest.length ? rest[0] : "" };
+          if (asp.dabei != null) neuWerte.dabei = JSON.stringify(rest.slice(1));
+          schreibeZeile_(abs, asp, r, neuWerte);
+        } else if (String(r.zeile[asp.art]) === "spieler" && asp.dabei != null) {
+          var d = json_(r.zeile[asp.dabei], []);
+          if (Array.isArray(d) && d.map(String).indexOf(String(data.id)) >= 0) schreibeZeile_(abs, asp, r, { dabei: JSON.stringify(d.map(String).filter(function (id) { return id !== String(data.id); })) });
         }
       });
     }
@@ -872,7 +884,7 @@ function abenteuerSpeichern_(data) {
     var bogenId = "";
     if (art === "spieler") {
       bogenId = String(x.bogen_id || "");
-      if (!finde_(blatt_("boegen"), spalten_(blatt_("boegen")), bogenId)) throw new Eingabe_("Den Bogen gibt es nicht mehr. Bitte neu laden.");
+      if (bogenId && !finde_(blatt_("boegen"), spalten_(blatt_("boegen")), bogenId)) throw new Eingabe_("Den Bogen gibt es nicht mehr. Bitte neu laden.");
     }
     var neu = x.id == null || x.id === "";
     if (neu && art === "ideen" && lebende_(sheet, sp).some(function (r) { return String(r.zeile[sp.art]) === "ideen"; })) {
@@ -921,7 +933,7 @@ function abenteuerSpeichern_(data) {
     }
     var z = zeileFuer_(sheet, sp, x);
     if (!z.neu && String(z.zeile[sp.art]) !== art) throw new Eingabe_("Die Art lässt sich nicht ändern.");
-    if (!z.neu && art === "spieler" && String(z.zeile[sp.bogen_id]) !== bogenId) throw new Eingabe_("Das Abenteuer gehört zu einem anderen Charakter.");
+    // Ab 1.13.14 darf sich der erste Charakter (bogen_id) beim Bearbeiten ändern oder leer sein: er ist nur der erste aus „Wer war dabei“
     schreibeZeile_(sheet, sp, z, werte);
     return { id: String(z.zeile[sp.id]) };
   });
@@ -1012,6 +1024,17 @@ function abenteuerBildWeg_(data) {
     var id = String(data.bild || "");
     if (a.bilder.indexOf(id) < 0) throw new Eingabe_("Das Bild gehört nicht (mehr) zu diesem Abenteuer. Bitte neu laden.");
     schreibeZeile_(a.sheet, a.sp, a.z, { bilder: JSON.stringify(a.bilder.filter(function (x) { return x !== id; })) });
+    return { ok: true };
+  });
+}
+
+// Titelbild (ab 1.13.14): das gewählte Bild nach vorn schieben. Das erste Bild steht in der zugeklappten Kopfleiste.
+function abenteuerTitelbild_(data) {
+  return mitPruefung_(function () {
+    var a = spielerAbenteuer_(data);
+    var id = String(data.bild || "");
+    if (a.bilder.indexOf(id) < 0) throw new Eingabe_("Das Bild gehört nicht (mehr) zu diesem Abenteuer. Bitte neu laden.");
+    schreibeZeile_(a.sheet, a.sp, a.z, { bilder: JSON.stringify([id].concat(a.bilder.filter(function (x) { return x !== id; }))) });
     return { ok: true };
   });
 }
