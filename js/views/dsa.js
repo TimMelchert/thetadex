@@ -351,7 +351,7 @@ export function render(container, ctx = {}) {
             class: 'dsa-stift', text: knopf.zeichen,
             attrs: { type: 'button', 'aria-label': knopf.label }, on: { click: (ev) => { ev.preventDefault(); knopf.tun(); } }
         });
-        const box = el('details', { class: 'dsa-abschnitt', attrs: { open: offen.has(key), 'data-farbe': farbeVon(key) } }, [
+        const box = el('details', { class: 'dsa-abschnitt' + (/^ab-/.test(key) ? ' dsa-ab-karte' : ''), attrs: { open: offen.has(key), 'data-farbe': farbeVon(key) } }, [
             el('summary', {}, [bild, el('span', { class: 'dsa-abschnitt-titel', text: titel }), anzahl !== '' ? el('span', { class: 'leise dsa-anzahl', text: String(anzahl) }) : null, k]),
             el('div', { class: 'dsa-abschnitt-inhalt' }, inhalt)
         ]);
