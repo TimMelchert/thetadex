@@ -4,7 +4,8 @@
 // DM-Inhalte gibt das Skript nie über den geteilten Link heraus.
 // Ab 0.6.9: Bilder je gespieltem Abenteuer (Wunsch der Person, 1.11.2026), auch im geteilten Link zu sehen.
 // Ab 1.13.8: Im Gruppen-Link (#/pnp/…) darf jede Person Abenteuer, Sessions und Bilder anlegen, ändern und löschen (h.abSchreiben).
-// h = Helfer aus js/views/dsa.js: daten, nurLesen, abSchreiben, karte, oeffneDialog, senden, formKnoepfe, textFeld, feld, dialog, zeigeAlles, datumText,
+// Ab 1.13.9: Im Abenteuer stehen auch die Änderungen am Verlauf, die zu ihm gehören (h.verlaufZeile).
+// h = Helfer aus js/views/dsa.js: daten, nurLesen, abSchreiben, verlaufZeile, karte, oeffneDialog, senden, formKnoepfe, textFeld, feld, dialog, zeigeAlles, datumText,
 //     offen, holeBild (lädt ein Bild nach), jetzt (die aktuellen Daten nach dem Senden)
 
 import { el, heute, kalenderBeiKlick } from '../ui/dom.js';
@@ -43,14 +44,25 @@ export function abenteuerAnsicht(h, bogen) {
         if (a.text) inhalt.push(el('p', { class: 'dsa-notiz dsa-ab-text', text: a.text }));
         const fotos = Array.isArray(a.bilder) ? a.bilder : [];
         if (fotos.length) inhalt.push(bilderLeiste(h, a, fotos));
+        // Ab 1.13.9: Änderungen an Geld, LeP, AP … dieses Abenteuers stehen unter der Session ihres Tages (nur mit Passwort; der Gruppen-Link hat keinen Verlauf)
+        const aenderungen = daten.verlauf.filter((v) => v.abenteuer_id === a.id)
+            .sort((x, y) => ((y.tag || '') + y.datum).localeCompare((x.tag || '') + x.datum));
+        const amTag = (tag) => aenderungen.filter((v) => v.tag === tag);
         if (sessions.length) {
             inhalt.push(el('ol', { class: 'dsa-sessions' }, sessions.map((s) => {
                 const kinder = [el('span', { class: 'dsa-session-datum', text: h.datumText(s.datum, true) }), el('span', { class: 'dsa-notiz dsa-session-text', text: s.text || '–' })];
+                const dazu = amTag(s.datum);
                 return el('li', {}, [nurLesen ? el('div', { class: 'dsa-session' }, kinder)
-                    : el('button', { class: 'dsa-session dsa-session-knopf', attrs: { type: 'button', 'aria-label': 'Session vom ' + h.datumText(s.datum, true) + ' bearbeiten' }, on: { click: () => zeigeSessionForm(h, a, s) } }, kinder)]);
+                    : el('button', { class: 'dsa-session dsa-session-knopf', attrs: { type: 'button', 'aria-label': 'Session vom ' + h.datumText(s.datum, true) + ' bearbeiten' }, on: { click: () => zeigeSessionForm(h, a, s) } }, kinder),
+                dazu.length ? el('ul', { class: 'dsa-verlauf-liste dsa-session-verlauf' }, dazu.map((v) => h.verlaufZeile(bogen, v, false))) : null].filter(Boolean));
             })));
         } else {
             inhalt.push(el('p', { class: 'leise', text: nurLesen ? 'Noch keine Session.' : 'Noch keine Session. Tippe auf +.' }));
+        }
+        // Änderungen an einem Tag ohne Session (zum Beispiel Session später gelöscht)
+        const ohne = aenderungen.filter((v) => !sessions.some((s) => s.datum === v.tag));
+        if (ohne.length) {
+            inhalt.push(el('h3', { class: 'dsa-gruppe', text: 'Weitere Änderungen' }), el('ul', { class: 'dsa-verlauf-liste' }, ohne.map((v) => h.verlaufZeile(bogen, v, false))));
         }
         if (!nurLesen) {
             const st = status();

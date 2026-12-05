@@ -18,7 +18,7 @@ var STANDARD_ = ["id", "erstellt_am", "geaendert_am", "geloescht"];
 var KOEPFE_ = {
   boegen: ["id", "name", "regelwerk", "kopf", "eigenschaften", "zaehler", "bild", "freigabe", "notiz", "erstellt_am", "geaendert_am", "geloescht"],
   eintraege: ["id", "bogen_id", "abschnitt", "gruppe", "name", "wert", "probe", "felder", "text", "reihenfolge", "erstellt_am", "geaendert_am", "geloescht"],
-  verlauf: ["id", "bogen_id", "zaehler", "aenderung", "notiz", "datum", "erstellt_am", "geaendert_am", "geloescht"],
+  verlauf: ["id", "bogen_id", "zaehler", "aenderung", "notiz", "datum", "erstellt_am", "geaendert_am", "geloescht", "abenteuer_id", "tag"],
   abenteuer: ["id", "bogen_id", "art", "titel", "text", "abgeschlossen", "bilder", "erstellt_am", "geaendert_am", "geloescht"],
   sessions: ["id", "abenteuer_id", "datum", "text", "erstellt_am", "geaendert_am", "geloescht"]
 };
@@ -26,13 +26,15 @@ var KOEPFE_ = {
 var TEXT_SPALTEN_ = {
   boegen: ["id", "name", "regelwerk", "kopf", "eigenschaften", "zaehler", "bild", "freigabe", "notiz"],
   eintraege: ["id", "bogen_id", "abschnitt", "gruppe", "name", "wert", "probe", "felder", "text"],
-  verlauf: ["id", "bogen_id", "zaehler", "notiz", "datum"],
+  verlauf: ["id", "bogen_id", "zaehler", "notiz", "datum", "abenteuer_id", "tag"],
   abenteuer: ["id", "bogen_id", "art", "titel", "text", "bilder"],
   sessions: ["id", "abenteuer_id", "datum", "text"]
 };
 // Arten im Blatt „abenteuer“: spieler = Abenteuer eines Charakters (mit Sessions), dm = Abenteuer, das die Person leitet,
 // ideen = das eine Textfeld „Abenteuerideen“. dm und ideen gehen nie über den geteilten Link hinaus.
 var ABENTEUER_ARTEN_ = ["spieler", "dm", "ideen"];
+// Spalten ab 1.13.9 (Verlauf je Abenteuer und Tag): fehlen sie noch (einrichten nicht ausgeführt), läuft alles andere weiter
+var NEUE_SPALTEN_ = { verlauf: ["abenteuer_id", "tag"] };
 var MAX_ATEXT_ = 10000;
 
 var REGELWERKE_ = ["dsa", "dnd"];
@@ -171,7 +173,8 @@ function blatt_(name) {
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
   if (!sheet) throw new Error("Blatt '" + name + "' fehlt. Bitte im Editor einmal 'einrichten' ausführen.");
   var sp = spalten_(sheet);
-  var fehlen = KOEPFE_[name].filter(function (k) { return sp[k] == null; });
+  var neue = NEUE_SPALTEN_[name] || [];
+  var fehlen = KOEPFE_[name].filter(function (k) { return sp[k] == null && neue.indexOf(k) < 0; });
   if (fehlen.length) throw new Error("Im Blatt '" + name + "' fehlen Spalten: " + fehlen.join(", ") + ". Bitte 'einrichten' ausführen.");
   return sheet;
 }
@@ -318,7 +321,10 @@ function verlaufAus_(z, sp) {
     zaehler: String(zelle_(z, sp, "zaehler")),
     aenderung: Number(zelle_(z, sp, "aenderung")) || 0,
     notiz: ohneSchutz_(zelle_(z, sp, "notiz")),
-    datum: String(zelle_(z, sp, "datum"))
+    datum: String(zelle_(z, sp, "datum")),
+    // ab 1.13.9: zu welchem gespielten Abenteuer und an welchem Tag (JJJJ-MM-TT); ältere Zeilen: Tag aus „datum“
+    abenteuer_id: String(zelle_(z, sp, "abenteuer_id")),
+    tag: /^\d{4}-\d{2}-\d{2}$/.test(String(zelle_(z, sp, "tag")).trim()) ? String(zelle_(z, sp, "tag")).trim() : String(zelle_(z, sp, "datum")).slice(0, 10)
   };
 }
 
@@ -978,14 +984,40 @@ function verlaufNeu_(data) {
     var aenderung = ganzeZahl_(data.aenderung, -MAX_ZAHL_, MAX_ZAHL_);
     if (aenderung == null || aenderung === 0) throw new Eingabe_("Bitte eine ganze Zahl angeben (nicht 0).");
     var sheet = blatt_("verlauf"), sp = spalten_(sheet);
-    var z = zeileFuer_(sheet, sp, {});
-    schreibeZeile_(sheet, sp, z, {
+    var heute = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+    var werte = {
       bogen_id: String(data.bogen_id),
       zaehler: k,
       aenderung: aenderung,
       notiz: bereinigeText_(freiText_(data.notiz, MAX_.vnotiz, "Die Notiz"), MAX_.vnotiz),
       datum: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm")
-    });
+    };
+    // Ab 1.13.9 (Wunsch der Person, 5.12.2026): Abenteuer (freiwillig, ein gespieltes dieses Bogens) und Tag (Vorgabe heute)
+    var aid = String(data.abenteuer_id || "");
+    var tag = String(data.tag || "").trim() || heute;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tag) || tag < "2000-01-01" || tag > "2100-12-31") throw new Eingabe_("Bitte ein gültiges Datum angeben.");
+    if (aid) {
+      var as = blatt_("abenteuer"), asp = spalten_(as);
+      var a = finde_(as, asp, aid);
+      if (!a || String(a.zeile[asp.art]) !== "spieler" || String(a.zeile[asp.bogen_id]) !== String(data.bogen_id)) throw new Eingabe_("Das Abenteuer gibt es bei diesem Charakter nicht (mehr). Bitte neu laden.");
+    }
+    // Session des Tages im Abenteuer anlegen, falls es sie noch nicht gibt (Entscheidung der Person, 5.12.2026: „Nur eine Session wählen“)
+    if (aid && data.neue_session === true && sp.abenteuer_id != null && sp.tag != null) {
+      var ss = blatt_("sessions"), ssp = spalten_(ss);
+      var schonDa = lebende_(ss, ssp).filter(function (r) { return String(r.zeile[ssp.abenteuer_id]) === aid; });
+      if (!schonDa.some(function (r) { return String(r.zeile[ssp.datum]).trim() === tag; })) {
+        if (schonDa.length >= MAX_SESSIONS_) throw new Eingabe_("Höchstens " + MAX_SESSIONS_ + " Sessions je Abenteuer.");
+        schreibeZeile_(ss, ssp, zeileFuer_(ss, ssp, {}), { abenteuer_id: aid, datum: tag, text: "" });
+      }
+    }
+    if (sp.abenteuer_id == null || sp.tag == null) {
+      if (aid) throw new Eingabe_("Im Sheet fehlen die Spalten für Abenteuer und Datum. Bitte im Skript-Editor einmal „einrichten“ ausführen.");
+    } else {
+      werte.abenteuer_id = aid;
+      werte.tag = tag;
+    }
+    var z = zeileFuer_(sheet, sp, {});
+    schreibeZeile_(sheet, sp, z, werte);
     return { ok: true };
   });
 }
