@@ -1,5 +1,6 @@
 // Pen & Paper, ab 0.6.8 (Wunsch der Person, 31.10.2026): Ansichten „Abenteuer“ und „DM“.
-// Abenteuer: gehören zu genau einem Charakter, darin Sessions mit Datum und kurzem Text. Der geteilte Link zeigt sie (nur lesen).
+// Abenteuer: alle gespielten Abenteuer (ab 1.13.12), darin Sessions mit Datum und kurzem Text; wer dabei war und wer gemastert hat.
+// Der Link für einen Bogen zeigt die Abenteuer, bei denen er dabei war (nur lesen).
 // DM: ein Textfeld „Abenteuerideen“ und Abenteuer, die die Person leitet (Titel, Text, Haken „abgeschlossen“).
 // DM-Inhalte gibt das Skript nie über den geteilten Link heraus.
 // Ab 0.6.9: Bilder je gespieltem Abenteuer (Wunsch der Person, 1.11.2026), auch im geteilten Link zu sehen.
@@ -20,8 +21,8 @@ const status = () => el('p', { class: 'meldung', attrs: { role: 'status', 'aria-
 // Filter nach Jahr in der Ansicht Abenteuer (ab 1.13.12), nur im Arbeitsspeicher; '' = alle Jahre
 let jahrFilter = '';
 
-// --- Abenteuer eines Charakters ---
-export function abenteuerAnsicht(h, bogen) {
+// --- Gespielte Abenteuer (alle) ---
+export function abenteuerAnsicht(h) {
     const { daten } = h;
     // Nur ansehen (geteilter Bogen) oder auch ändern (mit Passwort, Gruppen-Link)
     const nurLesen = !h.abSchreiben;
@@ -29,7 +30,11 @@ export function abenteuerAnsicht(h, bogen) {
         .sort((x, y) => (x.datum < y.datum ? 1 : x.datum > y.datum ? -1 : 0));
     // Ab 1.13.12 (Wunsch der Person, 5.12.2026): alle gespielten Abenteuer, nicht nur die des gewählten Bogens.
     // Datum eines Abenteuers = sein eigenes Datum oder die letzte Session, je nachdem, was später ist.
-    const datumVon = (a) => [a.datum || '', ...sessionsVon(a).map((x) => x.datum)].reduce((m, d) => (d > m ? d : m), '');
+    const datumCache = new Map();
+    const datumVon = (a) => {
+        if (!datumCache.has(a.id)) datumCache.set(a.id, [a.datum || '', ...sessionsVon(a).map((x) => x.datum)].reduce((m, d) => (d > m ? d : m), ''));
+        return datumCache.get(a.id);
+    };
     // Ab 1.13.14 (Wunsch der Person): erst die Abenteuer mit Datum, das neueste oben; die ohne Datum danach
     const alle = daten.abenteuer.filter((a) => a.art === 'spieler')
         .sort((x, y) => {
@@ -52,7 +57,7 @@ export function abenteuerAnsicht(h, bogen) {
     if (jahrWahl) jahrWahl.value = jahrFilter;
     teile.push(el('div', { class: 'dsa-ab-kopf' }, [
         jahrWahl,
-        nurLesen ? null : el('button', { class: 'knopf knopf-bereich', text: '+ Abenteuer', attrs: { type: 'button' }, on: { click: () => zeigeAbenteuerForm(h, bogen, null) } })
+        nurLesen ? null : el('button', { class: 'knopf knopf-bereich', text: '+ Abenteuer', attrs: { type: 'button' }, on: { click: () => zeigeAbenteuerForm(h, null) } })
     ].filter(Boolean)));
     if (!liste.length) {
         teile.push(el('p', { class: 'leise', text: jahrFilter ? 'Keine Abenteuer in ' + jahrFilter + '.' : nurLesen ? 'Noch keine Abenteuer.' : 'Noch kein Abenteuer. Lege mit „+ Abenteuer“ das erste an.' }));
@@ -68,6 +73,7 @@ export function abenteuerAnsicht(h, bogen) {
         const inhalt = [];
         const wer = dabeiText(h, a);
         if (wer) inhalt.push(el('p', { class: 'leise dsa-ab-dabei', text: 'Dabei: ' + wer }));
+        if (a.meister) inhalt.push(el('p', { class: 'leise dsa-ab-dabei', text: 'Gemastert: ' + a.meister }));
         if (a.text) inhalt.push(el('p', { class: 'dsa-notiz dsa-ab-text', text: a.text }));
         const fotos = Array.isArray(a.bilder) ? a.bilder : [];
         if (fotos.length) inhalt.push(bilderLeiste(h, a, fotos));
@@ -105,7 +111,7 @@ export function abenteuerAnsicht(h, bogen) {
             const datei = el('input', { class: 'unsichtbar', attrs: { id: 'dsa-ab-bild-' + a.id, type: 'file', accept: 'image/*', multiple: true, tabindex: '-1', 'aria-hidden': 'true' } });
             datei.addEventListener('change', () => ladeHoch(h, a, [...datei.files], st, knoepfe));
             const knoepfe = [
-                el('button', { class: 'knopf knopf-zweit dsa-klein', text: '✎ Abenteuer bearbeiten', attrs: { type: 'button' }, on: { click: () => zeigeAbenteuerForm(h, bogen, a) } }),
+                el('button', { class: 'knopf knopf-zweit dsa-klein', text: '✎ Abenteuer bearbeiten', attrs: { type: 'button' }, on: { click: () => zeigeAbenteuerForm(h, a) } }),
                 el('button', { class: 'knopf knopf-zweit dsa-klein', text: '🖼 Bild anhängen', attrs: { type: 'button' }, on: { click: () => datei.click() } })
             ];
             inhalt.push(el('div', { class: 'dsa-ab-knoepfe' }, [...knoepfe, datei]), st);
@@ -207,14 +213,14 @@ async function ladeHoch(h, a, dateien, st, knoepfe) {
     }
 }
 
-// „Dabei: Name, Name, Mitspieler“ (ab 1.13.11): eigener Bogen, weitere Bögen, freier Text
+// „Dabei: Name, Name, Mitspieler“: die gewählten Charaktere (bogen_id und dabei), dann die Mitspieler*innen
 function dabeiText(h, a) {
     const namen = [a.bogen_id, ...(a.dabei || [])].map((id) => (h.daten.boegen.find((b) => b.id === id) || {}).name).filter(Boolean);
     if (a.mitspieler) namen.push(a.mitspieler);
     return namen.join(', ');
 }
 
-function zeigeAbenteuerForm(h, bogen, a) {
+function zeigeAbenteuerForm(h, a) {
     const st = status();
     // Wer war dabei (ab 1.13.14, Wunsch der Person): alle Namen, die schon einmal vorkamen (Charaktere und Mitspieler*innen),
     // zum Antippen; dazu ein Feld für neue Namen. Niemand ist vorgewählt. Der erste gewählte Charakter wird bogen_id, die anderen dabei.
@@ -237,6 +243,21 @@ function zeigeAbenteuerForm(h, bogen, a) {
         ...mitNamen.map((n) => chip('m:' + klein(n), n))
     ]);
     const mitspieler = h.textFeld('dsa-ab-mit', '', 200, { placeholder: 'freiwillig, Namen mit Komma getrennt' });
+    // Wer hat gemastert (ab 1.13.15, Wunsch der Person): ein Name zum Antippen (Mitspieler*innen und frühere Meister*innen, keine Charaktere), noch einmal tippen nimmt ihn weg;
+    // ein neuer Name im Feld darunter geht vor.
+    const meisterNamen = [];
+    [...mitNamen, ...h.daten.abenteuer.map((x) => x.meister || '')].map((n) => n.trim()).filter(Boolean)
+        .forEach((n) => { if (!meisterNamen.some((m) => klein(m) === klein(n))) meisterNamen.push(n); });
+    meisterNamen.sort((x, y) => x.localeCompare(y, 'de'));
+    let meister = a && a.meister ? (meisterNamen.find((m) => klein(m) === klein(a.meister)) || a.meister) : '';
+    const meisterWahl = el('div', { class: 'dsa-chips dsa-dabei-namen', attrs: { role: 'group', 'aria-label': 'Wer hat gemastert' } });
+    const zeigeMeister = () => meisterWahl.replaceChildren(...meisterNamen.map((n) => {
+        const k = el('button', { class: 'dsa-chip dsa-dabei-chip', text: n, attrs: { type: 'button', 'aria-pressed': String(n === meister) } });
+        k.addEventListener('click', () => { meister = meister === n ? '' : n; zeigeMeister(); });
+        return k;
+    }));
+    zeigeMeister();
+    const neuerMeister = h.textFeld('dsa-ab-meister', '', 80, { placeholder: 'freiwillig, neuer Name' });
     // Eigenes Datum (ab 1.13.12, freiwillig): reicht bei Abenteuern mit nur einem Abend
     const datum = kalenderBeiKlick(el('input', { attrs: { id: 'dsa-ab-datum', type: 'date', value: a ? a.datum || '' : '', min: '1900-01-01', max: '2100-12-31' } }));
     // Kampagne (ab 1.13.11, freiwillig), bekannte zum Antippen
@@ -261,9 +282,10 @@ function zeigeAbenteuerForm(h, bogen, a) {
         if (mitText.length > 200) { st.textContent = 'Die Namen der Mitspieler*innen sind zu lang (höchstens 200 Zeichen).'; return; }
         // Der bisherige erste Charakter bleibt vorn, wenn er noch dabei ist
         const eigner = a && ids.includes(a.bogen_id) ? a.bogen_id : ids[0] || '';
+        const meisterText = neuerMeister.value.trim() || meister;
         if (datum.value && !/^\d{4}-\d{2}-\d{2}$/.test(datum.value)) { st.textContent = 'Bitte ein gültiges Datum angeben.'; return; }
         const werte = { art: 'spieler', bogen_id: eigner, titel: titel.value.trim(), text: text.value.trim(), datum: datum.value,
-            dabei: ids.filter((id) => id !== eigner), mitspieler: mitText, kampagne: kampagne.feld.value.trim() };
+            dabei: ids.filter((id) => id !== eigner), mitspieler: mitText, meister: meisterText, kampagne: kampagne.feld.value.trim() };
         if (a) Object.assign(werte, { id: a.id, geaendert_am: a.geaendert_am });
         if (!await h.senden(st, knoepfe, 'abenteuer_speichern', { abenteuer: werte })) return;
         h.dialog.close();
@@ -278,6 +300,8 @@ function zeigeAbenteuerForm(h, bogen, a) {
             el('label', { text: 'Kampagne', attrs: { for: 'dsa-ab-kampagne' } }), kampagne.box,
             el('fieldset', { class: 'dsa-dabei' }, [el('legend', { text: 'Wer war dabei (antippen)' }), namenWahl]),
             ...h.feld('dsa-ab-mit', 'Neue Mitspieler*innen', mitspieler),
+            el('fieldset', { class: 'dsa-dabei' }, [el('legend', { text: 'Wer hat gemastert (einen antippen)' }), meisterWahl]),
+            ...h.feld('dsa-ab-meister', 'Neue*r Meister*in', neuerMeister),
             st,
             el('div', { class: 'besitz-form-knoepfe' }, knoepfe)
         ])

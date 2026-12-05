@@ -1655,5 +1655,4 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 /* Pen & Paper: Wer war dabei (1.13.11) */
 .dsa-dabei { margin: 0; padding: 8px 12px; border: 1px solid var(--linie); border-radius: var(--rund); display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .dsa-dabei legend { padding: 0 4px; font-weight: 700; }
-.dsa-dabei-zeile { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 .dsa-ab-dabei { margin: 0 0 8px; }
