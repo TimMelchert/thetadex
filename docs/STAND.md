@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.13.13** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.13.14** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -500,6 +500,7 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
   - **Kampagne** (ab 1.13.11, Wunsch der Person, 5.12.2026, freiwillig): Feld „Kampagne“ im Abenteuer-Formular, bekannte Kampagnen zum Antippen. Ein Abenteuer ist die ganze Geschichte, eine Session ein Spielabend, eine Kampagne fasst mehrere Abenteuer zusammen. In der Ansicht Abenteuer stehen die Abenteuer einer Kampagne unter „Kampagne: …“ zusammen (die mit dem neuesten Abenteuer zuerst), danach „Ohne Kampagne“. Ohne jede Kampagne bleibt die Liste wie bisher.
   - **Alle Abenteuer, Jahr, eigenes Datum** (ab 1.13.12, Wunsch der Person, 5.12.2026): Die Ansicht Abenteuer zeigt alle gespielten Abenteuer, nicht mehr nach Charakterbogen getrennt; oben ein Filter nach Jahr. Jedes Abenteuer hat ein freiwilliges eigenes Datum (für Abenteuer mit nur einem Spielabend, ohne Session). Das Jahr kommt vom neuesten Datum (eigenes Datum oder Session); ohne Datum stehen sie oben. Bei +/− erscheint das eigene Datum in der Auswahl. Die Kopfleisten der Abenteuer sind nicht rosa (nur die Abschnitte im Bogen). Der Verlauf im Abenteuer nennt den Charakter.
   - **Kopfleiste mit Datum** (ab 1.13.13, Wunsch der Person, 5.12.2026): Rechts in der Kopfleiste eines Abenteuers steht sein Datum (eigenes Datum oder letzte Session) statt „+“ und Anzahl. „+ Session“ steht aufgeklappt oben über den Sessions. In den Sessions steht der Text links und das Datum rechts.
+  - **Sortierung, Titelbild, Wer war dabei** (ab 1.13.14, Wunsch der Person, 5.12.2026): Erst die Abenteuer mit Datum, das neueste oben, danach die ohne Datum. Eine Kampagne steht eingerahmt dort, wo ihr neuestes Abenteuer stünde. Das erste Bild eines Abenteuers steht klein vorn in der Kopfleiste (Titelbild); im großen Bild setzt „Als Titelbild“ ein anderes nach vorn (Aktion `abenteuer_titelbild`, auch im Gruppen-Link). „Wer war dabei“: alle Namen, die schon vorkamen (Charaktere und Mitspieler*innen), zum Antippen, niemand vorgewählt, dazu „Neue Mitspieler*innen“. Der erste gewählte Charakter wird `bogen_id`, die übrigen `dabei`; ohne Charakter bleibt `bogen_id` leer (das Skript erlaubt das ab 1.13.14). Wird ein Charakter gelöscht, bleiben seine gespielten Abenteuer; er fällt nur aus „Wer war dabei“ heraus.
   - **Geteilt:** nie `freigabe`, kein Verlauf (nur aktuelle Werte, Entscheidung der Person), nichts von anderen Bögen, nie DM oder Ideen.
     Falsche Schlüssel zählen für eine Sperre (20 in 15 Minuten).
   - Im Gerät nur die Wahl des Bogens (`thetadex_dsa_bogen`), die eigenen Links (`thetadex_dsa_links`) und die Ansicht (`thetadex_dsa_modus`).
@@ -737,3 +738,4 @@ Letzte Versionen:
 - **1.13.11** Pen & Paper: „Wer war dabei“ und Kampagne bei gespielten Abenteuern.
 - **1.13.12** Pen & Paper: alle Abenteuer in einer Liste, Filter nach Jahr, eigenes Datum, Kopfleisten nicht rosa.
 - **1.13.13** Pen & Paper: Datum rechts in der Kopfleiste der Abenteuer, „+ Session“ im Abenteuer.
+- **1.13.14** Pen & Paper: neueste Abenteuer oben, Titelbild in der Kopfleiste, „Wer war dabei“ als Namen zum Antippen.

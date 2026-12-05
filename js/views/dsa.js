@@ -344,14 +344,15 @@ export function render(container, ctx = {}) {
     }
 
     // Eine aufklappbare Karte mit Titel, Zahl, Knopf (✎ oder +) und Inhalt. Auf- und Zuklappen bleibt beim Neuzeichnen.
-    function karte(key, titel, knopf, inhalt, anzahl = '') {
+    // Ab 1.13.14: bild = kleines Bild vorn in der Kopfleiste (Titelbild eines Abenteuers), freiwillig
+    function karte(key, titel, knopf, inhalt, anzahl = '', bild = null) {
         // Im Gruppen-Link haben nur die Abenteuer (ab-…) einen Knopf
         const k = !knopf || (nurLesen && !(oeffentlich && /^ab-/.test(key))) ? null : el('button', {
             class: 'dsa-stift', text: knopf.zeichen,
             attrs: { type: 'button', 'aria-label': knopf.label }, on: { click: (ev) => { ev.preventDefault(); knopf.tun(); } }
         });
         const box = el('details', { class: 'dsa-abschnitt', attrs: { open: offen.has(key), 'data-farbe': farbeVon(key) } }, [
-            el('summary', {}, [el('span', { class: 'dsa-abschnitt-titel', text: titel }), anzahl !== '' ? el('span', { class: 'leise dsa-anzahl', text: String(anzahl) }) : null, k]),
+            el('summary', {}, [bild, el('span', { class: 'dsa-abschnitt-titel', text: titel }), anzahl !== '' ? el('span', { class: 'leise dsa-anzahl', text: String(anzahl) }) : null, k]),
             el('div', { class: 'dsa-abschnitt-inhalt' }, inhalt)
         ]);
         box.addEventListener('toggle', () => { if (box.open) offen.add(key); else offen.delete(key); });
