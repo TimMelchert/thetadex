@@ -418,3 +418,4 @@ Prüfung gegen die Grundsätze (1.2):
 - **1.13.4** Schritt 21.4: Die zwei Funde der Prüfung zu Etappe 21 behoben (Freigabe der Person, 4.12.2026): Das Formular im Traumtagebuch schließt nicht mehr mit Escape oder der Zurück-Geste, × und Abbrechen fragen bei getipptem Text nach (Fund 1). Von Tracking behält der Reiter nur die Werte von „Schlaf“ (Fund 2).
 - **1.13.5** Besitz (Wunsch der Person, 4.12.2026): Die Trefferzahl bei Suche oder Filter zeigt neben den Items auch die Stück (Anzahlen zusammen), z. B. „21 von 300 Items · 23 Stück“ (`js/views/besitz.js`).
 - **1.13.6** Besitz (Wunsch der Person, 4.12.2026): An jeder Orts- und Unterort-Überschrift der Liste stehen jetzt Items und Stück („12 Items · 15 Stück“), gezählt wird, was dort zu sehen ist, Zubehör eingeschlossen (`js/views/besitz.js`).
+- **1.13.7** Pen & Paper: Farbe je Abschnitt im Charakterbogen (Streifen links, Punkt und Hauch hinter der Überschrift), Wunsch der Person.

@@ -1067,6 +1067,20 @@ body[data-seite="start"] .kopf-marke { visibility: hidden; }
 .dsa-eig b { font-size: 1.05rem; }
 .dsa-eig span { font-size: 0.7rem; color: var(--schrift-leise); }
 .dsa-abschnitt { margin: 10px 0; border-radius: var(--rund); background: var(--kachel); }
+/* Farbe je Abschnitt (1.13.7, Wunsch der Person): Streifen links, Überschrift mit einem Hauch der Farbe */
+.dsa-abschnitt[data-farbe] { border-left: 6px solid var(--abschnitt); overflow: hidden; }
+.dsa-abschnitt[data-farbe] > summary { background: linear-gradient(var(--abschnitt-hauch), var(--abschnitt-hauch)); }
+.dsa-abschnitt[data-farbe] > summary::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--abschnitt); flex: none; }
+.dsa-abschnitt[data-farbe][open] > summary { border-bottom: 1px solid var(--abschnitt); margin-bottom: 10px; }
+.dsa-abschnitt[data-farbe="eigenschaften"] { --abschnitt: var(--pnp-eigenschaften); --abschnitt-hauch: color-mix(in srgb, var(--pnp-eigenschaften) 22%, transparent); }
+.dsa-abschnitt[data-farbe="verlauf"] { --abschnitt: var(--pnp-verlauf); --abschnitt-hauch: color-mix(in srgb, var(--pnp-verlauf) 22%, transparent); }
+.dsa-abschnitt[data-farbe="vorteile"] { --abschnitt: var(--pnp-vorteile); --abschnitt-hauch: color-mix(in srgb, var(--pnp-vorteile) 22%, transparent); }
+.dsa-abschnitt[data-farbe="sf"] { --abschnitt: var(--pnp-sf); --abschnitt-hauch: color-mix(in srgb, var(--pnp-sf) 22%, transparent); }
+.dsa-abschnitt[data-farbe="talente"] { --abschnitt: var(--pnp-talente); --abschnitt-hauch: color-mix(in srgb, var(--pnp-talente) 22%, transparent); }
+.dsa-abschnitt[data-farbe="zauber"] { --abschnitt: var(--pnp-zauber); --abschnitt-hauch: color-mix(in srgb, var(--pnp-zauber) 22%, transparent); }
+.dsa-abschnitt[data-farbe="waffen"] { --abschnitt: var(--pnp-waffen); --abschnitt-hauch: color-mix(in srgb, var(--pnp-waffen) 22%, transparent); }
+.dsa-abschnitt[data-farbe="besitz"] { --abschnitt: var(--pnp-besitz); --abschnitt-hauch: color-mix(in srgb, var(--pnp-besitz) 22%, transparent); }
+.dsa-abschnitt[data-farbe="abenteuer"] { --abschnitt: var(--pnp-abenteuer); --abschnitt-hauch: color-mix(in srgb, var(--pnp-abenteuer) 22%, transparent); }
 .dsa-abschnitt > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px 0 var(--abstand); font-weight: 700; cursor: pointer; list-style: none; }
 .dsa-abschnitt > summary::-webkit-details-marker { display: none; }
 .dsa-abschnitt > summary::after { content: "▸"; color: var(--schrift-leise); }
