@@ -1254,7 +1254,11 @@ button.dsa-zaehler-kachel:focus-visible { outline: 3px solid var(--bereich); out
 .dsa-kampagne-gruppe { margin: 10px 0; padding: 2px 0 2px 10px; border-left: 3px solid var(--linie); }
 .dsa-kampagne-gruppe > .dsa-kampagne { margin-top: 4px; }
 .dsa-ab-session-neu { margin-bottom: 4px; }
-.dsa-ab-titelbild { flex: 0 0 auto; width: 52px; height: 52px; margin: -6px 0 -6px -4px; border-radius: var(--rund); object-fit: cover; }
+.dsa-ab-titelbild { flex: 0 0 auto; width: 52px; height: 52px; margin-left: -4px; border-radius: var(--rund); object-fit: cover; }
+/* Abenteuer (ab 1.13.15, Wunsch der Person): etwas Luft um das Titelbild und zwischen Kopfleiste und Inhalt */
+.dsa-ab-karte > summary { padding-top: 6px; padding-bottom: 6px; }
+.dsa-ab-karte[open] > summary { margin-bottom: 6px; border-bottom: 1px solid var(--linie); }
+.dsa-ab-karte > .dsa-abschnitt-inhalt { padding-top: 10px; }
 .dsa-dabei-chip[aria-pressed="true"] { border-color: var(--bereich); background: var(--bereich); color: var(--schrift-auf-farbe); font-weight: 600; }
 .dsa-dabei-chip[aria-pressed="true"]::before { content: "✓ "; }
 .dsa-session-text { margin: 0; overflow-wrap: anywhere; }
@@ -1651,5 +1655,4 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 /* Pen & Paper: Wer war dabei (1.13.11) */
 .dsa-dabei { margin: 0; padding: 8px 12px; border: 1px solid var(--linie); border-radius: var(--rund); display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .dsa-dabei legend { padding: 0 4px; font-weight: 700; }
-.dsa-dabei-zeile { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 .dsa-ab-dabei { margin: 0 0 8px; }
