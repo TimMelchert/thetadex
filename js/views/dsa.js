@@ -303,13 +303,20 @@ export function render(container, ctx = {}) {
         }
     }
 
+    // Farbige Abschnitte (1.13.7, Wunsch der Person): Streifen links und Hauch hinter der Überschrift in der DSA-Farbe (CSS .dsa-abschnitt[data-farbe]).
+    // Welche Karten das bekommen: alle Abschnitte des Bogens, Abenteuer und DM (Schlüssel ab-… und dm-…).
+    function farbeVon(key) {
+        if (/^(ab|dm)-/.test(key)) return 'abenteuer';
+        return ['eigenschaften', 'verlauf', 'vorteile', 'sf', 'talente', 'zauber', 'waffen', 'besitz'].includes(key) ? key : null;
+    }
+
     // Eine aufklappbare Karte mit Titel, Zahl, Knopf (✎ oder +) und Inhalt. Auf- und Zuklappen bleibt beim Neuzeichnen.
     function karte(key, titel, knopf, inhalt, anzahl = '') {
         const k = nurLesen || !knopf ? null : el('button', {
             class: 'dsa-stift', text: knopf.zeichen,
             attrs: { type: 'button', 'aria-label': knopf.label }, on: { click: (ev) => { ev.preventDefault(); knopf.tun(); } }
         });
-        const box = el('details', { class: 'dsa-abschnitt', attrs: { open: offen.has(key) } }, [
+        const box = el('details', { class: 'dsa-abschnitt', attrs: { open: offen.has(key), 'data-farbe': farbeVon(key) } }, [
             el('summary', {}, [el('span', { class: 'dsa-abschnitt-titel', text: titel }), anzahl !== '' ? el('span', { class: 'leise dsa-anzahl', text: String(anzahl) }) : null, k]),
             el('div', { class: 'dsa-abschnitt-inhalt' }, inhalt)
         ]);

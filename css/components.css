@@ -1067,6 +1067,10 @@ body[data-seite="start"] .kopf-marke { visibility: hidden; }
 .dsa-eig b { font-size: 1.05rem; }
 .dsa-eig span { font-size: 0.7rem; color: var(--schrift-leise); }
 .dsa-abschnitt { margin: 10px 0; border-radius: var(--rund); background: var(--kachel); }
+/* Farbige Abschnitte (1.13.7, Wunsch der Person, 5.12.2026): Streifen links und Überschrift mit einem Hauch der DSA-Farbe (Rosa), alle gleich */
+.dsa-abschnitt[data-farbe] { --abschnitt: var(--farbe-dsa); --abschnitt-hauch: color-mix(in srgb, var(--farbe-dsa) 24%, transparent); border-left: 6px solid var(--abschnitt); overflow: hidden; }
+.dsa-abschnitt[data-farbe] > summary { background: linear-gradient(var(--abschnitt-hauch), var(--abschnitt-hauch)); }
+.dsa-abschnitt[data-farbe][open] > summary { border-bottom: 1px solid var(--abschnitt); margin-bottom: 10px; }
 .dsa-abschnitt > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px 0 var(--abstand); font-weight: 700; cursor: pointer; list-style: none; }
 .dsa-abschnitt > summary::-webkit-details-marker { display: none; }
 .dsa-abschnitt > summary::after { content: "▸"; color: var(--schrift-leise); }
