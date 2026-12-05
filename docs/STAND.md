@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.13.10** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.13.11** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -486,7 +486,7 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
     | `boegen` | `name` (Pflicht, 80), `regelwerk`, `kopf` (JSON, je Feld 80), `eigenschaften` (JSON-Liste Kürzel, Name, Wert, Gruppe; höchstens 40), `zaehler` (JSON-Liste Kürzel, Name, Art `geld`/`leben`/`ap`/`zahl`, Start, Höchstwert; höchstens 6), `bild` (Drive-Kennung), `freigabe` (Schlüssel, setzt das Skript), `notiz` (1000); höchstens 20 Bögen |
     | `eintraege` | `bogen_id`, `abschnitt` (`vorteil`, `nachteil`, `sonderfertigkeit`, `gabe`, `talent`, `zauber`, `waffe`, `besitz`), `gruppe` (40), `name` (Pflicht, 80), `wert` (Text, 20), `probe` (30), `felder` (JSON, je Feld 200), `text` (3000), `reihenfolge` (0 bis 9999); höchstens 1000 je Bogen |
     | `verlauf` | `bogen_id`, `zaehler` (muss es am Bogen geben), `aenderung` (ganze Zahl, ±1.000.000; Geld in Kreuzern), `notiz` (100), `datum` (setzt das Skript), ab 1.13.9 hinten `abenteuer_id` (leer oder ein gespieltes Abenteuer dieses Bogens) und `tag` (JJJJ-MM-TT, Vorgabe heute; fehlt bei alten Zeilen = Tag aus `datum`) |
-    | `abenteuer` | `bogen_id`, `art`, `titel` (80), `text` (10000), `abgeschlossen`, `bilder` (siehe unten) |
+    | `abenteuer` | `bogen_id`, `art`, `titel` (80), `text` (10000), `abgeschlossen`, `bilder` (siehe unten), ab 1.13.11 hinten `dabei` (JSON-Liste weiterer Bögen, höchstens 20), `mitspieler` (Text, 200) und `kampagne` (Text, 80, freiwillig) |
     | `sessions` | `abenteuer_id`, `datum` (JJJJ-MM-TT), `text` (3000); höchstens 300 je Abenteuer |
   - Weitere Felder je Abschnitt (`felder`): Zauber Kosten, Zauberdauer, Wirkungsdauer, Reichweite, Technik, Merkmale, Hauszauber, Modifikationen (höchstens 20);
     Waffe Art, INI, AT, PA, TP, BE, Reichweite; Talent BE, Spezialisierung; Besitz Ort, Gewicht.
@@ -496,6 +496,8 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
     = 100 Heller = 1000 Kreuzer. **AP** (Entscheidung der Person): „+“ gesammelt, „−“ ausgegeben; oben nur die gesammelten, im Verlauf beide.
     Verlauf löschen nur im Sheet (wie ein Kassenbuch).
   - **Verlauf je Session** (ab 1.13.9, Entscheidung der Person, 5.12.2026: „Nur eine Session wählen“): Im Fenster für „+“ oder „−“ steht „Session“: eine Auswahl „Datum · Titel des Abenteuers“ der gespielten Abenteuer des Bogens, neueste oben, dazu „ohne Session“. Vorgewählt ist die Session von heute; gibt es keine, steht oben „heute (neue Session)“ je Abenteuer, vorgewählt im zuletzt gespielten (jüngste Session). Dann legt das Skript die Session (leerer Text) beim Speichern an (`neue_session`). Gespeichert werden `abenteuer_id` und `tag` (= Datum der Session). Der Verlauf sortiert nach diesem Tag und zeigt den Titel des Abenteuers; im Abenteuer stehen die Änderungen unter ihrer Session (Tage ohne Session unter „Weitere Änderungen“). Im Gruppen-Link gibt es weiter keinen Verlauf. Fehlen die neuen Spalten (einrichten noch nicht ausgeführt), geht „+“/„−“ ohne Session weiter. Ab 1.13.10 steht in der Auswahl auch „heute · Neues Abenteuer …“ (vorgewählt, wenn der Bogen noch kein gespieltes Abenteuer hat): Ein Feld für den Titel erscheint, die App legt beim Speichern erst das Abenteuer, dann Session und Änderung an.
+  - **Wer war dabei** (ab 1.13.11, Wunsch der Person, 5.12.2026): Im Formular eines gespielten Abenteuers ein Haken je Charakter (der eigene Bogen immer dabei) und ein freies Feld „Weitere Mitspieler“ (Namen mit Komma getrennt; darunter Vorschläge zum Antippen aus allen Namen, die schon einmal dabei waren). Das Abenteuer steht dann bei jedem Charakter, der dabei war, mit der Zeile „Dabei: …“; der Verlauf jedes Charakters lässt sich mit seinen Sessions verbinden. Gilt auch im Gruppen-Link. Bis `einrichten` gelaufen ist, meldet Speichern mit Haken einen Hinweis.
+  - **Kampagne** (ab 1.13.11, Wunsch der Person, 5.12.2026, freiwillig): Feld „Kampagne“ im Abenteuer-Formular, bekannte Kampagnen zum Antippen. Ein Abenteuer ist die ganze Geschichte, eine Session ein Spielabend, eine Kampagne fasst mehrere Abenteuer zusammen. In der Ansicht Abenteuer stehen die Abenteuer einer Kampagne unter „Kampagne: …“ zusammen (die mit dem neuesten Abenteuer zuerst), danach „Ohne Kampagne“. Ohne jede Kampagne bleibt die Liste wie bisher.
   - **Geteilt:** nie `freigabe`, kein Verlauf (nur aktuelle Werte, Entscheidung der Person), nichts von anderen Bögen, nie DM oder Ideen.
     Falsche Schlüssel zählen für eine Sperre (20 in 15 Minuten).
   - Im Gerät nur die Wahl des Bogens (`thetadex_dsa_bogen`), die eigenen Links (`thetadex_dsa_links`) und die Ansicht (`thetadex_dsa_modus`).
@@ -730,3 +732,4 @@ Letzte Versionen:
 - **1.13.8** Pen & Paper: Gruppen-Link ohne Passwort, Bögen nur lesen, Abenteuer darf jede*r ergänzen.
 - **1.13.9** Pen & Paper: jede Änderung am Verlauf gehört zu einer Session.
 - **1.13.10** Pen & Paper: neues Abenteuer direkt im Fenster für „+“ oder „−“.
+- **1.13.11** Pen & Paper: „Wer war dabei“ und Kampagne bei gespielten Abenteuern.
