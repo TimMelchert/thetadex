@@ -65,6 +65,9 @@ let leisteFuer = '';
 function baueReiter(sichtbar) {
     // Bereiche mit nurBreit (Visitenkarte) stehen am PC in der Seitenleiste, am Handy nur auf der Startseite (CSS .reiter-nur-breit)
     const schluessel = sichtbar.map((b) => b.id).join(',');
+    // Ab 1.13.16 (Wunsch der Person, 6.12.2026): Ohne einen Reiter für die Leiste unten (Besucher eines geteilten Links)
+    // stünde dort nur der Knopf „Start“ allein am linken Rand. Dann zeigt das Handy die Leiste gar nicht (CSS body[data-nur-start]).
+    document.body.toggleAttribute('data-nur-start', !sichtbar.some((b) => !b.nurBreit));
     if (schluessel === leisteFuer) return;
     leisteFuer = schluessel;
     const leiste = document.getElementById('reiter');
