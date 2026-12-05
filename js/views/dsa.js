@@ -7,11 +7,13 @@
 // nur lesen: ein Bogen mit den aktuellen Werten und Würfel, ohne Verlauf und ohne Knöpfe zum Ändern (Aktion „geteilt“).
 // 1.13.8: Gruppen-Link #/pnp/<skript> ohne Passwort (Entscheidung der Person, 5.12.2026): alle Bögen nur lesen, die gespielten
 // Abenteuer darf jede Person mit dem Link anlegen, ändern, löschen (weich) und Bilder anhängen. Nie DM. Aktionen „offen…“ im Skript.
+// 1.13.9: Jede Änderung am Verlauf gehört zu einer Session (Datum und Abenteuer), Entscheidung der Person, 5.12.2026. Gibt es heute noch keine,
+// legt das Skript sie beim ersten „+“ oder „−“ im gewählten Abenteuer an. Gespeichert werden abenteuer_id und tag.
 // Daten aus dem Skript „dsa“ (eigenes Sheet „DSA“). Sonst nur mit Passwort.
 // Die Bögen liegen nur im Arbeitsspeicher, solange die Seite offen ist. Im Gerät steht nur, welcher Bogen gewählt war
 // (thetadex_dsa_bogen). Siehe docs/STAND.md 4 „Pen & Paper, Sheet ‚DSA‘“.
 
-import { el, leeren, vergleiche } from '../ui/dom.js';
+import { el, leeren, vergleiche, heute } from '../ui/dom.js';
 import { auswahlFeld } from '../ui/auswahl.js';
 import { api, apiOeffentlich } from '../api.js';
 import { lesen, schreiben } from '../store.js';
@@ -144,6 +146,12 @@ function aenderungText(z, a) {
     const betrag = z && z.art === 'geld' ? geldText(Math.abs(a)) : String(Math.abs(a));
     return (a < 0 ? '− ' : '+ ') + betrag + (istAusgegeben(z, a) ? ' ausgegeben' : '');
 }
+// Verlauf: neuester Tag oben, am selben Tag die zuletzt eingetragene oben (ab 1.13.9 nach „tag“, ältere Zeilen nach „datum“)
+function vergleicheVerlauf(a, b) {
+    const ta = a.tag || String(a.datum).slice(0, 10), tb = b.tag || String(b.datum).slice(0, 10);
+    if (ta !== tb) return ta < tb ? 1 : -1;
+    return a.datum < b.datum ? 1 : a.datum > b.datum ? -1 : 0;
+}
 // Summe aller Änderungen (für AP: was noch frei ist)
 function summe(bogen, z) {
     return daten.verlauf.reduce((s, v) => (v.bogen_id === bogen.id && v.zaehler === z.k ? s + v.aenderung : s), Number(z.start) || 0);
@@ -273,7 +281,7 @@ export function render(container, ctx = {}) {
 
     // Helfer für js/views/dsa-abenteuer.js
     // abSchreiben: Abenteuer dürfen geändert werden (mit Passwort oder im Gruppen-Link)
-    const helfer = () => ({ daten, nurLesen, abSchreiben: !nurLesen || oeffentlich, karte, oeffneDialog, senden, formKnoepfe, textFeld, feld, dialog, zeigeAlles, datumText, offen, holeBild: holeAbBild, jetzt: () => daten });
+    const helfer = () => ({ daten, nurLesen, abSchreiben: !nurLesen || oeffentlich, verlaufZeile, karte, oeffneDialog, senden, formKnoepfe, textFeld, feld, dialog, zeigeAlles, datumText, offen, holeBild: holeAbBild, jetzt: () => daten });
     // Bild eines gespielten Abenteuers (ab 0.6.9): mit Passwort wie das Bogenbild, im geteilten Link über „geteilt“ mit dem Schlüssel
     async function holeAbBild(id) {
         if (oeffentlich) return holeOffenBild(id);
@@ -506,8 +514,7 @@ export function render(container, ctx = {}) {
     // --- Verlauf (6.4): neueste Änderung oben, Filter je Zähler ---
     function verlaufKarte(bogen) {
         const liste = daten.verlauf.map((v, i) => ({ v, i })).filter(({ v }) => v.bogen_id === bogen.id)
-            .sort((a, b) => (a.v.datum < b.v.datum ? 1 : a.v.datum > b.v.datum ? -1 : b.i - a.i)).map(({ v }) => v);
-        const zaehlerVon = (k) => bogen.zaehler.find((z) => z.k === k);
+            .sort((a, b) => vergleicheVerlauf(a.v, b.v) || b.i - a.i).map(({ v }) => v);
         const filter = el('select', { attrs: { id: 'dsa-verlauf-filter', 'aria-label': 'Zähler wählen' } }, [
             el('option', { text: 'Alle Zähler', attrs: { value: '' } }),
             ...bogen.zaehler.map((z) => el('option', { text: symbol(z) + ' ' + (z.n || z.k), attrs: { value: z.k } }))
@@ -522,17 +529,7 @@ export function render(container, ctx = {}) {
                 return;
             }
             const sichtbar = verlaufAlle ? passend : passend.slice(0, VERLAUF_ANFANG);
-            box.append(el('ul', { class: 'dsa-verlauf-liste' }, sichtbar.map((v) => {
-                const z = zaehlerVon(v.zaehler);
-                return el('li', { class: 'dsa-verlauf-zeile' + (v.aenderung < 0 ? ' ist-minus' : '') }, [
-                    el('span', { class: 'dsa-verlauf-wer', text: (z ? symbol(z) + ' ' : '') + v.zaehler }),
-                    el('span', { class: 'dsa-verlauf-wert' }, istAusgegeben(z, v.aenderung)
-                        ? [el('span', { text: '− ' + Math.abs(v.aenderung) }), el('small', { text: ' ausgegeben' })]
-                        : [el('span', { text: aenderungText(z, v.aenderung) })]),
-                    el('span', { class: 'leise dsa-verlauf-datum', text: datumText(v.datum) }),
-                    v.notiz ? el('span', { class: 'dsa-verlauf-notiz', text: v.notiz }) : null
-                ]);
-            })));
+            box.append(el('ul', { class: 'dsa-verlauf-liste' }, sichtbar.map((v) => verlaufZeile(bogen, v, true))));
             if (sichtbar.length < passend.length) {
                 box.append(el('button', { class: 'knopf knopf-zweit', text: 'Alle ' + passend.length + ' zeigen', attrs: { type: 'button' }, on: { click: () => { verlaufAlle = true; zeige(); } } }));
             }
@@ -545,7 +542,30 @@ export function render(container, ctx = {}) {
         return karte('verlauf', 'Verlauf', knopf, [bogen.zaehler.length > 1 ? filter : null, box], liste.length);
     }
 
-    // --- Zähler ändern (6.4): „+“ oder „−“, Betrag, Notiz ---
+    // Eine Zeile im Verlauf: Zähler, Änderung, Tag (ab 1.13.9 mit Titel des Abenteuers), Notiz. mitAbenteuer = Titel zeigen (nicht im Abenteuer selbst)
+    function verlaufZeile(bogen, v, mitAbenteuer) {
+        const z = bogen.zaehler.find((x) => x.k === v.zaehler);
+        const ab = mitAbenteuer && v.abenteuer_id ? daten.abenteuer.find((a) => a.id === v.abenteuer_id) : null;
+        return el('li', { class: 'dsa-verlauf-zeile' + (v.aenderung < 0 ? ' ist-minus' : '') }, [
+            el('span', { class: 'dsa-verlauf-wer', text: (z ? symbol(z) + ' ' : '') + v.zaehler }),
+            el('span', { class: 'dsa-verlauf-wert' }, istAusgegeben(z, v.aenderung)
+                ? [el('span', { text: '− ' + Math.abs(v.aenderung) }), el('small', { text: ' ausgegeben' })]
+                : [el('span', { text: aenderungText(z, v.aenderung) })]),
+            el('span', { class: 'leise dsa-verlauf-datum', text: datumText(v.tag || v.datum, true) + (ab ? ' · ' + ab.titel : '') }),
+            v.notiz ? el('span', { class: 'dsa-verlauf-notiz', text: v.notiz }) : null
+        ]);
+    }
+
+    // Gespielte Abenteuer eines Bogens, das zuletzt gespielte zuerst (nach der letzten Session, ohne Session nach dem Anlegen)
+    function abenteuerVon(bogen) {
+        const letzte = (a) => daten.sessions.filter((x) => x.abenteuer_id === a.id).reduce((m, x) => (x.datum > m ? x.datum : m), '');
+        return daten.abenteuer.filter((a) => a.art === 'spieler' && a.bogen_id === bogen.id)
+            .map((a) => ({ a, l: letzte(a) }))
+            .sort((x, y) => (x.l < y.l ? 1 : x.l > y.l ? -1 : String(y.a.geaendert_am).localeCompare(String(x.a.geaendert_am))))
+            .map(({ a }) => a);
+    }
+
+    // --- Zähler ändern (6.4): „+“ oder „−“, Betrag, Notiz; ab 1.13.9 Abenteuer und Tag ---
     function zeigeZaehlerForm(bogen, z) {
         const status = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' } });
         const jetzt = stand(bogen, z);
@@ -564,6 +584,25 @@ export function render(container, ctx = {}) {
         const muenzen = z.art === 'geld' ? MUENZEN.map(([wert, kurz, name]) => [wert, zahl('dsa-z-' + kurz, name), kurz, name]) : null;
         const betrag = muenzen ? null : zahl('dsa-z-betrag', 'Betrag');
         const notiz = textFeld('dsa-z-notiz', '', 100, { placeholder: 'freiwillig, zum Beispiel Kampf mit Orks' });
+        // Session wählen (Entscheidung der Person, 5.12.2026): „Datum · Titel des Abenteuers“, neueste oben.
+        // Vorgewählt die Session von heute; gibt es keine, „heute, neu“ im zuletzt gespielten Abenteuer.
+        const abListe = abenteuerVon(bogen);
+        const tagHeute = heute();
+        const wahlen = [];
+        abListe.forEach((a) => {
+            if (!daten.sessions.some((x) => x.abenteuer_id === a.id && x.datum === tagHeute)) {
+                wahlen.push({ a, tag: tagHeute, neu: true, text: datumText(tagHeute, true) + ' (neue Session) · ' + a.titel });
+            }
+        });
+        daten.sessions.filter((x) => abListe.some((a) => a.id === x.abenteuer_id))
+            .sort((x, y) => (x.datum < y.datum ? 1 : x.datum > y.datum ? -1 : 0))
+            .forEach((x) => { const a = abListe.find((y) => y.id === x.abenteuer_id); wahlen.push({ a, tag: x.datum, neu: false, text: datumText(x.datum, true) + ' · ' + a.titel }); });
+        const sessionWahl = el('select', { attrs: { id: 'dsa-z-session' } }, [
+            ...wahlen.map((w, i) => el('option', { text: w.text, attrs: { value: String(i) } })),
+            el('option', { text: 'ohne Session', attrs: { value: '' } })
+        ]);
+        const heuteDa = wahlen.findIndex((w) => !w.neu && w.tag === tagHeute);
+        sessionWahl.value = heuteDa >= 0 ? String(heuteDa) : (wahlen.length ? '0' : '');
         const voll = z.art === 'leben' && max != null ? el('button', {
             class: 'knopf knopf-zweit', text: 'Voll (' + max + ')', attrs: { type: 'button', disabled: jetzt >= max },
             on: { click: () => { setzeRichtung(1); betrag.value = String(max - jetzt); notiz.focus(); } }
@@ -588,7 +627,11 @@ export function render(container, ctx = {}) {
                 hinweis = 'bis zum Höchstwert';
             }
             if (richtung === -1 && z.art === 'geld' && b > jetzt) { status.textContent = 'So viel Geld ist nicht da (nur ' + geldText(jetzt) + ').'; return; }
-            const antwort = await senden(status, knoepfe, 'verlauf_neu', { bogen_id: bogen.id, zaehler: z.k, aenderung: richtung * b, notiz: notiz.value.trim() });
+            const w = sessionWahl.value === '' ? null : wahlen[Number(sessionWahl.value)];
+            const antwort = await senden(status, knoepfe, 'verlauf_neu', {
+                bogen_id: bogen.id, zaehler: z.k, aenderung: richtung * b, notiz: notiz.value.trim(),
+                abenteuer_id: w ? w.a.id : '', tag: w ? w.tag : tagHeute, neue_session: Boolean(w && w.neu)
+            });
             if (!antwort) return;
             dialog.close();
             zeigeAlles();
@@ -606,6 +649,7 @@ export function render(container, ctx = {}) {
                     ? [el('span', { class: 'dsa-z-label', text: 'Betrag' }), el('div', { class: 'dsa-muenzen' }, muenzen.map(([, f, kurz, name]) => el('label', { attrs: { for: f.id, title: name } }, [f, el('span', { text: kurz })])))]
                     : feld('dsa-z-betrag', 'Betrag', betrag)),
                 voll,
+                ...feld('dsa-z-session', 'Session', sessionWahl),
                 ...feld('dsa-z-notiz', 'Notiz', notiz),
                 status,
                 el('div', { class: 'besitz-form-knoepfe' }, knoepfe)
