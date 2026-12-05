@@ -597,12 +597,20 @@ export function render(container, ctx = {}) {
         daten.sessions.filter((x) => abListe.some((a) => a.id === x.abenteuer_id))
             .sort((x, y) => (x.datum < y.datum ? 1 : x.datum > y.datum ? -1 : 0))
             .forEach((x) => { const a = abListe.find((y) => y.id === x.abenteuer_id); wahlen.push({ a, tag: x.datum, neu: false, text: datumText(x.datum, true) + ' · ' + a.titel }); });
+        // 1.13.10 (Wunsch der Person): „Neues Abenteuer …“ legt ein Abenteuer mit einer Session von heute an. Vorgewählt, wenn es noch keins gibt.
         const sessionWahl = el('select', { attrs: { id: 'dsa-z-session' } }, [
             ...wahlen.map((w, i) => el('option', { text: w.text, attrs: { value: String(i) } })),
+            el('option', { text: datumText(tagHeute, true) + ' · Neues Abenteuer …', attrs: { value: 'neu' } }),
             el('option', { text: 'ohne Session', attrs: { value: '' } })
         ]);
         const heuteDa = wahlen.findIndex((w) => !w.neu && w.tag === tagHeute);
-        sessionWahl.value = heuteDa >= 0 ? String(heuteDa) : (wahlen.length ? '0' : '');
+        sessionWahl.value = heuteDa >= 0 ? String(heuteDa) : (wahlen.length ? '0' : 'neu');
+        const neuTitel = textFeld('dsa-z-neu-titel', '', 80, { placeholder: 'Titel des neuen Abenteuers' });
+        const neuBox = el('div', { class: 'formular' }, feld('dsa-z-neu-titel', 'Titel des neuen Abenteuers', neuTitel));
+        const zeigeNeu = () => { neuBox.hidden = sessionWahl.value !== 'neu'; };
+        sessionWahl.addEventListener('change', () => { zeigeNeu(); if (sessionWahl.value === 'neu') neuTitel.focus(); });
+        zeigeNeu();
+        let neuAngelegt = null;
         const voll = z.art === 'leben' && max != null ? el('button', {
             class: 'knopf knopf-zweit', text: 'Voll (' + max + ')', attrs: { type: 'button', disabled: jetzt >= max },
             on: { click: () => { setzeRichtung(1); betrag.value = String(max - jetzt); notiz.focus(); } }
@@ -627,7 +635,18 @@ export function render(container, ctx = {}) {
                 hinweis = 'bis zum Höchstwert';
             }
             if (richtung === -1 && z.art === 'geld' && b > jetzt) { status.textContent = 'So viel Geld ist nicht da (nur ' + geldText(jetzt) + ').'; return; }
-            const w = sessionWahl.value === '' ? null : wahlen[Number(sessionWahl.value)];
+            let w = sessionWahl.value === '' || sessionWahl.value === 'neu' ? null : wahlen[Number(sessionWahl.value)];
+            if (sessionWahl.value === 'neu') {
+                const titel = neuTitel.value.trim();
+                if (!titel) { status.textContent = 'Bitte einen Titel für das neue Abenteuer angeben.'; neuTitel.focus(); return; }
+                // Schon angelegt (die Änderung kam beim ersten Mal nicht an): nicht noch ein Abenteuer anlegen
+                if (!neuAngelegt) {
+                    const ab = await senden(status, knoepfe, 'abenteuer_speichern', { abenteuer: { art: 'spieler', bogen_id: bogen.id, titel, text: '' } });
+                    if (!ab || !ab.id) return;
+                    neuAngelegt = ab.id;
+                }
+                w = { a: { id: neuAngelegt }, tag: tagHeute, neu: true };
+            }
             const antwort = await senden(status, knoepfe, 'verlauf_neu', {
                 bogen_id: bogen.id, zaehler: z.k, aenderung: richtung * b, notiz: notiz.value.trim(),
                 abenteuer_id: w ? w.a.id : '', tag: w ? w.tag : tagHeute, neue_session: Boolean(w && w.neu)
@@ -650,6 +669,7 @@ export function render(container, ctx = {}) {
                     : feld('dsa-z-betrag', 'Betrag', betrag)),
                 voll,
                 ...feld('dsa-z-session', 'Session', sessionWahl),
+                neuBox,
                 ...feld('dsa-z-notiz', 'Notiz', notiz),
                 status,
                 el('div', { class: 'besitz-form-knoepfe' }, knoepfe)
