@@ -247,14 +247,15 @@ export function render(container, ctx = {}) {
         const bogen = gewaehlt();
         const m = modus();
         schalterKnoepfe.forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.modus === m)));
-        const mitBogen = bogen && m !== 'dm';
+        // Ab 1.13.12 zeigt „Abenteuer“ alle Abenteuer, ohne Name und Auswahl des Bogens (Wunsch der Person, 5.12.2026)
+        const mitBogen = bogen && m === 'bogen';
         nameZeile.hidden = !mitBogen;
         nameZeile.classList.toggle('ist-wahl', mitWahl);
         namePfeil.hidden = !mitWahl;
         bogenName.textContent = bogen ? bogen.name : '';
         // Die Leiste mit dem Schalter steht immer da (DM geht auch ohne Bogen), im geteilten Link nur mit Bogen
         leiste.hidden = nurLesen ? !bogen : !daten;
-        teilenKnopf.hidden = nurLesen || !mitBogen;
+        teilenKnopf.hidden = nurLesen || !bogen || m === 'dm';
         teilenText.textContent = 'Teilen';
         teilenKnopf.setAttribute('aria-label', teilenText.textContent);
         marke.hidden = !mitBogen;
@@ -336,7 +337,9 @@ export function render(container, ctx = {}) {
     // Farbige Abschnitte (1.13.7, Wunsch der Person): Streifen links und Hauch hinter der Überschrift in der DSA-Farbe (CSS .dsa-abschnitt[data-farbe]).
     // Welche Karten das bekommen: alle Abschnitte des Bogens, Abenteuer und DM (Schlüssel ab-… und dm-…).
     function farbeVon(key) {
-        if (/^(ab|dm)-/.test(key)) return 'abenteuer';
+        // Abenteuer ohne Rosa (Wunsch der Person, 5.12.2026), DM behält es
+        if (/^ab-/.test(key)) return null;
+        if (/^dm-/.test(key)) return 'abenteuer';
         return ['eigenschaften', 'verlauf', 'vorteile', 'sf', 'talente', 'zauber', 'waffen', 'besitz'].includes(key) ? key : null;
     }
 
@@ -543,11 +546,11 @@ export function render(container, ctx = {}) {
     }
 
     // Eine Zeile im Verlauf: Zähler, Änderung, Tag (ab 1.13.9 mit Titel des Abenteuers), Notiz. mitAbenteuer = Titel zeigen (nicht im Abenteuer selbst)
-    function verlaufZeile(bogen, v, mitAbenteuer) {
+    function verlaufZeile(bogen, v, mitAbenteuer, mitName) {
         const z = bogen.zaehler.find((x) => x.k === v.zaehler);
         const ab = mitAbenteuer && v.abenteuer_id ? daten.abenteuer.find((a) => a.id === v.abenteuer_id) : null;
         return el('li', { class: 'dsa-verlauf-zeile' + (v.aenderung < 0 ? ' ist-minus' : '') }, [
-            el('span', { class: 'dsa-verlauf-wer', text: (z ? symbol(z) + ' ' : '') + v.zaehler }),
+            el('span', { class: 'dsa-verlauf-wer', text: (mitName && bogen.name ? bogen.name + ': ' : '') + (z ? symbol(z) + ' ' : '') + v.zaehler }),
             el('span', { class: 'dsa-verlauf-wert' }, istAusgegeben(z, v.aenderung)
                 ? [el('span', { text: '− ' + Math.abs(v.aenderung) }), el('small', { text: ' ausgegeben' })]
                 : [el('span', { text: aenderungText(z, v.aenderung) })]),
@@ -590,13 +593,15 @@ export function render(container, ctx = {}) {
         const tagHeute = heute();
         const wahlen = [];
         abListe.forEach((a) => {
-            if (!daten.sessions.some((x) => x.abenteuer_id === a.id && x.datum === tagHeute)) {
+            if (a.datum !== tagHeute && !daten.sessions.some((x) => x.abenteuer_id === a.id && x.datum === tagHeute)) {
                 wahlen.push({ a, tag: tagHeute, neu: true, text: datumText(tagHeute, true) + ' (neue Session) · ' + a.titel });
             }
         });
-        daten.sessions.filter((x) => abListe.some((a) => a.id === x.abenteuer_id))
-            .sort((x, y) => (x.datum < y.datum ? 1 : x.datum > y.datum ? -1 : 0))
-            .forEach((x) => { const a = abListe.find((y) => y.id === x.abenteuer_id); wahlen.push({ a, tag: x.datum, neu: false, text: datumText(x.datum, true) + ' · ' + a.titel }); });
+        // Sessions und (ab 1.13.12) das eigene Datum eines Abenteuers, wenn es an diesem Tag keine Session hat
+        const tage = daten.sessions.filter((x) => abListe.some((a) => a.id === x.abenteuer_id)).map((x) => ({ a: abListe.find((y) => y.id === x.abenteuer_id), tag: x.datum }));
+        abListe.forEach((a) => { if (a.datum && !tage.some((t) => t.a.id === a.id && t.tag === a.datum)) tage.push({ a, tag: a.datum }); });
+        tage.sort((x, y) => (x.tag < y.tag ? 1 : x.tag > y.tag ? -1 : 0))
+            .forEach(({ a, tag }) => wahlen.push({ a, tag, neu: false, text: datumText(tag, true) + ' · ' + a.titel }));
         // 1.13.10 (Wunsch der Person): „Neues Abenteuer …“ legt ein Abenteuer mit einer Session von heute an. Vorgewählt, wenn es noch keins gibt.
         const sessionWahl = el('select', { attrs: { id: 'dsa-z-session' } }, [
             ...wahlen.map((w, i) => el('option', { text: w.text, attrs: { value: String(i) } })),
