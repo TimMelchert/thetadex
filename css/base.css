@@ -35,18 +35,6 @@
     --status-pausiert: #A8A39B;
     --status-fertig: #5FA35A;
 
-    /* Pen & Paper: eine Farbe je Abschnitt im Charakterbogen (Wunsch der Person, 5.12.2026): Streifen links und ein Hauch hinter der Überschrift.
-       Gleich in hell und dunkel; die Schrift bleibt --schrift, darum nur ein Hauch (Endung 33 = 20 % Deckkraft). */
-    --pnp-eigenschaften: #B5838D;
-    --pnp-verlauf: #D4B483;
-    --pnp-vorteile: #7FA7A0;
-    --pnp-sf: #A99AC6;
-    --pnp-talente: #8DB580;
-    --pnp-zauber: #6F8FC9;
-    --pnp-waffen: #C9784A;
-    --pnp-besitz: #A39382;
-    --pnp-abenteuer: #E2A23B;
-
     /* Schrift auf Bereichsfarbe (hell und dunkel gleich, Kontrast über 7:1) */
     --schrift-auf-farbe: #1C1B19;
 

@@ -303,8 +303,8 @@ export function render(container, ctx = {}) {
         }
     }
 
-    // Farbe je Abschnitt (1.13.7, Wunsch der Person): Streifen links und Hauch hinter der Überschrift (CSS .dsa-abschnitt[data-farbe]).
-    // Abenteuer und DM (Schlüssel ab-… und dm-…) bekommen eine gemeinsame Farbe.
+    // Farbige Abschnitte (1.13.7, Wunsch der Person): Streifen links und Hauch hinter der Überschrift in der DSA-Farbe (CSS .dsa-abschnitt[data-farbe]).
+    // Welche Karten das bekommen: alle Abschnitte des Bogens, Abenteuer und DM (Schlüssel ab-… und dm-…).
     function farbeVon(key) {
         if (/^(ab|dm)-/.test(key)) return 'abenteuer';
         return ['eigenschaften', 'verlauf', 'vorteile', 'sf', 'talente', 'zauber', 'waffen', 'besitz'].includes(key) ? key : null;

@@ -493,7 +493,7 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
     Falsche Schlüssel zählen für eine Sperre (20 in 15 Minuten).
   - Im Gerät nur die Wahl des Bogens (`thetadex_dsa_bogen`), die eigenen Links (`thetadex_dsa_links`) und die Ansicht (`thetadex_dsa_modus`).
     Kein Bogen ohne Netz (Entscheidung der Person: online reicht). Fenster schließen nur mit × oder Abbrechen.
-  - **Farbe je Abschnitt** (ab 1.13.7, Wunsch der Person, 5.12.2026): Jeder aufklappbare Abschnitt hat einen farbigen Streifen links, einen Punkt und einen Hauch seiner Farbe hinter der Überschrift (Variablen `--pnp-…` in `css/base.css`). Eigenschaften Rosé, Verlauf Gold, Vor- und Nachteile Petrol, Sonderfertigkeiten Flieder, Talente Grün, Zauber Blau, Waffen Rost, Besitz Taupe, Abenteuer und DM Orange.
+  - **Farbige Abschnitte** (ab 1.13.7, Wunsch der Person, 5.12.2026): Jeder aufklappbare Abschnitt (auch Abenteuer und DM) hat einen Streifen links und einen Hauch hinter der Überschrift, alle in der DSA-Farbe Rosa (kein Regenbogen, Wunsch der Person).
   - Abenteuer (0.6.8): Blatt `abenteuer` (`id, bogen_id, art, titel, text, abgeschlossen` + Standard), `art` = `spieler` (gehört zu einem Bogen),
     `dm` (ohne Bogen, mit `abgeschlossen`) oder `ideen` (genau eine Zeile, das Textfeld „Abenteuerideen“). Text höchstens 10000 Zeichen.
     Spalte `bilder` (ab 0.6.9): JSON-Liste von Drive-Kennungen, höchstens 30, nur bei `spieler`; Dateien im Ordner „Thetadex DSA“.
@@ -719,4 +719,4 @@ Letzte Versionen:
 - **1.13.4** Schritt 21.4: Funde der Prüfung behoben (Formular schließt nicht aus Versehen, nur Schlafwerte im Speicher).
 - **1.13.5** Besitz: Trefferzahl bei Suche und Filter zeigt auch die Stück.
 - **1.13.6** Besitz: Items und Stück auch an jeder Orts- und Unterort-Überschrift.
-- **1.13.7** Pen & Paper: Farbe je Abschnitt (Streifen links, Hauch hinter der Überschrift).
+- **1.13.7** Pen & Paper: farbige Abschnitte in Rosa (Streifen links, Hauch hinter der Überschrift).
