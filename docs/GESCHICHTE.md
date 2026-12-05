@@ -419,3 +419,4 @@ Prüfung gegen die Grundsätze (1.2):
 - **1.13.5** Besitz (Wunsch der Person, 4.12.2026): Die Trefferzahl bei Suche oder Filter zeigt neben den Items auch die Stück (Anzahlen zusammen), z. B. „21 von 300 Items · 23 Stück“ (`js/views/besitz.js`).
 - **1.13.6** Besitz (Wunsch der Person, 4.12.2026): An jeder Orts- und Unterort-Überschrift der Liste stehen jetzt Items und Stück („12 Items · 15 Stück“), gezählt wird, was dort zu sehen ist, Zubehör eingeschlossen (`js/views/besitz.js`).
 - **1.13.7** Pen & Paper: farbige Abschnitte im Charakterbogen, alle in der DSA-Farbe Rosa (Streifen links, Hauch hinter der Überschrift), Wunsch der Person.
+- **1.13.8** Pen & Paper (Entscheidung der Person, 5.12.2026): Gruppen-Link `#/pnp/<skript>` ohne Passwort, alle Bögen nur lesen, gespielte Abenteuer mit Sessions und Bildern darf jede*r anlegen, ändern und weich löschen; Schalter `OEFFENTLICH` im Skript `dsa`, Grenzen gegen Missbrauch; keine neuen Links je Bogen mehr.

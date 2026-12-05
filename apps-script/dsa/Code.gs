@@ -4,8 +4,11 @@
 // Blätter: „boegen“ (ein Bogen je Zeile), „eintraege“ (eine Zeile je Vorteil, Talent, Zauber, Waffe, Gegenstand),
 // „verlauf“ (jede Änderung an Geld, LeP, AsP, AP).
 // Ab 0.6.8: „abenteuer“ (Abenteuer eines Charakters, Abenteuer als DM, Abenteuerideen) und „sessions“ (je Abenteuer eines Charakters).
-// Mit Passwort (APP_PIN) darf die Person alles. Ohne Passwort gibt es nur die Aktion „geteilt“:
-// genau ein Bogen mit seinem Freigabe-Schlüssel, nur lesen, ohne Verlauf.
+// Mit Passwort (APP_PIN) darf die Person alles. Ohne Passwort gibt es die Aktion „geteilt“
+// (genau ein Bogen mit seinem Freigabe-Schlüssel, nur lesen, ohne Verlauf) und ab 1.13.8 den Gruppen-Link:
+// Aktionen „offen…“ nur, wenn in den Skripteigenschaften OEFFENTLICH = ja steht. Dann sieht jede Person mit der
+// Adresse alle Bögen (nur lesen, ohne Notiz und Verlauf) und darf die gespielten Abenteuer, ihre Sessions und
+// Bilder anlegen, ändern und (weich) löschen. Nie DM, nie Abenteuerideen.
 // Bilder liegen im privaten Drive-Ordner „Thetadex DSA“, im Sheet steht nur ihre Kennung.
 // Passwort steht NICHT hier, sondern in den Skripteigenschaften (APP_PIN).
 // Siehe docs/STAND.md 4 „Pen & Paper, Sheet ‚DSA‘“.
@@ -58,6 +61,9 @@ var MAX_ZAHL_ = 1000000;              // Start, Höchstwert und Änderung eines 
 var BILD_ORDNER_NAME_ = "Thetadex DSA";
 var MAX_BILD_TEXT_ = 4000000;
 var MAX_BILD_SENDEN_ = 1500000;
+// Gruppen-Link (ab 1.13.8): Grenzen gegen Missbrauch, gezählt für alle Besucher zusammen
+var OFFEN_SCHREIBEN_MAX_ = 150;       // Änderungen je 10 Minuten
+var OFFEN_BILDER_MAX_ = 40;           // hochgeladene Bilder je Stunde
 
 // --- 1. EINRICHTEN (im Editor ausführen, auch nach einem Update) ---
 
@@ -339,6 +345,14 @@ function doPost(e) {
     }
   }
 
+  // Ohne Passwort: Gruppen-Link (ab 1.13.8), nur wenn OEFFENTLICH = ja
+  if (String(data.action || "").indexOf("offen") === 0) {
+    try { return jsonOut_(offen_(data)); } catch (err) {
+      console.error(err);
+      return jsonOut_({ error: "server", message: "Fehler im Skript. Bitte später nochmal versuchen." });
+    }
+  }
+
   var status = pruefePin_(data.pin);
   if (status === 'gesperrt') {
     return jsonOut_({ error: "gesperrt", message: "Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen." });
@@ -470,6 +484,138 @@ function geteilt_(data) {
   }
   delete bogen.bild;
   return antwort;
+}
+
+// --- Gruppen-Link (ab 1.13.8, Entscheidung der Person, 5.12.2026) ---
+// Eine Adresse für alle: Bögen nur lesen (wie „geteilt“, aber alle), gespielte Abenteuer lesen und schreiben.
+// Aus- und einschalten in den Skripteigenschaften: OEFFENTLICH = ja (an), alles andere oder fehlt = aus.
+
+var OFFEN_SCHREIBEND_ = {
+  offen_abenteuer_speichern: function (data) {
+    var x = data.abenteuer || {};
+    if (String(x.art || "spieler") !== "spieler") return { error: "eingabe", message: "Unbekannte Art." };
+    return abenteuerSpeichern_({ abenteuer: { id: x.id, geaendert_am: x.geaendert_am, art: "spieler", bogen_id: x.bogen_id, titel: x.titel, text: x.text } });
+  },
+  offen_abenteuer_loeschen: function (data) {
+    if (!istSpielerAbenteuer_(data.id)) return { error: "eingabe", message: "Welches Abenteuer?" };
+    return abenteuerLoeschen_({ id: data.id, geaendert_am: data.geaendert_am });
+  },
+  offen_session_speichern: function (data) {
+    return sessionSpeichern_({ session: data.session || {} });
+  },
+  offen_session_loeschen: function (data) {
+    var s = finde_(blatt_("sessions"), spalten_(blatt_("sessions")), String(data.id || ""));
+    if (!s || !istSpielerAbenteuer_(s.zeile[spalten_(blatt_("sessions")).abenteuer_id])) return { error: "eingabe", message: "Welche Session?" };
+    return sessionLoeschen_({ id: data.id, geaendert_am: data.geaendert_am });
+  },
+  offen_abenteuer_bild: function (data) {
+    if (!zaehle_("offen_bilder", OFFEN_BILDER_MAX_, 3600)) return { error: "ausgelastet", message: "Gerade wurden sehr viele Bilder hochgeladen. Bitte in einer Stunde nochmal versuchen." };
+    return abenteuerBild_({ abenteuer_id: data.abenteuer_id, geaendert_am: data.geaendert_am, name: data.name, bild_daten: data.bild_daten });
+  },
+  offen_abenteuer_bild_weg: function (data) {
+    return abenteuerBildWeg_({ abenteuer_id: data.abenteuer_id, geaendert_am: data.geaendert_am, bild: data.bild });
+  }
+};
+
+function offen_(data) {
+  var an = String(PropertiesService.getScriptProperties().getProperty("OEFFENTLICH") || "").trim().toLowerCase() === "ja";
+  if (!an) return { error: "zu", message: "Pen & Paper ist gerade nicht öffentlich." };
+  if (data.action === "offen") {
+    if (data.bild != null) return offenBild_(data.bild);
+    return offenListe_();
+  }
+  var fn = OFFEN_SCHREIBEND_[data.action];
+  if (!fn) return { error: "aktion", message: "Unbekannte Aktion" };
+  if (!zaehle_("offen_schreiben", OFFEN_SCHREIBEN_MAX_, 600)) return { error: "ausgelastet", message: "Gerade wurde sehr viel geändert. Bitte in 10 Minuten nochmal versuchen." };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { error: "ausgelastet", message: "Script ausgelastet. Bitte gleich nochmal versuchen." };
+  try {
+    var antwort = fn(data);
+    if (antwort.error) return antwort;
+    SpreadsheetApp.flush();
+    var alles = offenListe_();
+    Object.keys(antwort).forEach(function (k) { alles[k] = antwort[k]; });
+    return alles;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Zählt für alle Besucher zusammen; false, wenn die Grenze im Zeitraum erreicht ist
+function zaehle_(name, max, sekunden) {
+  var cache = CacheService.getScriptCache();
+  var n = Number(cache.get(name) || 0);
+  if (n >= max) return false;
+  cache.put(name, String(n + 1), sekunden);
+  return true;
+}
+
+function istSpielerAbenteuer_(id) {
+  var a = blatt_("abenteuer"), sp = spalten_(a);
+  var z = finde_(a, sp, String(id || ""));
+  if (!z || String(z.zeile[sp.art]) !== "spieler") return false;
+  return Boolean(finde_(blatt_("boegen"), spalten_(blatt_("boegen")), String(z.zeile[sp.bogen_id])));
+}
+
+// Aktueller Stand je Bogen und Zähler: Startwert plus Änderungen (AP: nur gesammelte), Höchstwert beachtet
+function staende_() {
+  var v = blatt_("verlauf"), vs = spalten_(v);
+  var summe = {}, plus = {};
+  lebende_(v, vs).forEach(function (r) {
+    var x = verlaufAus_(r.zeile, vs);
+    var k = x.bogen_id + "|" + x.zaehler;
+    summe[k] = (summe[k] || 0) + x.aenderung;
+    if (x.aenderung > 0) plus[k] = (plus[k] || 0) + x.aenderung;
+  });
+  return function (bogen) {
+    return (bogen.zaehler || []).map(function (z) {
+      var k = bogen.id + "|" + z.k;
+      var stand = (Number(z.start) || 0) + (z.art === "ap" ? (plus[k] || 0) : (summe[k] || 0));
+      if (z.max != null && z.max !== "" && stand > Number(z.max)) stand = Number(z.max);
+      return { k: z.k, n: z.n, art: z.art, stand: stand, max: z.max };
+    });
+  };
+}
+
+// Alle Bögen nur zum Lesen (ohne Notiz, Schlüssel, Verlauf) und alle gespielten Abenteuer mit Sessions
+function offenListe_() {
+  var b = blatt_("boegen"), bs = spalten_(b);
+  var e = blatt_("eintraege"), es = spalten_(e);
+  var stand = staende_();
+  var boegen = lebende_(b, bs).map(function (r) { return bogenAus_(r.zeile, bs); }).filter(function (x) { return x.name; })
+    .map(function (x) {
+      return { id: x.id, name: x.name, regelwerk: x.regelwerk, kopf: x.kopf, eigenschaften: x.eigenschaften, zaehler: stand(x), bild: x.bild ? "ja" : "" };
+    });
+  var ids = {};
+  boegen.forEach(function (x) { ids[x.id] = true; });
+  var eintraege = lebende_(e, es).map(function (r) { return eintragAus_(r.zeile, es); })
+    .filter(function (x) { return ids[x.bogen_id] && x.name; })
+    .map(function (x) { delete x.geaendert_am; return x; });
+  var ab = abenteuerListe_(ids);
+  var abenteuer = ab.abenteuer.filter(function (x) { return x.art === "spieler"; })
+    .map(function (x) { return { id: x.id, bogen_id: x.bogen_id, art: x.art, titel: x.titel, text: x.text, bilder: x.bilder, geaendert_am: x.geaendert_am }; });
+  var aids = {};
+  abenteuer.forEach(function (x) { aids[x.id] = true; });
+  var sessions = ab.sessions.filter(function (x) { return aids[x.abenteuer_id]; });
+  return { boegen: boegen, eintraege: eintraege, abenteuer: abenteuer, sessions: sessions };
+}
+
+// Ein Bild: das Bild eines Bogens (Kennung des Bogens mit „bogen:“ davor) oder ein Bild eines gespielten Abenteuers
+function offenBild_(wunsch) {
+  var w = String(wunsch == null ? "" : wunsch);
+  var b = blatt_("boegen"), bs = spalten_(b);
+  var ids = {};
+  lebende_(b, bs).forEach(function (r) { ids[String(r.zeile[bs.id])] = r; });
+  if (w.indexOf("bogen:") === 0) {
+    var r = ids[w.slice(6)];
+    var bid = r ? String(r.zeile[bs.bild]).trim() : "";
+    return bid ? bildDaten_(bid) : { error: "eingabe", message: "Unbekanntes Bild." };
+  }
+  var id = driveKennung_(w);
+  if (!id || !abenteuerListe_(ids).abenteuer.some(function (a) { return a.art === "spieler" && a.bilder.indexOf(id) >= 0; })) {
+    return { error: "eingabe", message: "Unbekanntes Bild." };
+  }
+  return bildDaten_(id);
 }
 
 // --- 6. PRÜFEN ---
