@@ -11,6 +11,7 @@
 import { el, heute, kalenderBeiKlick } from '../ui/dom.js';
 import { zeigeGespeichert } from '../ui/overlay.js';
 import { verkleinereBild } from '../ui/bild.js';
+import { auswahlFeld } from '../ui/auswahl.js';
 
 const MAX_ATEXT = 10000;
 const MAX_STEXT = 3000;
@@ -27,8 +28,14 @@ export function abenteuerAnsicht(h, bogen) {
     // Neueste zuerst: nach der letzten Session, Abenteuer ohne Session ganz oben
     const zuletzt = (a) => (sessionsVon(a)[0] || { datum: '9999' }).datum;
     // Ab 1.13.11 auch Abenteuer anderer Bögen, bei denen dieser Bogen dabei war
-    const liste = daten.abenteuer.filter((a) => a.art === 'spieler' && (a.bogen_id === bogen.id || (a.dabei || []).includes(bogen.id)))
+    const sortiert = daten.abenteuer.filter((a) => a.art === 'spieler' && (a.bogen_id === bogen.id || (a.dabei || []).includes(bogen.id)))
         .sort((x, y) => (zuletzt(x) < zuletzt(y) ? 1 : zuletzt(x) > zuletzt(y) ? -1 : x.titel.localeCompare(y.titel, 'de')));
+    // Kampagne (ab 1.13.11, freiwillig): Abenteuer einer Kampagne stehen zusammen unter ihrem Namen, die Kampagne mit dem neuesten
+    // Abenteuer zuerst; Abenteuer ohne Kampagne am Ende. Ohne jede Kampagne bleibt die Liste wie bisher.
+    const mitKampagne = sortiert.some((a) => a.kampagne);
+    const rangK = (a) => (a.kampagne ? sortiert.findIndex((x) => x.kampagne === a.kampagne) : sortiert.length);
+    const liste = sortiert.map((a, i) => ({ a, i })).sort((x, y) => rangK(x.a) - rangK(y.a) || x.i - y.i).map(({ a }) => a);
+    let letzteKampagne = null;
 
     const teile = [];
     if (!nurLesen) {
@@ -40,6 +47,10 @@ export function abenteuerAnsicht(h, bogen) {
         teile.push(el('p', { class: 'leise', text: nurLesen ? 'Noch keine Abenteuer.' : 'Noch kein Abenteuer. Lege mit „+ Abenteuer“ das erste an.' }));
     }
     liste.forEach((a) => {
+        if (mitKampagne && (a.kampagne || '') !== letzteKampagne) {
+            letzteKampagne = a.kampagne || '';
+            teile.push(el('h3', { class: 'dsa-gruppe dsa-kampagne', text: a.kampagne ? 'Kampagne: ' + a.kampagne : 'Ohne Kampagne' }));
+        }
         const sessions = sessionsVon(a);
         const inhalt = [];
         const wer = dabeiText(h, a);
@@ -164,6 +175,10 @@ function zeigeAbenteuerForm(h, bogen, a) {
         const box = el('input', { attrs: { type: 'checkbox', value: b.id, checked: b.id === eigner || (a && (a.dabei || []).includes(b.id)), disabled: b.id === eigner } });
         return { b, box, zeile: el('label', { class: 'dsa-dabei-zeile' }, [box, el('span', { text: ' ' + b.name })]) };
     });
+    // Kampagne (ab 1.13.11, freiwillig), bekannte zum Antippen
+    const kampagne = auswahlFeld({ id: 'dsa-ab-kampagne', maxlength: 80, placeholder: 'freiwillig' });
+    kampagne.setzeEintraege([...new Set(h.daten.abenteuer.map((x) => x.kampagne).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'de')));
+    kampagne.feld.value = a ? a.kampagne || '' : '';
     const mitspieler = h.textFeld('dsa-ab-mit', a && a.mitspieler, 200, { placeholder: 'freiwillig, Namen mit Komma getrennt' });
     // Vorschläge (Wunsch der Person): Namen, die schon einmal bei einem Abenteuer dabei waren. Tipp hängt den Namen an.
     const namenIn = (t) => String(t || '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -187,7 +202,7 @@ function zeigeAbenteuerForm(h, bogen, a) {
         ev.preventDefault();
         if (!titel.value.trim()) { st.textContent = 'Bitte einen Titel angeben.'; titel.focus(); return; }
         const werte = { art: 'spieler', bogen_id: eigner, titel: titel.value.trim(), text: text.value.trim(),
-            dabei: haken.filter((x) => x.box.checked && x.b.id !== eigner).map((x) => x.b.id), mitspieler: mitspieler.value.trim() };
+            dabei: haken.filter((x) => x.box.checked && x.b.id !== eigner).map((x) => x.b.id), mitspieler: mitspieler.value.trim(), kampagne: kampagne.feld.value.trim() };
         if (a) Object.assign(werte, { id: a.id, geaendert_am: a.geaendert_am });
         if (!await h.senden(st, knoepfe, 'abenteuer_speichern', { abenteuer: werte })) return;
         h.dialog.close();
@@ -198,6 +213,7 @@ function zeigeAbenteuerForm(h, bogen, a) {
         el('form', { class: 'formular', on: { submit: absenden } }, [
             ...h.feld('dsa-ab-titel', 'Titel', titel),
             ...h.feld('dsa-ab-text', 'Beschreibung', text),
+            el('label', { text: 'Kampagne', attrs: { for: 'dsa-ab-kampagne' } }), kampagne.box,
             el('fieldset', { class: 'dsa-dabei' }, [el('legend', { text: 'Wer war dabei' }), ...haken.map((x) => x.zeile)]),
             ...h.feld('dsa-ab-mit', 'Weitere Mitspieler', mitspieler),
             vorschlaege,
