@@ -1132,6 +1132,13 @@ body[data-seite="start"] .kopf-marke { visibility: hidden; }
 .dsa-waffen tbody th { font-weight: 600; }
 .dsa-waffe-art { display: block; font-size: 0.8rem; font-weight: 400; }
 .dsa-waffe-knopf { text-align: right; width: 48px; }
+.dsa-waffe-rechnung { display: block; font-size: 0.8rem; white-space: nowrap; }
+/* 1.13.17: Vor- und Nachteile neben Sonderfertigkeiten und Gaben, je halbe Breite; jede Karte klappt für sich auf.
+   Am Handy (unter 600 px) passt das nicht (Knopf + und Namen würden abgeschnitten): dort untereinander wie bisher. */
+@media (min-width: 600px) {
+    .dsa-paar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; margin: 10px 0; }
+    .dsa-paar > .dsa-abschnitt { margin: 0; }
+}
 @media (max-width: 599px) {
     .dsa-waffen thead { display: none; }
     .dsa-waffen, .dsa-waffen tbody { display: block; }

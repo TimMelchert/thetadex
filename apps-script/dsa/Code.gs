@@ -16,7 +16,7 @@
 
 var STANDARD_ = ["id", "erstellt_am", "geaendert_am", "geloescht"];
 var KOEPFE_ = {
-  boegen: ["id", "name", "regelwerk", "kopf", "eigenschaften", "zaehler", "bild", "freigabe", "notiz", "erstellt_am", "geaendert_am", "geloescht"],
+  boegen: ["id", "name", "regelwerk", "kopf", "eigenschaften", "zaehler", "bild", "freigabe", "notiz", "erstellt_am", "geaendert_am", "geloescht", "geschichte"],
   eintraege: ["id", "bogen_id", "abschnitt", "gruppe", "name", "wert", "probe", "felder", "text", "reihenfolge", "erstellt_am", "geaendert_am", "geloescht"],
   verlauf: ["id", "bogen_id", "zaehler", "aenderung", "notiz", "datum", "erstellt_am", "geaendert_am", "geloescht", "abenteuer_id", "tag"],
   abenteuer: ["id", "bogen_id", "art", "titel", "text", "abgeschlossen", "bilder", "erstellt_am", "geaendert_am", "geloescht", "dabei", "mitspieler", "kampagne", "datum", "meister"],
@@ -24,7 +24,7 @@ var KOEPFE_ = {
 };
 // Diese Spalten bleiben im Sheet reiner Text (kein Datum, keine Zahl)
 var TEXT_SPALTEN_ = {
-  boegen: ["id", "name", "regelwerk", "kopf", "eigenschaften", "zaehler", "bild", "freigabe", "notiz"],
+  boegen: ["id", "name", "regelwerk", "kopf", "eigenschaften", "zaehler", "bild", "freigabe", "notiz", "geschichte"],
   eintraege: ["id", "bogen_id", "abschnitt", "gruppe", "name", "wert", "probe", "felder", "text"],
   verlauf: ["id", "bogen_id", "zaehler", "notiz", "datum", "abenteuer_id", "tag"],
   abenteuer: ["id", "bogen_id", "art", "titel", "text", "bilder", "dabei", "mitspieler", "kampagne", "datum", "meister"],
@@ -37,7 +37,8 @@ var ABENTEUER_ARTEN_ = ["spieler", "dm", "ideen"];
 // Ab 1.13.11 (Wer war dabei): dabei = JSON-Liste weiterer Bögen, mitspieler = freier Text (200), kampagne = freier Text (80, freiwillig)
 // Ab 1.13.12: datum = eigenes Datum eines gespielten Abenteuers (JJJJ-MM-TT, freiwillig; reicht bei Abenteuern mit nur einem Abend)
 // Ab 1.13.15: meister = wer gemastert hat (freier Text, 80, freiwillig)
-var NEUE_SPALTEN_ = { verlauf: ["abenteuer_id", "tag"], abenteuer: ["dabei", "mitspieler", "kampagne", "datum", "meister"] };
+// Ab 1.13.17: geschichte = Hintergrundgeschichte eines Charakters (höchstens 10000 Zeichen, Zeilenumbrüche bleiben, nie geteilt)
+var NEUE_SPALTEN_ = { boegen: ["geschichte"], verlauf: ["abenteuer_id", "tag"], abenteuer: ["dabei", "mitspieler", "kampagne", "datum", "meister"] };
 var MAX_DABEI_ = 20;
 var MAX_ATEXT_ = 10000;
 
@@ -48,7 +49,7 @@ var ABSCHNITTE_ = ["vorteil", "nachteil", "sonderfertigkeit", "gabe", "talent", 
 // Weitere Felder je Abschnitt (Spalte „felder“, JSON). mods = Liste von Texten (Modifikationen), haus = ja/nein
 var FELDER_ = {
   zauber: ["kosten", "zauberdauer", "wirkungsdauer", "reichweite", "technik", "merkmale", "haus", "mods"],
-  waffe: ["art", "ini", "at", "pa", "tp", "be", "reichweite"],
+  waffe: ["art", "talent", "ini", "at", "pa", "tp", "be", "reichweite"],   // talent = Name der Kampftechnik (ab 1.13.17)
   talent: ["be", "spez"],
   besitz: ["ort", "gewicht"]
 };
@@ -263,6 +264,7 @@ function bogenAus_(z, sp) {
     bild: String(zelle_(z, sp, "bild")).trim(),
     geteilt: Boolean(String(zelle_(z, sp, "freigabe")).trim()),
     notiz: ohneSchutz_(zelle_(z, sp, "notiz")),
+    geschichte: ohneSchutz_(zelle_(z, sp, "geschichte")),
     geaendert_am: stempel_(zelle_(z, sp, "geaendert_am"))
   };
 }
@@ -466,6 +468,7 @@ function geteilt_(data) {
   }
   var bogen = bogenAus_(treffer, bs);
   delete bogen.notiz;
+  delete bogen.geschichte;
   delete bogen.geteilt;
   delete bogen.geaendert_am;
 
@@ -787,6 +790,13 @@ function bogenSpeichern_(data) {
       zaehler: JSON.stringify(pruefeZaehler_(b.zaehler)),
       notiz: bereinigeLang_(freiText_(b.notiz, MAX_.notiz, "Die Notiz"), MAX_.notiz)
     };
+    // Hintergrundgeschichte (ab 1.13.17) nur, wenn die App sie mitschickt; sonst bleibt sie, wie sie ist
+    if (b.geschichte != null) {
+      if (sp.geschichte == null) throw new Eingabe_("Für die Hintergrundgeschichte fehlt im Blatt 'boegen' die Spalte 'geschichte'. Bitte im Editor einmal 'einrichten' ausführen.");
+      var geschichte = String(b.geschichte);
+      if (geschichte.length > MAX_ATEXT_) throw new Eingabe_("Die Geschichte ist zu lang (höchstens " + MAX_ATEXT_ + " Zeichen).");
+      werte.geschichte = bereinigeLang_(geschichte, MAX_ATEXT_);
+    }
     var neu = b.id == null || b.id === "";
     if (neu && lebende_(sheet, sp).length >= MAX_BOEGEN_) throw new Eingabe_("Höchstens " + MAX_BOEGEN_ + " Bögen.");
     // Bild nur, wenn die App es mitschickt (bild_daten = neu hochgeladen, bild = Link/Kennung oder leer)

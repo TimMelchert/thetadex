@@ -60,12 +60,17 @@ const LISTEN = [
             ['technik', 'Technik'], ['merkmale', 'Merkmale'], ['mods', 'Modifikationen (je Zeile eine)', 'liste'], ['haus', 'Hauszauber', 'haken']] },
     { key: 'waffen', titel: 'Waffen', art: 'waffen', wert: null,
         arten: [['waffe', 'Waffen', 'Waffe']],
-        felder: [['art', 'Art (zum Beispiel Säbel, Bogen)'], ['tp', 'TP'], ['at', 'AT'], ['pa', 'PA'], ['ini', 'INI'], ['be', 'BE'], ['reichweite', 'Reichweite (Fernkampf)']] },
+        felder: [['art', 'Art (zum Beispiel Säbel, Bogen)'], ['talent', 'Kampftechnik (Talent für AT und PA)'], ['tp', 'TP'], ['at', 'AT'], ['pa', 'PA'], ['ini', 'INI'], ['be', 'BE'], ['reichweite', 'Reichweite (Fernkampf)']] },
     { key: 'besitz', titel: 'Besitz', art: 'orte', wert: 'Anzahl (freiwillig)',
         arten: [['besitz', 'Besitz', 'Gegenstand']], felder: [['ort', 'Ort (zum Beispiel am Körper, Rucksack)'], ['gewicht', 'Gewicht']] }
 ];
 // Spalten der Waffen-Tabelle: [Feld, Überschrift]
 const WAFFEN_SPALTEN = [['tp', 'TP'], ['at', 'AT'], ['pa', 'PA'], ['ini', 'INI'], ['be', 'BE'], ['reichweite', 'RW']];
+// Basiswert und Talentwert einer Waffe (1.13.17): Zahl am Anfang eines Werts („+1“, „−2“, „7“), sonst null
+const zahl = (v) => {
+    const m = String(v == null ? '' : v).replace(/−/g, '-').match(/^\s*([+-]?\d+)/);
+    return m ? Number(m[1]) : null;
+};
 // Weitere Felder eines Zaubers in der Ansicht
 const ZAUBER_FELDER = [['kosten', 'Kosten'], ['zauberdauer', 'Zauberdauer'], ['wirkungsdauer', 'Wirkungsdauer'], ['reichweite', 'Reichweite'], ['technik', 'Technik'], ['merkmale', 'Merkmale']];
 // Feste Reihenfolge der Talent-Gruppen (aus dem Plan), eigene Gruppen danach nach dem Alphabet
@@ -277,7 +282,11 @@ export function render(container, ctx = {}) {
             return;
         }
         zeigeOben(bogen);
-        abschnitte.append(...[kopfKarte(bogen), eigenschaftenKarte(bogen), nurLesen ? null : verlaufKarte(bogen), ...LISTEN.map((def) => listenKarte(bogen, def))].filter(Boolean));
+        // 1.13.17 (Wunsch der Person, 7.12.2026): Vor- und Nachteile neben Sonderfertigkeiten und Gaben (je halbe Breite),
+        // dann die übrigen Listen, die Hintergrundgeschichte und ganz unten der Verlauf
+        const [vorteile, sf, ...listen] = LISTEN.map((def) => listenKarte(bogen, def));
+        abschnitte.append(...[kopfKarte(bogen), eigenschaftenKarte(bogen), el('div', { class: 'dsa-paar' }, [vorteile, sf]), ...listen,
+            nurLesen ? null : geschichteKarte(bogen), nurLesen ? null : verlaufKarte(bogen)].filter(Boolean));
     }
 
     // Helfer für js/views/dsa-abenteuer.js
@@ -337,7 +346,7 @@ export function render(container, ctx = {}) {
     // Farbige Abschnitte (1.13.7, Wunsch der Person): Streifen links und Hauch hinter der Überschrift in DSA-Rosa (CSS .dsa-abschnitt[data-farbe]).
     // Das bekommen die Abschnitte des Bogens und die DM-Karten (dm-…), nicht die gespielten Abenteuer (Wunsch der Person, 5.12.2026).
     function farbeVon(key) {
-        return ['eigenschaften', 'verlauf', 'vorteile', 'sf', 'talente', 'zauber', 'waffen', 'besitz'].includes(key) || /^dm-/.test(key) ? 'ja' : null;
+        return ['eigenschaften', 'verlauf', 'geschichte', 'vorteile', 'sf', 'talente', 'zauber', 'waffen', 'besitz'].includes(key) || /^dm-/.test(key) ? 'ja' : null;
     }
 
     // Eine aufklappbare Karte mit Titel, Zahl, Knopf (✎ oder +) und Inhalt. Auf- und Zuklappen bleibt beim Neuzeichnen.
@@ -417,10 +426,49 @@ export function render(container, ctx = {}) {
                 const f = e.felder || {};
                 return el('tr', {}, [
                     el('th', { attrs: { scope: 'row' } }, [el('span', { text: e.name }), f.art ? el('span', { class: 'leise dsa-waffe-art', text: f.art }) : null]),
-                    ...WAFFEN_SPALTEN.map(([k, t]) => el('td', { text: f[k] || '–', attrs: { 'data-titel': t, class: f[k] ? null : 'dsa-leer' } })),
+                    ...WAFFEN_SPALTEN.map(([k, t]) => waffenZelle(bogen, e, k, t)),
                     el('td', { class: 'dsa-waffe-knopf' }, [el('button', { class: 'dsa-stift', text: nurLesen ? 'ⓘ' : '✎', attrs: { type: 'button', 'aria-label': e.name + (nurLesen ? ' ansehen' : ' bearbeiten') }, on: { click: () => oeffneEintrag(bogen, def, e) } })])
                 ]);
             }))
+        ]);
+    }
+
+    // AT und PA einer Waffe (1.13.17, Wunsch der Person): Gesamtwert und darunter Basiswert + Talentwert, damit man nicht
+    // durch drei Abschnitte blättern muss. Fernkampf (Art „Fernkampf“ oder eine Reichweite): FK-Basis + TaW, keine PA.
+    // Das Talent ist das Feld „Kampftechnik“, sonst ein Talent mit dem Namen der Art. Den Anteil an AT und PA liest die App
+    // aus der Probe des Talents („AT 3 · PA 3“). Ist ein AT- oder PA-Wert eingetragen und weicht ab, steht der Rest (zum Beispiel WM) dahinter.
+    function kampfWert(bogen, e, k) {
+        const f = e.felder || {};
+        const fern = Boolean(f.reichweite) || /fernkampf/i.test(f.art || '');
+        if (fern && k === 'pa') return null;
+        const basisK = fern ? 'FK' : k.toUpperCase();
+        const b = bogen.eigenschaften.find((x) => x.g === 'b' && String(x.k || '').toUpperCase() === basisK);
+        const basis = b ? zahl(b.w) : null;
+        const name = String(f.talent || f.art || '').trim().toLowerCase();
+        const t = name ? daten.eintraege.find((x) => x.bogen_id === bogen.id && x.abschnitt === 'talent' && String(x.name).trim().toLowerCase() === name) : null;
+        let teil = null;
+        if (t && fern) teil = zahl(t.wert);
+        else if (t) {
+            const m = String(t.probe || '').replace(/−/g, '-').match(new RegExp('\\b' + k + '\\s*([+-]?\\d+)', 'i'));
+            teil = m ? Number(m[1]) : null;
+        }
+        if (basis == null || teil == null) return null;
+        const summe = basis + teil;
+        const eingetragen = zahl(f[k]);
+        const gesamt = eingetragen == null ? summe : eingetragen;
+        return { basisK, basis, teil, rest: gesamt - summe, gesamt, talent: t.name };
+    }
+
+    function waffenZelle(bogen, e, k, t) {
+        const f = e.felder || {};
+        const w = k === 'at' || k === 'pa' ? kampfWert(bogen, e, k) : null;
+        if (!w) return el('td', { text: f[k] || '–', attrs: { 'data-titel': t, class: f[k] ? null : 'dsa-leer' } });
+        const vz = (n) => (n < 0 ? ' − ' : ' + ') + Math.abs(n);
+        const rechnung = w.basis + vz(w.teil) + (w.rest ? vz(w.rest) : '');
+        const erklaerung = w.basisK + '-Basis ' + w.basis + ', ' + w.talent + ' ' + w.teil + (w.rest ? ', Rest ' + w.rest + ' (zum Beispiel WM)' : '');
+        return el('td', { attrs: { 'data-titel': t, title: erklaerung, 'aria-label': t + ' ' + w.gesamt + ': ' + erklaerung } }, [
+            el('b', { text: String(w.gesamt) }),
+            el('span', { class: 'leise dsa-waffe-rechnung', text: rechnung })
         ]);
     }
 
@@ -510,6 +558,36 @@ export function render(container, ctx = {}) {
         }
         if (!inhalt.length) inhalt.push(el('p', { class: 'leise', text: leerText || 'Noch leer. Tippe auf ✎.' }));
         return karte('eigenschaften', 'Eigenschaften und Basiswerte', { zeichen: '✎', label: 'Eigenschaften bearbeiten', tun: () => zeigeEigenschaftenForm(bogen) }, inhalt);
+    }
+
+    // --- Hintergrundgeschichte (1.13.17, Wunsch der Person, 7.12.2026): ein langer Text je Charakter, nie im Gruppen-Link ---
+    function geschichteKarte(bogen) {
+        const text = bogen.geschichte || '';
+        return karte('geschichte', 'Hintergrundgeschichte', { zeichen: '✎', label: 'Hintergrundgeschichte bearbeiten', tun: () => zeigeGeschichteForm(bogen) },
+            [text ? el('p', { class: 'dsa-notiz dsa-geschichte', text }) : el('p', { class: 'leise', text: 'Noch leer. Tippe auf ✎.' })]);
+    }
+
+    function zeigeGeschichteForm(bogen) {
+        const status = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' } });
+        const text = el('textarea', { attrs: { id: 'dsa-geschichte', maxlength: 10000, rows: 14, placeholder: 'Herkunft, Familie, wichtige Ereignisse …' } });
+        text.value = bogen.geschichte || '';
+        const knoepfe = formKnoepfe(null);
+        async function absenden(ev) {
+            ev.preventDefault();
+            if (!await senden(status, knoepfe, 'bogen_speichern', { bogen: { ...bogenWerte(bogen), geschichte: text.value.trim() } })) return;
+            dialog.close();
+            zeigeAlles();
+            zeigeGespeichert();
+        }
+        oeffneDialog('Hintergrundgeschichte', [
+            el('form', { class: 'formular', on: { submit: absenden } }, [
+                ...feld('dsa-geschichte', 'Geschichte von ' + bogen.name, text),
+                el('p', { class: 'leise besitz-hinweis', text: 'Höchstens 10000 Zeichen. Nur du siehst sie, nicht der Gruppen-Link.' }),
+                status,
+                el('div', { class: 'besitz-form-knoepfe' }, knoepfe)
+            ])
+        ]);
+        text.focus();
     }
 
     // --- Verlauf (6.4): neueste Änderung oben, Filter je Zähler ---
@@ -958,6 +1036,13 @@ export function render(container, ctx = {}) {
                 const f = el('input', { attrs: { id: 'dsa-ein-' + k, type: 'checkbox', checked: alt === true } });
                 return { k, t, haken: true, box: el('div', { class: 'uni-schalter' }, [f, el('label', { text: t, attrs: { for: f.id } })]), feld: f, wert: () => f.checked };
             }
+            if (k === 'talent') {
+                // Kampftechniken des Bogens zum Antippen (1.13.17)
+                const a = auswahlFeld({ id: 'dsa-ein-talent', maxlength: 80, placeholder: 'leer = Talent mit dem Namen der Art' });
+                a.setzeEintraege(sortiere(eigene.filter((x) => x.abschnitt === 'talent' && x.gruppe === 'Kampftechniken')).map((x) => x.name));
+                a.feld.value = (alt && String(alt)) || '';
+                return { k, t, box: a.box, feld: a.feld };
+            }
             if (k === 'ort') {
                 const a = auswahlFeld({ id: 'dsa-ein-ort', maxlength: 200, placeholder: 'wählen oder eintippen' });
                 a.setzeEintraege(gruppenFolge(eigene.filter((x) => x.abschnitt === 'besitz').map((x) => String((x.felder && x.felder.ort) || ''))).filter(Boolean));
@@ -1045,6 +1130,7 @@ export function render(container, ctx = {}) {
             b.kopf = b.kopf && typeof b.kopf === 'object' ? b.kopf : {};
             b.eigenschaften = Array.isArray(b.eigenschaften) ? b.eigenschaften : [];
             b.zaehler = Array.isArray(b.zaehler) ? b.zaehler : [];
+            b.geschichte = typeof b.geschichte === 'string' ? b.geschichte : '';
         });
     }
 
