@@ -283,10 +283,10 @@ export function render(container, ctx = {}) {
         }
         zeigeOben(bogen);
         // 1.13.17 (Wunsch der Person, 7.12.2026): Vor- und Nachteile neben Sonderfertigkeiten und Gaben (je halbe Breite),
-        // dann die übrigen Listen, die Hintergrundgeschichte und ganz unten der Verlauf
+        // dann die übrigen Listen und ganz unten der Verlauf. Ab 1.13.19 steht die Hintergrundgeschichte direkt unter dem Kopf mit Bild (Wunsch der Person).
         const [vorteile, sf, ...listen] = LISTEN.map((def) => listenKarte(bogen, def));
-        abschnitte.append(...[kopfKarte(bogen), eigenschaftenKarte(bogen), el('div', { class: 'dsa-paar' }, [vorteile, sf]), ...listen,
-            nurLesen && !bogen.geschichte ? null : geschichteKarte(bogen), nurLesen ? null : verlaufKarte(bogen)].filter(Boolean));
+        abschnitte.append(...[kopfKarte(bogen), nurLesen && !bogen.geschichte ? null : geschichteKarte(bogen), eigenschaftenKarte(bogen),
+            el('div', { class: 'dsa-paar' }, [vorteile, sf]), ...listen, nurLesen ? null : verlaufKarte(bogen)].filter(Boolean));
     }
 
     // Helfer für js/views/dsa-abenteuer.js

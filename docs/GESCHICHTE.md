@@ -430,3 +430,4 @@ Prüfung gegen die Grundsätze (1.2):
 - **1.13.16** Leiste (Wunsch der Person, 6.12.2026): Bei Besucher*innen eines geteilten Links (Gruppen-Link Pen & Paper, Döner) stand unten nur der Knopf „Start“ allein links. Jetzt zeigt das Handy dann gar keine Leiste (`body[data-nur-start]`).
 - **1.13.17** Pen & Paper (Wunsch der Person, 7.12.2026): Charakterbogen neu geordnet (Verlauf ganz unten, „Vor- und Nachteile“ und „Sonderfertigkeiten und Gaben“ am PC nebeneinander). Waffen zeigen bei AT und PA Basiswert + Talentanteil, neues Feld „Kampftechnik“. Neuer Abschnitt Hintergrundgeschichte (Spalte `boegen.geschichte`, nicht im Gruppen-Link).
 - **1.13.18** Pen & Paper (Entscheidung der Person, 7.12.2026): Die Hintergrundgeschichte steht auch im Gruppen-Link und in alten Links je Bogen (nur lesen).
+- **1.13.19** Pen & Paper (Wunsch der Person, 7.12.2026): Die Hintergrundgeschichte ist der erste aufklappbare Abschnitt, direkt unter dem Kopf mit Bild.
