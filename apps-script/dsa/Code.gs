@@ -37,7 +37,8 @@ var ABENTEUER_ARTEN_ = ["spieler", "dm", "ideen"];
 // Ab 1.13.11 (Wer war dabei): dabei = JSON-Liste weiterer Bögen, mitspieler = freier Text (200), kampagne = freier Text (80, freiwillig)
 // Ab 1.13.12: datum = eigenes Datum eines gespielten Abenteuers (JJJJ-MM-TT, freiwillig; reicht bei Abenteuern mit nur einem Abend)
 // Ab 1.13.15: meister = wer gemastert hat (freier Text, 80, freiwillig)
-// Ab 1.13.17: geschichte = Hintergrundgeschichte eines Charakters (höchstens 10000 Zeichen, Zeilenumbrüche bleiben, nie geteilt)
+// Ab 1.13.17: geschichte = Hintergrundgeschichte eines Charakters (höchstens 10000 Zeichen, Zeilenumbrüche bleiben).
+// Ab 1.13.18 lesen sie auch der Gruppen-Link und die alten Links je Bogen (Entscheidung der Person, 7.12.2026).
 var NEUE_SPALTEN_ = { boegen: ["geschichte"], verlauf: ["abenteuer_id", "tag"], abenteuer: ["dabei", "mitspieler", "kampagne", "datum", "meister"] };
 var MAX_DABEI_ = 20;
 var MAX_ATEXT_ = 10000;
@@ -468,7 +469,6 @@ function geteilt_(data) {
   }
   var bogen = bogenAus_(treffer, bs);
   delete bogen.notiz;
-  delete bogen.geschichte;
   delete bogen.geteilt;
   delete bogen.geaendert_am;
 
@@ -620,7 +620,7 @@ function offenListe_() {
   var stand = staende_();
   var boegen = lebende_(b, bs).map(function (r) { return bogenAus_(r.zeile, bs); }).filter(function (x) { return x.name; })
     .map(function (x) {
-      return { id: x.id, name: x.name, regelwerk: x.regelwerk, kopf: x.kopf, eigenschaften: x.eigenschaften, zaehler: stand(x), bild: x.bild ? "ja" : "" };
+      return { id: x.id, name: x.name, regelwerk: x.regelwerk, kopf: x.kopf, eigenschaften: x.eigenschaften, zaehler: stand(x), bild: x.bild ? "ja" : "", geschichte: x.geschichte };
     });
   var ids = {};
   boegen.forEach(function (x) { ids[x.id] = true; });

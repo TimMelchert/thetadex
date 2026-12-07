@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.13.17** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.13.18** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -483,7 +483,7 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
   - Alle Blätter haben zusätzlich `id, erstellt_am, geaendert_am, geloescht`; Löschen ist weich, Ändern schickt `geaendert_am` (Schutz vor Überschreiben).
     | Blatt | Spalten (Grenzen) |
     | --- | --- |
-    | `boegen` | `name` (Pflicht, 80), `regelwerk`, `kopf` (JSON, je Feld 80), `eigenschaften` (JSON-Liste Kürzel, Name, Wert, Gruppe; höchstens 40), `zaehler` (JSON-Liste Kürzel, Name, Art `geld`/`leben`/`ap`/`zahl`, Start, Höchstwert; höchstens 6), `bild` (Drive-Kennung), `freigabe` (Schlüssel, setzt das Skript), `notiz` (1000), ab 1.13.17 hinten `geschichte` (Hintergrundgeschichte, 10000, Zeilenumbrüche bleiben, nie geteilt); höchstens 20 Bögen |
+    | `boegen` | `name` (Pflicht, 80), `regelwerk`, `kopf` (JSON, je Feld 80), `eigenschaften` (JSON-Liste Kürzel, Name, Wert, Gruppe; höchstens 40), `zaehler` (JSON-Liste Kürzel, Name, Art `geld`/`leben`/`ap`/`zahl`, Start, Höchstwert; höchstens 6), `bild` (Drive-Kennung), `freigabe` (Schlüssel, setzt das Skript), `notiz` (1000), ab 1.13.17 hinten `geschichte` (Hintergrundgeschichte, 10000, Zeilenumbrüche bleiben, ab 1.13.18 auch geteilt); höchstens 20 Bögen |
     | `eintraege` | `bogen_id`, `abschnitt` (`vorteil`, `nachteil`, `sonderfertigkeit`, `gabe`, `talent`, `zauber`, `waffe`, `besitz`), `gruppe` (40), `name` (Pflicht, 80), `wert` (Text, 20), `probe` (30), `felder` (JSON, je Feld 200), `text` (3000), `reihenfolge` (0 bis 9999); höchstens 1000 je Bogen |
     | `verlauf` | `bogen_id`, `zaehler` (muss es am Bogen geben), `aenderung` (ganze Zahl, ±1.000.000; Geld in Kreuzern), `notiz` (100), `datum` (setzt das Skript), ab 1.13.9 hinten `abenteuer_id` (leer oder ein gespieltes Abenteuer dieses Bogens) und `tag` (JJJJ-MM-TT, Vorgabe heute; fehlt bei alten Zeilen = Tag aus `datum`) |
     | `abenteuer` | `bogen_id`, `art`, `titel` (80), `text` (10000), `abgeschlossen`, `bilder` (siehe unten), ab 1.13.11 hinten `dabei` (JSON-Liste weiterer Bögen, höchstens 20), `mitspieler` (Text, 200) und `kampagne` (Text, 80, freiwillig), ab 1.13.12 `datum` (JJJJ-MM-TT, freiwillig), ab 1.13.15 `meister` (Text, 80, freiwillig) |
@@ -505,8 +505,8 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
   - **Grenze fürs Lesen im Gruppen-Link** (ab 1.13.15, Fund 1 der Prüfung, Freigabe der Person 6.12.2026): höchstens 600 Abrufe (Liste und Bilder) je 10 Minuten für alle zusammen (`OFFEN_LESEN_MAX_`). Fund 2 (Titelbilder später laden) wollte die Person nicht.
   - **Ansicht des Bogens** (ab 1.13.17, Wunsch der Person, 7.12.2026): Reihenfolge Kopf, Eigenschaften, „Vor- und Nachteile“ neben „Sonderfertigkeiten und Gaben“ (je halbe Breite, ab 600 px; am Handy untereinander, weil Knopf und Namen sonst abgeschnitten würden; Klasse `dsa-paar`), Talente, Zauber, Waffen, Besitz, Hintergrundgeschichte, ganz unten Verlauf.
   - **Waffen: AT und PA mit Rechnung** (ab 1.13.17, Wunsch der Person): In der Waffen-Tabelle steht der Wert und klein darunter Basiswert + Talentanteil (zum Beispiel „7 + 3“). Das Talent ist das Feld „Kampftechnik“ (Kampftechniken des Bogens zum Antippen), sonst das Talent mit dem Namen der Art. Den Anteil an AT und PA liest die App aus der Probe des Talents („AT 3 · PA 3“). Fernkampf (Art „Fernkampf“ oder eine Reichweite): FK-Basis + TaW, keine PA. Weicht ein eingetragener AT- oder PA-Wert ab, steht der Rest dahinter (zum Beispiel „− 1“ für einen WM); ohne eingetragenen Wert zeigt die App die Summe. Fehlt Basiswert oder Anteil, steht nur der eingetragene Wert.
-  - **Hintergrundgeschichte** (ab 1.13.17, Wunsch der Person, 7.12.2026): eigener Abschnitt je Charakter mit ✎, Spalte `geschichte` im Blatt `boegen` (über `bogen_speichern`, nur wenn die App sie mitschickt). Nur mit Passwort; nicht im Gruppen-Link und nicht in alten Links je Bogen (sicherer Weg, Rückfrage an die Person gestellt).
-  - **Geteilt:** nie `freigabe`, kein Verlauf (nur aktuelle Werte, Entscheidung der Person), nichts von anderen Bögen, nie DM oder Ideen.
+  - **Hintergrundgeschichte** (ab 1.13.17, Wunsch der Person, 7.12.2026): eigener Abschnitt je Charakter mit ✎, Spalte `geschichte` im Blatt `boegen` (über `bogen_speichern`, nur wenn die App sie mitschickt). Ab 1.13.18 auch im Gruppen-Link und in alten Links je Bogen zu lesen, dort ohne ✎ und nur, wenn sie nicht leer ist (Entscheidung der Person, 7.12.2026: „die anderen Mitspieler sollen die Hintergrundgeschichte auf jeden Fall sehen“).
+  - **Geteilt:** nie `freigabe` und `notiz`, kein Verlauf (nur aktuelle Werte, Entscheidung der Person), nichts von anderen Bögen, nie DM oder Ideen.
     Falsche Schlüssel zählen für eine Sperre (20 in 15 Minuten).
   - Im Gerät nur die Wahl des Bogens (`thetadex_dsa_bogen`), die eigenen Links (`thetadex_dsa_links`) und die Ansicht (`thetadex_dsa_modus`).
     Kein Bogen ohne Netz (Entscheidung der Person: online reicht). Fenster schließen nur mit × oder Abbrechen.
@@ -747,3 +747,4 @@ Letzte Versionen:
 - **1.13.15** Pen & Paper: mehr Luft in den Abenteuern, „Wer hat gemastert“, Grenze fürs Lesen im Gruppen-Link, Aufräumen; Prüfung 1.13.7 bis 1.13.14 (`pruefung/pnp-ausweiten-bericht.md`).
 - **1.13.16** Geteilte Links: am Handy keine Leiste unten, wenn dort nur „Start“ stünde (Besucher von Gruppen-Link und Döner-Link).
 - **1.13.17** Pen & Paper: Verlauf ganz unten, Vor-/Nachteile neben Sonderfertigkeiten/Gaben, Waffen mit Basiswert + Talent, Hintergrundgeschichte.
+- **1.13.18** Pen & Paper: Hintergrundgeschichte auch im Gruppen-Link.

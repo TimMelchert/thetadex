@@ -286,7 +286,7 @@ export function render(container, ctx = {}) {
         // dann die übrigen Listen, die Hintergrundgeschichte und ganz unten der Verlauf
         const [vorteile, sf, ...listen] = LISTEN.map((def) => listenKarte(bogen, def));
         abschnitte.append(...[kopfKarte(bogen), eigenschaftenKarte(bogen), el('div', { class: 'dsa-paar' }, [vorteile, sf]), ...listen,
-            nurLesen ? null : geschichteKarte(bogen), nurLesen ? null : verlaufKarte(bogen)].filter(Boolean));
+            nurLesen && !bogen.geschichte ? null : geschichteKarte(bogen), nurLesen ? null : verlaufKarte(bogen)].filter(Boolean));
     }
 
     // Helfer für js/views/dsa-abenteuer.js
@@ -560,7 +560,8 @@ export function render(container, ctx = {}) {
         return karte('eigenschaften', 'Eigenschaften und Basiswerte', { zeichen: '✎', label: 'Eigenschaften bearbeiten', tun: () => zeigeEigenschaftenForm(bogen) }, inhalt);
     }
 
-    // --- Hintergrundgeschichte (1.13.17, Wunsch der Person, 7.12.2026): ein langer Text je Charakter, nie im Gruppen-Link ---
+    // --- Hintergrundgeschichte (1.13.17, Wunsch der Person, 7.12.2026): ein langer Text je Charakter.
+    // Ab 1.13.18 auch im Gruppen-Link und im alten Link je Bogen zu lesen (Entscheidung der Person, 7.12.2026), dort ohne ✎ und nur, wenn sie nicht leer ist ---
     function geschichteKarte(bogen) {
         const text = bogen.geschichte || '';
         return karte('geschichte', 'Hintergrundgeschichte', { zeichen: '✎', label: 'Hintergrundgeschichte bearbeiten', tun: () => zeigeGeschichteForm(bogen) },
@@ -582,7 +583,7 @@ export function render(container, ctx = {}) {
         oeffneDialog('Hintergrundgeschichte', [
             el('form', { class: 'formular', on: { submit: absenden } }, [
                 ...feld('dsa-geschichte', 'Geschichte von ' + bogen.name, text),
-                el('p', { class: 'leise besitz-hinweis', text: 'Höchstens 10000 Zeichen. Nur du siehst sie, nicht der Gruppen-Link.' }),
+                el('p', { class: 'leise besitz-hinweis', text: 'Höchstens 10000 Zeichen. Alle mit dem Gruppen-Link können sie lesen.' }),
                 status,
                 el('div', { class: 'besitz-form-knoepfe' }, knoepfe)
             ])
@@ -799,7 +800,7 @@ export function render(container, ctx = {}) {
             const feldLink = el('input', { attrs: { id: 'dsa-link', type: 'text', readonly: true, value: link } });
             feldLink.addEventListener('focus', () => feldLink.select());
             inhalt.push(
-                el('p', { text: 'Mit diesem Link sehen alle deine Charakterbögen, ohne Passwort und nur zum Ansehen (ohne Notiz und Verlauf). Abenteuer, Sessions und Bilder darf jede*r anlegen, ändern und löschen. Die DM-Ansicht sieht niemand.' }),
+                el('p', { text: 'Mit diesem Link sehen alle deine Charakterbögen, ohne Passwort und nur zum Ansehen (mit Hintergrundgeschichte, ohne Notiz und Verlauf). Abenteuer, Sessions und Bilder darf jede*r anlegen, ändern und löschen. Die DM-Ansicht sieht niemand.' }),
                 el('label', { class: 'reiter-name', text: 'Link', attrs: { for: 'dsa-link' } }), feldLink,
                 el('p', { class: 'leise', text: 'Der Link geht nur, wenn im Skript „dsa“ die Skripteigenschaft OEFFENTLICH = ja steht. Mit „nein“ ist er sofort zu.' })
             );
