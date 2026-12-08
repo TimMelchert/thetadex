@@ -37,8 +37,8 @@ var ABENTEUER_ARTEN_ = ["spieler", "dm", "ideen"];
 // Ab 1.13.11 (Wer war dabei): dabei = JSON-Liste weiterer Bögen, mitspieler = freier Text (200), kampagne = freier Text (80, freiwillig)
 // Ab 1.13.12: datum = eigenes Datum eines gespielten Abenteuers (JJJJ-MM-TT, freiwillig; reicht bei Abenteuern mit nur einem Abend)
 // Ab 1.13.15: meister = wer gemastert hat (freier Text, 80, freiwillig)
-// Ab 1.13.17: geschichte = Hintergrundgeschichte eines Charakters (höchstens 10000 Zeichen, Zeilenumbrüche bleiben).
-// Ab 1.13.18 lesen sie auch der Gruppen-Link und die alten Links je Bogen (Entscheidung der Person, 7.12.2026).
+// Ab 1.13.18: geschichte = Hintergrundgeschichte eines Charakters (höchstens 10000 Zeichen, Zeilenumbrüche bleiben).
+// Ab 1.13.19 lesen sie auch der Gruppen-Link und die alten Links je Bogen (Entscheidung der Person, 7.12.2026).
 var NEUE_SPALTEN_ = { boegen: ["geschichte"], verlauf: ["abenteuer_id", "tag"], abenteuer: ["dabei", "mitspieler", "kampagne", "datum", "meister"] };
 var MAX_DABEI_ = 20;
 var MAX_ATEXT_ = 10000;
@@ -50,7 +50,7 @@ var ABSCHNITTE_ = ["vorteil", "nachteil", "sonderfertigkeit", "gabe", "talent", 
 // Weitere Felder je Abschnitt (Spalte „felder“, JSON). mods = Liste von Texten (Modifikationen), haus = ja/nein
 var FELDER_ = {
   zauber: ["kosten", "zauberdauer", "wirkungsdauer", "reichweite", "technik", "merkmale", "haus", "mods"],
-  waffe: ["art", "talent", "ini", "at", "pa", "tp", "be", "reichweite"],   // talent = Name der Kampftechnik (ab 1.13.17)
+  waffe: ["art", "talent", "ini", "at", "pa", "tp", "be", "reichweite"],   // talent = Name der Kampftechnik (ab 1.13.18)
   talent: ["be", "spez"],
   besitz: ["ort", "gewicht"]
 };
@@ -790,7 +790,7 @@ function bogenSpeichern_(data) {
       zaehler: JSON.stringify(pruefeZaehler_(b.zaehler)),
       notiz: bereinigeLang_(freiText_(b.notiz, MAX_.notiz, "Die Notiz"), MAX_.notiz)
     };
-    // Hintergrundgeschichte (ab 1.13.17) nur, wenn die App sie mitschickt; sonst bleibt sie, wie sie ist
+    // Hintergrundgeschichte (ab 1.13.18) nur, wenn die App sie mitschickt; sonst bleibt sie, wie sie ist
     if (b.geschichte != null) {
       if (sp.geschichte == null) throw new Eingabe_("Für die Hintergrundgeschichte fehlt im Blatt 'boegen' die Spalte 'geschichte'. Bitte im Editor einmal 'einrichten' ausführen.");
       var geschichte = String(b.geschichte);

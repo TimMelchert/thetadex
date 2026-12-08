@@ -1133,7 +1133,7 @@ body[data-seite="start"] .kopf-marke { visibility: hidden; }
 .dsa-waffe-art { display: block; font-size: 0.8rem; font-weight: 400; }
 .dsa-waffe-knopf { text-align: right; width: 48px; }
 .dsa-waffe-rechnung { display: block; font-size: 0.8rem; white-space: nowrap; }
-/* 1.13.17: Vor- und Nachteile neben Sonderfertigkeiten und Gaben, je halbe Breite; jede Karte klappt für sich auf.
+/* 1.13.18: Vor- und Nachteile neben Sonderfertigkeiten und Gaben, je halbe Breite; jede Karte klappt für sich auf.
    Am Handy (unter 600 px) passt das nicht (Knopf + und Namen würden abgeschnitten): dort untereinander wie bisher. */
 @media (min-width: 600px) {
     .dsa-paar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; margin: 10px 0; }
@@ -1352,9 +1352,13 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 .vk-vorschau img { display: block; max-width: 100%; max-height: 100%; }
 .vk-speichern { margin-top: calc(1.5 * var(--abstand)); width: 100%; }
 .vk .meldung:empty { display: none; }
-.vk-links label { display: block; margin-bottom: 6px; font-weight: 600; }
-.vk-links input { width: 100%; min-height: 44px; font: inherit; }
-.vk-links .besitz-form-knoepfe { flex-wrap: wrap; }
+/* Link-Kasten: Hauptknopf und Zahnrad in einer Reihe, darunter die Einstellungen (aufklappbar) */
+.vk-links-oben { display: flex; align-items: center; gap: 10px; }
+.vk-links-oben > .knopf-bereich, .vk-links-text { flex: 1 1 auto; margin: 0; }
+.vk-zahnrad { flex: 0 0 auto; width: 48px; min-width: 48px; padding: 0; margin: 0; }
+.vk-zahnrad[aria-expanded="true"] { background: var(--kachel); }
+.vk-links .vk-links-fach { flex-direction: column; align-items: stretch; }
+.vk-links .vk-links-fach[hidden] { display: none; }
 .vk-seite-rechts .vk-links { margin-top: 0; }
 @media (min-width: 1200px) {
     .inhalt:has(.vk-seite) { max-width: 1040px; }
@@ -1364,7 +1368,6 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
     .vk-seite-haupt > div:first-child > .vk { margin-top: 0; }
 }
 .vk-qr { display: block; width: min(100%, 360px); height: auto; margin: 8px auto; image-rendering: pixelated; }
-.vk-links input { padding: 0 10px; border: 1px solid var(--linie); border-radius: var(--rund); background: var(--hintergrund); color: var(--schrift); }
 /* Etappe 11.1: „Neu laden“ in der Leiste bei Rezepte */
 .einkauf-auswahl-leiste { align-items: center; }
 .einkauf-auswahl-leiste .knopf { margin-top: 0; }

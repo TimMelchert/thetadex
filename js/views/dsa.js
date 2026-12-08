@@ -66,7 +66,7 @@ const LISTEN = [
 ];
 // Spalten der Waffen-Tabelle: [Feld, Überschrift]
 const WAFFEN_SPALTEN = [['tp', 'TP'], ['at', 'AT'], ['pa', 'PA'], ['ini', 'INI'], ['be', 'BE'], ['reichweite', 'RW']];
-// Basiswert und Talentwert einer Waffe (1.13.17): Zahl am Anfang eines Werts („+1“, „−2“, „7“), sonst null
+// Basiswert und Talentwert einer Waffe (1.13.18): Zahl am Anfang eines Werts („+1“, „−2“, „7“), sonst null
 const zahl = (v) => {
     const m = String(v == null ? '' : v).replace(/−/g, '-').match(/^\s*([+-]?\d+)/);
     return m ? Number(m[1]) : null;
@@ -282,8 +282,8 @@ export function render(container, ctx = {}) {
             return;
         }
         zeigeOben(bogen);
-        // 1.13.17 (Wunsch der Person, 7.12.2026): Vor- und Nachteile neben Sonderfertigkeiten und Gaben (je halbe Breite),
-        // dann die übrigen Listen und ganz unten der Verlauf. Ab 1.13.19 steht die Hintergrundgeschichte direkt unter dem Kopf mit Bild (Wunsch der Person).
+        // 1.13.18 (Wunsch der Person, 7.12.2026): Vor- und Nachteile neben Sonderfertigkeiten und Gaben (je halbe Breite),
+        // dann die übrigen Listen und ganz unten der Verlauf. Ab 1.13.20 steht die Hintergrundgeschichte direkt unter dem Kopf mit Bild (Wunsch der Person).
         const [vorteile, sf, ...listen] = LISTEN.map((def) => listenKarte(bogen, def));
         abschnitte.append(...[kopfKarte(bogen), nurLesen && !bogen.geschichte ? null : geschichteKarte(bogen), eigenschaftenKarte(bogen),
             el('div', { class: 'dsa-paar' }, [vorteile, sf]), ...listen, nurLesen ? null : verlaufKarte(bogen)].filter(Boolean));
@@ -433,7 +433,7 @@ export function render(container, ctx = {}) {
         ]);
     }
 
-    // AT und PA einer Waffe (1.13.17, Wunsch der Person): Gesamtwert und darunter Basiswert + Talentwert, damit man nicht
+    // AT und PA einer Waffe (1.13.18, Wunsch der Person): Gesamtwert und darunter Basiswert + Talentwert, damit man nicht
     // durch drei Abschnitte blättern muss. Fernkampf (Art „Fernkampf“ oder eine Reichweite): FK-Basis + TaW, keine PA.
     // Das Talent ist das Feld „Kampftechnik“, sonst ein Talent mit dem Namen der Art. Den Anteil an AT und PA liest die App
     // aus der Probe des Talents („AT 3 · PA 3“). Ist ein AT- oder PA-Wert eingetragen und weicht ab, steht der Rest (zum Beispiel WM) dahinter.
@@ -560,8 +560,8 @@ export function render(container, ctx = {}) {
         return karte('eigenschaften', 'Eigenschaften und Basiswerte', { zeichen: '✎', label: 'Eigenschaften bearbeiten', tun: () => zeigeEigenschaftenForm(bogen) }, inhalt);
     }
 
-    // --- Hintergrundgeschichte (1.13.17, Wunsch der Person, 7.12.2026): ein langer Text je Charakter.
-    // Ab 1.13.18 auch im Gruppen-Link und im alten Link je Bogen zu lesen (Entscheidung der Person, 7.12.2026), dort ohne ✎ und nur, wenn sie nicht leer ist ---
+    // --- Hintergrundgeschichte (1.13.18, Wunsch der Person, 7.12.2026): ein langer Text je Charakter.
+    // Ab 1.13.19 auch im Gruppen-Link und im alten Link je Bogen zu lesen (Entscheidung der Person, 7.12.2026), dort ohne ✎ und nur, wenn sie nicht leer ist ---
     function geschichteKarte(bogen) {
         const text = bogen.geschichte || '';
         return karte('geschichte', 'Hintergrundgeschichte', { zeichen: '✎', label: 'Hintergrundgeschichte bearbeiten', tun: () => zeigeGeschichteForm(bogen) },
@@ -1038,7 +1038,7 @@ export function render(container, ctx = {}) {
                 return { k, t, haken: true, box: el('div', { class: 'uni-schalter' }, [f, el('label', { text: t, attrs: { for: f.id } })]), feld: f, wert: () => f.checked };
             }
             if (k === 'talent') {
-                // Kampftechniken des Bogens zum Antippen (1.13.17)
+                // Kampftechniken des Bogens zum Antippen (1.13.18)
                 const a = auswahlFeld({ id: 'dsa-ein-talent', maxlength: 80, placeholder: 'leer = Talent mit dem Namen der Art' });
                 a.setzeEintraege(sortiere(eigene.filter((x) => x.abschnitt === 'talent' && x.gruppe === 'Kampftechniken')).map((x) => x.name));
                 a.feld.value = (alt && String(alt)) || '';
