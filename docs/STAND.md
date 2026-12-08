@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.13.16** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.13.17** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -530,7 +530,7 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
   - **Aktionen:** mit `KARTE_PIN` `ping`, `angaben`, `link`, `link_weg`, `bild`; ohne Passwort nur mit Schlüssel `karte` (ab 1.2.8 mit E-Mail und Telefon, ohne zweiten Tipp: Wunsch der Person, der Tipp schützte kaum; die alte Aktion `kontakt` ist seit 1.3.30 weg), `bild_karte` (Vorschaubild oder Logo einer Angabe dieser Karte).
     Ein gültiger Schlüssel geht immer durch (Fund 1); 20 falsche in 15 Minuten geben nur „gesperrt“. Obergrenze je Stunde für alle: 300 Karten, 60 Kontakte, 600 Bilder (ab 1.2.8 wegen der Logos). Kein Captcha (fremde Dienste, Entscheidung der Person).
   - **App:** Besucher-Ansicht ohne Reiterleiste und Kopf-Links, im Gerät der Besucher nichts. „Kontakt speichern“ erzeugt im Gerät eine vCard mit dem Link der Karte.
-    Für die Person `#/visitenkarte` als Kachel, am PC auch in der Seitenleiste (Olivgrün, Icon und Register bleiben): Umschalter, Vorschau, am PC der Link-Kasten rechts (ab 1200 px), Link erstellen, kopieren, QR-Code (im Gerät, `vendor/qrcode.js`) zeigen und speichern, erneuern, nicht mehr teilen.
+    Für die Person `#/visitenkarte` als Kachel, am PC auch in der Seitenleiste (Olivgrün, Icon und Register bleiben): Umschalter, Vorschau, am PC der Link-Kasten rechts (ab 1200 px), Link erstellen, kopieren, QR-Code (im Gerät, `vendor/qrcode.js`) zeigen und speichern, erneuern, nicht mehr teilen. Ab 1.13.17 (Wunsch der Person, 8.12.2026): Im Link-Kasten steht nur „QR-Code zeigen“ bzw. „Link erstellen“; „Link kopieren“, „Senden …“, „Neuen Link erstellen“ und „Nicht mehr teilen“ hinter dem Zahnrad; der Link selbst steht nicht mehr da.
   - Prüfungen: Plan (`pruefung/visitenkarte-plan-bericht.md`) und gebaut (`pruefung/etappe-10-visitenkarte-bericht.md`) in den Projektdateien, nichts offen.
 - **Einkauf, Sheet „Gemeinsam“** (Etappe 4). Alle Blätter haben zusätzlich `id, erstellt_am, geaendert_am, geloescht`; Löschen ist weich.
   | Blatt | Spalten (Grenzen) |
@@ -743,3 +743,4 @@ Letzte Versionen:
 - **1.13.14** Pen & Paper: neueste Abenteuer oben, Titelbild in der Kopfleiste, „Wer war dabei“ als Namen zum Antippen.
 - **1.13.15** Pen & Paper: mehr Luft in den Abenteuern, „Wer hat gemastert“, Grenze fürs Lesen im Gruppen-Link, Aufräumen; Prüfung 1.13.7 bis 1.13.14 (`pruefung/pnp-ausweiten-bericht.md`).
 - **1.13.16** Geteilte Links: am Handy keine Leiste unten, wenn dort nur „Start“ stünde (Besucher von Gruppen-Link und Döner-Link).
+- **1.13.17** Visitenkarte: Link-Kasten schlanker, nur „QR-Code zeigen“ bzw. „Link erstellen“, der Rest hinter dem Zahnrad, ohne Zeile mit dem Link.
