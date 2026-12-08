@@ -141,6 +141,9 @@ export function render(container) {
         }
     }
 
+    // Link-Kasten (Wunsch der Person, 8.12.2026): sichtbar nur „QR-Code zeigen“ bzw. „Link erstellen“.
+    // Kopieren, Senden, Neuer Link und Nicht mehr teilen stehen hinter dem Zahnrad. Der Link selbst steht nicht mehr da.
+    let einstellungenOffen = false;
     function zeigeLinks() {
         leeren(linkBereich);
         const titel = KARTEN.find((k) => k.id === wahl).titel;
@@ -149,33 +152,44 @@ export function render(container) {
             return;
         }
         const adresse = linkFuer(wahl);
-        const reihe = el('div', { class: 'besitz-form-knoepfe' });
+        const oben = el('div', { class: 'vk-links-oben' });
+        linkBereich.append(oben);
         if (!daten.geteilt[wahl]) {
-            linkBereich.append(el('p', { text: 'Die Karte „' + titel + '“ hat noch keinen Link.' }));
-            reihe.append(el('button', { class: 'knopf knopf-bereich', text: 'Link erstellen', attrs: { type: 'button' }, on: { click: () => link('link') } }));
-        } else if (adresse) {
-            const feld = el('input', { attrs: { id: 'vk-link', type: 'text', readonly: true, value: adresse } });
-            feld.addEventListener('focus', () => feld.select());
-            linkBereich.append(el('label', { text: 'Link der Karte „' + titel + '“', attrs: { for: 'vk-link' } }), feld);
-            reihe.append(
-                el('button', { class: 'knopf knopf-bereich', text: 'QR-Code zeigen', attrs: { type: 'button' }, on: { click: () => zeigeQr(adresse) } }),
-                el('button', {
-                    class: 'knopf knopf-zweit', text: 'Link kopieren', attrs: { type: 'button' },
-                    on: { click: async () => { try { await navigator.clipboard.writeText(adresse); ladeStatus.textContent = 'Link kopiert.'; } catch (e) { feld.focus(); ladeStatus.textContent = 'Bitte den Link markieren und kopieren.'; } } }
-                })
-            );
-            if (navigator.share) reihe.append(el('button', { class: 'knopf knopf-zweit', text: 'Senden …', attrs: { type: 'button' }, on: { click: () => navigator.share({ title: 'Visitenkarte', url: adresse }).catch(() => {}) } }));
+            einstellungenOffen = false;
+            oben.append(el('button', { class: 'knopf knopf-bereich', text: 'Link erstellen', attrs: { type: 'button' }, on: { click: () => link('link') } }));
+            return;
+        }
+        if (adresse) {
+            oben.append(el('button', { class: 'knopf knopf-bereich', text: 'QR-Code zeigen', attrs: { type: 'button' }, on: { click: () => zeigeQr(adresse) } }));
         } else {
-            linkBereich.append(el('p', { text: 'Die Karte „' + titel + '“ hat einen Link. Er wurde auf einem anderen Gerät erstellt und ist hier nicht bekannt.' }),
-                el('p', { class: 'leise', text: 'Mit „Neuen Link erstellen“ bekommst du hier einen Link. Der alte gilt dann nicht mehr.' }));
+            oben.append(el('p', { class: 'vk-links-text', text: 'Der Link von „' + titel + '“ wurde auf einem anderen Gerät erstellt. Über ⚙ „Neuen Link erstellen“ bekommst du ihn hier (der alte gilt dann nicht mehr).' }));
         }
-        if (daten.geteilt[wahl]) {
-            reihe.append(
-                el('button', { class: 'knopf knopf-zweit', text: 'Neuen Link erstellen', attrs: { type: 'button' }, on: { click: () => link('link') } }),
-                el('button', { class: 'knopf knopf-zweit', text: 'Nicht mehr teilen', attrs: { type: 'button' }, on: { click: () => link('link_weg') } })
-            );
+        const fach = el('div', { class: 'besitz-form-knoepfe vk-links-fach', attrs: { id: 'vk-links-fach', hidden: !einstellungenOffen } });
+        const zahnrad = el('button', {
+            class: 'knopf knopf-zweit vk-zahnrad',
+            attrs: { type: 'button', 'aria-label': 'Einstellungen zum Link', 'aria-expanded': einstellungenOffen ? 'true' : 'false', 'aria-controls': 'vk-links-fach' },
+            on: { click: () => {
+                einstellungenOffen = !einstellungenOffen;
+                fach.hidden = !einstellungenOffen;
+                zahnrad.setAttribute('aria-expanded', einstellungenOffen ? 'true' : 'false');
+            } }
+        }, [el('span', { class: 'reiter-symbol', attrs: { 'data-symbol': 'einstellungen', 'aria-hidden': 'true' } })]);
+        oben.append(zahnrad);
+        if (adresse) {
+            fach.append(el('button', {
+                class: 'knopf knopf-zweit', text: 'Link kopieren', attrs: { type: 'button' },
+                on: { click: async () => {
+                    try { await navigator.clipboard.writeText(adresse); ladeStatus.textContent = 'Link kopiert.'; }
+                    catch (e) { ladeStatus.textContent = 'Kopieren ging nicht. Der Link: ' + adresse; }
+                } }
+            }));
+            if (navigator.share) fach.append(el('button', { class: 'knopf knopf-zweit', text: 'Senden …', attrs: { type: 'button' }, on: { click: () => navigator.share({ title: 'Visitenkarte', url: adresse }).catch(() => {}) } }));
         }
-        linkBereich.append(reihe);
+        fach.append(
+            el('button', { class: 'knopf knopf-zweit', text: 'Neuen Link erstellen', attrs: { type: 'button' }, on: { click: () => link('link') } }),
+            el('button', { class: 'knopf knopf-zweit', text: 'Nicht mehr teilen', attrs: { type: 'button' }, on: { click: () => link('link_weg') } })
+        );
+        linkBereich.append(fach);
     }
 
     function zeigeAlles() {
