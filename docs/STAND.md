@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.13.17** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.13.20** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -483,13 +483,13 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
   - Alle Blätter haben zusätzlich `id, erstellt_am, geaendert_am, geloescht`; Löschen ist weich, Ändern schickt `geaendert_am` (Schutz vor Überschreiben).
     | Blatt | Spalten (Grenzen) |
     | --- | --- |
-    | `boegen` | `name` (Pflicht, 80), `regelwerk`, `kopf` (JSON, je Feld 80), `eigenschaften` (JSON-Liste Kürzel, Name, Wert, Gruppe; höchstens 40), `zaehler` (JSON-Liste Kürzel, Name, Art `geld`/`leben`/`ap`/`zahl`, Start, Höchstwert; höchstens 6), `bild` (Drive-Kennung), `freigabe` (Schlüssel, setzt das Skript), `notiz` (1000); höchstens 20 Bögen |
+    | `boegen` | `name` (Pflicht, 80), `regelwerk`, `kopf` (JSON, je Feld 80), `eigenschaften` (JSON-Liste Kürzel, Name, Wert, Gruppe; höchstens 40), `zaehler` (JSON-Liste Kürzel, Name, Art `geld`/`leben`/`ap`/`zahl`, Start, Höchstwert; höchstens 6), `bild` (Drive-Kennung), `freigabe` (Schlüssel, setzt das Skript), `notiz` (1000), ab 1.13.18 hinten `geschichte` (Hintergrundgeschichte, 10000, Zeilenumbrüche bleiben, ab 1.13.19 auch geteilt); höchstens 20 Bögen |
     | `eintraege` | `bogen_id`, `abschnitt` (`vorteil`, `nachteil`, `sonderfertigkeit`, `gabe`, `talent`, `zauber`, `waffe`, `besitz`), `gruppe` (40), `name` (Pflicht, 80), `wert` (Text, 20), `probe` (30), `felder` (JSON, je Feld 200), `text` (3000), `reihenfolge` (0 bis 9999); höchstens 1000 je Bogen |
     | `verlauf` | `bogen_id`, `zaehler` (muss es am Bogen geben), `aenderung` (ganze Zahl, ±1.000.000; Geld in Kreuzern), `notiz` (100), `datum` (setzt das Skript), ab 1.13.9 hinten `abenteuer_id` (leer oder ein gespieltes Abenteuer dieses Bogens) und `tag` (JJJJ-MM-TT, Vorgabe heute; fehlt bei alten Zeilen = Tag aus `datum`) |
     | `abenteuer` | `bogen_id`, `art`, `titel` (80), `text` (10000), `abgeschlossen`, `bilder` (siehe unten), ab 1.13.11 hinten `dabei` (JSON-Liste weiterer Bögen, höchstens 20), `mitspieler` (Text, 200) und `kampagne` (Text, 80, freiwillig), ab 1.13.12 `datum` (JJJJ-MM-TT, freiwillig), ab 1.13.15 `meister` (Text, 80, freiwillig) |
     | `sessions` | `abenteuer_id`, `datum` (JJJJ-MM-TT), `text` (3000); höchstens 300 je Abenteuer |
   - Weitere Felder je Abschnitt (`felder`): Zauber Kosten, Zauberdauer, Wirkungsdauer, Reichweite, Technik, Merkmale, Hauszauber, Modifikationen (höchstens 20);
-    Waffe Art, INI, AT, PA, TP, BE, Reichweite; Talent BE, Spezialisierung; Besitz Ort, Gewicht.
+    Waffe Art, Kampftechnik (`talent`, ab 1.13.18), INI, AT, PA, TP, BE, Reichweite; Talent BE, Spezialisierung; Besitz Ort, Gewicht.
   - Warum eine Zeile je Eintrag statt JSON-Spalten: Eine Zelle fasst höchstens 50.000 Zeichen, lange Zauber-Texte kämen an die Grenze.
     So ist das Sheet lesbar, ein Eintrag lässt sich einzeln ändern, und Bögen lassen sich als Tabelle einfügen.
   - **Stand eines Zählers** = Startwert plus alle Änderungen; Leben und AsP nie über dem Höchstwert, Geld nie unter 0. Geld: 1 Dukaten = 10 Silbertaler
@@ -503,7 +503,10 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
   - **Sortierung, Titelbild, Wer war dabei** (ab 1.13.14, Wunsch der Person, 5.12.2026): Erst die Abenteuer mit Datum, das neueste oben, danach die ohne Datum. Eine Kampagne steht eingerahmt dort, wo ihr neuestes Abenteuer stünde. Das erste Bild eines Abenteuers steht klein vorn in der Kopfleiste (Titelbild); im großen Bild setzt „Als Titelbild“ ein anderes nach vorn (Aktion `abenteuer_titelbild`, auch im Gruppen-Link). „Wer war dabei“: alle Namen, die schon vorkamen (Charaktere und Mitspieler*innen), zum Antippen, niemand vorgewählt, dazu „Neue Mitspieler*innen“. Der erste gewählte Charakter wird `bogen_id`, die übrigen `dabei`; ohne Charakter bleibt `bogen_id` leer (das Skript erlaubt das ab 1.13.14). Wird ein Charakter gelöscht, bleiben seine gespielten Abenteuer; er fällt nur aus „Wer war dabei“ heraus. Ab 1.13.15 etwas mehr Luft um das Titelbild und zwischen Kopfleiste und Inhalt (Klasse `dsa-ab-karte`).
   - **Wer hat gemastert** (ab 1.13.15, Wunsch der Person, 6.12.2026, freiwillig): unter „Wer war dabei“ ein eigener Teil mit einem Namen zum Antippen (Mitspieler*innen und frühere Meister*innen, keine Charaktere; noch einmal tippen nimmt ihn weg) und Feld „Neue*r Meister*in“. Spalte `meister`, im Abenteuer die Zeile „Gemastert: …“. Gilt auch im Gruppen-Link.
   - **Grenze fürs Lesen im Gruppen-Link** (ab 1.13.15, Fund 1 der Prüfung, Freigabe der Person 6.12.2026): höchstens 600 Abrufe (Liste und Bilder) je 10 Minuten für alle zusammen (`OFFEN_LESEN_MAX_`). Fund 2 (Titelbilder später laden) wollte die Person nicht.
-  - **Geteilt:** nie `freigabe`, kein Verlauf (nur aktuelle Werte, Entscheidung der Person), nichts von anderen Bögen, nie DM oder Ideen.
+  - **Ansicht des Bogens** (ab 1.13.18, Wunsch der Person, 7.12.2026): Reihenfolge Kopf, Hintergrundgeschichte (ab 1.13.20 direkt unter dem Kopf), Eigenschaften, „Vor- und Nachteile“ neben „Sonderfertigkeiten und Gaben“ (je halbe Breite, ab 600 px; am Handy untereinander, weil Knopf und Namen sonst abgeschnitten würden; Klasse `dsa-paar`), Talente, Zauber, Waffen, Besitz, ganz unten Verlauf.
+  - **Waffen: AT und PA mit Rechnung** (ab 1.13.18, Wunsch der Person): In der Waffen-Tabelle steht der Wert und klein darunter Basiswert + Talentanteil (zum Beispiel „7 + 3“). Das Talent ist das Feld „Kampftechnik“ (Kampftechniken des Bogens zum Antippen), sonst das Talent mit dem Namen der Art. Den Anteil an AT und PA liest die App aus der Probe des Talents („AT 3 · PA 3“). Fernkampf (Art „Fernkampf“ oder eine Reichweite): FK-Basis + TaW, keine PA. Weicht ein eingetragener AT- oder PA-Wert ab, steht der Rest dahinter (zum Beispiel „− 1“ für einen WM); ohne eingetragenen Wert zeigt die App die Summe. Fehlt Basiswert oder Anteil, steht nur der eingetragene Wert.
+  - **Hintergrundgeschichte** (ab 1.13.18, Wunsch der Person, 7.12.2026): eigener Abschnitt je Charakter mit ✎, Spalte `geschichte` im Blatt `boegen` (über `bogen_speichern`, nur wenn die App sie mitschickt). Ab 1.13.19 auch im Gruppen-Link und in alten Links je Bogen zu lesen, dort ohne ✎ und nur, wenn sie nicht leer ist (Entscheidung der Person, 7.12.2026: „die anderen Mitspieler sollen die Hintergrundgeschichte auf jeden Fall sehen“).
+  - **Geteilt:** nie `freigabe` und `notiz`, kein Verlauf (nur aktuelle Werte, Entscheidung der Person), nichts von anderen Bögen, nie DM oder Ideen.
     Falsche Schlüssel zählen für eine Sperre (20 in 15 Minuten).
   - Im Gerät nur die Wahl des Bogens (`thetadex_dsa_bogen`), die eigenen Links (`thetadex_dsa_links`) und die Ansicht (`thetadex_dsa_modus`).
     Kein Bogen ohne Netz (Entscheidung der Person: online reicht). Fenster schließen nur mit × oder Abbrechen.
@@ -744,3 +747,6 @@ Letzte Versionen:
 - **1.13.15** Pen & Paper: mehr Luft in den Abenteuern, „Wer hat gemastert“, Grenze fürs Lesen im Gruppen-Link, Aufräumen; Prüfung 1.13.7 bis 1.13.14 (`pruefung/pnp-ausweiten-bericht.md`).
 - **1.13.16** Geteilte Links: am Handy keine Leiste unten, wenn dort nur „Start“ stünde (Besucher von Gruppen-Link und Döner-Link).
 - **1.13.17** Visitenkarte: Link-Kasten schlanker, nur „QR-Code zeigen“ bzw. „Link erstellen“, der Rest hinter dem Zahnrad, ohne Zeile mit dem Link.
+- **1.13.18** Pen & Paper: Verlauf ganz unten, Vor-/Nachteile neben Sonderfertigkeiten/Gaben, Waffen mit Basiswert + Talent, Hintergrundgeschichte.
+- **1.13.19** Pen & Paper: Hintergrundgeschichte auch im Gruppen-Link.
+- **1.13.20** Pen & Paper: Hintergrundgeschichte direkt unter dem Kopf mit Bild.
