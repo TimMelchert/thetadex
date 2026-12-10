@@ -803,8 +803,45 @@ function einstellungSpeichern_(data) {
   // Monate als Text, damit "3, 9" nicht als Zahl gelesen wird
   b.blatt.getRange(nr, b.sp.monate + 1).setNumberFormat("@");
   bereich.setValues([werte]);
+  if (e.liste === "rueckzahlung") einstZweckAbgleichen_(b, data.alt && data.alt.zweck, e);
   analyseVergessen_();
   return einstellungenListe_();
+}
+
+// Ab 1.13.23: Rückzahlung und fester Zweck gehören zusammen (Wunsch der Person, 10.12.2026).
+// Die Person pflegt nur die Rückzahlung. Das Skript sorgt dafür, dass ihr Zweck auch als fester Zweck da ist
+// (für die Auswahl beim Buchen), mit derselben Kategorie und ohne Betrag.
+var einstKlein_ = function (t) { return String(t == null ? "" : t).replace(/^'/, "").trim().toLowerCase(); };
+
+function einstZweckAbgleichen_(b, altZweck, e) {
+  var alle = einstellungenListe_().zeilen || [];
+  var neu = einstKlein_(e.zweck);
+  var alt = einstKlein_(altZweck);
+  var zweckZeile = function (name) { return alle.filter(function (z) { return z.liste === "zweck" && einstKlein_(z.name) === name; })[0]; };
+  var vorhanden = zweckZeile(neu);
+  if (vorhanden) {
+    if (!vorhanden.betragText && einstKlein_(vorhanden.kategorie) !== einstKlein_(e.kategorie)) {
+      b.blatt.getRange(vorhanden.zeile, b.sp.kategorie + 1).setValue(e.kategorie);
+    }
+    return;
+  }
+  // Zweck der Rückzahlung umbenannt: den alten festen Zweck mit umbenennen, wenn ihn keine andere Rückzahlung braucht
+  var alteZeile = alt && alt !== neu ? zweckZeile(alt) : null;
+  var andere = alle.some(function (z) { return z.liste === "rueckzahlung" && einstKlein_(z.zweck) === alt; });
+  if (alteZeile && !andere && !alteZeile.betragText) {
+    b.blatt.getRange(alteZeile.zeile, b.sp.name + 1).setValue(e.zweck);
+    b.blatt.getRange(alteZeile.zeile, b.sp.kategorie + 1).setValue(e.kategorie);
+    return;
+  }
+  var nr = b.blatt.getLastRow() + 1;
+  if (nr > b.blatt.getMaxRows()) b.blatt.insertRowAfter(b.blatt.getMaxRows());
+  var bereich = b.blatt.getRange(nr, 1, 1, b.breite);
+  var werte = bereich.getValues()[0];
+  EINST_KOPF_.forEach(function (n) { werte[b.sp[n]] = ""; });
+  werte[b.sp.liste] = "zweck";
+  werte[b.sp.name] = e.zweck;
+  werte[b.sp.kategorie] = e.kategorie;
+  bereich.setValues([werte]);
 }
 
 function einstellungLoeschen_(data) {
@@ -813,6 +850,14 @@ function einstellungLoeschen_(data) {
   var nr = Number(data.zeile) || 0;
   if (!einstPasst_(b, nr, data.alt)) return EINST_GEAENDERT_;
   b.blatt.deleteRow(nr);
+  // Rückzahlung gelöscht: ihren festen Zweck mit löschen, wenn ihn keine andere Rückzahlung braucht und er keinen Betrag hat
+  if (einstKlein_(data.alt.liste) === "rueckzahlung" && data.alt.zweck) {
+    var zweck = einstKlein_(data.alt.zweck);
+    var alle = einstellungenListe_().zeilen || [];
+    var andere = alle.some(function (z) { return z.liste === "rueckzahlung" && einstKlein_(z.zweck) === zweck; });
+    var zeile = alle.filter(function (z) { return z.liste === "zweck" && einstKlein_(z.name) === zweck && !z.betragText; })[0];
+    if (zeile && !andere) b.blatt.deleteRow(zeile.zeile);
+  }
   analyseVergessen_();
   return einstellungenListe_();
 }

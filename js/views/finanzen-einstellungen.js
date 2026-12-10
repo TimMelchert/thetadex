@@ -22,7 +22,7 @@ const ARTEN = {
     },
     rueckzahlung: {
         titel: 'Rückzahlungen',
-        erklaerung: 'Wer dir etwas zurückzahlt. Haken, sobald eine Einnahme mit diesem Zweck gebucht ist.',
+        erklaerung: 'Wer dir etwas zurückzahlt. Haken, sobald eine Einnahme mit diesem Zweck gebucht ist. Der Zweck steht beim Buchen von selbst zur Auswahl.',
         felder: ['name', 'kategorie', 'zweck'], pflicht: ['name', 'kategorie', 'zweck']
     },
     eigenanteil: {
@@ -80,7 +80,10 @@ function hinweise(z, alle) {
         aus.push('Kategorie „' + z.kategorie + '“ steht nicht bei den Kategorien.');
     }
     if (z.liste === 'rueckzahlung' && z.zweck && !alle.some((x) => x.liste === 'zweck' && norm(x.name) === norm(z.zweck))) {
-        aus.push('Zweck „' + z.zweck + '“ steht nicht bei den festen Zwecken.');
+        aus.push('Zweck fehlt in der Auswahl beim Buchen. Einmal öffnen und speichern, dann kommt er dazu.');
+    }
+    if (z.liste === 'zweck' && z.betragText && alle.some((x) => x.liste === 'rueckzahlung' && norm(x.zweck) === norm(z.name))) {
+        aus.push('Gehört zu einer Rückzahlung. Mit Betrag zählt er zusätzlich als feste Einnahme.');
     }
     if (z.liste === 'sms' && !z.zweck && !z.kategorie) aus.push('Ohne Zweck und Kategorie bringt es nichts.');
     if (z.liste === 'eigenanteil' && z.kategorie && !alle.some((x) => x.liste === 'rueckzahlung' && norm(x.kategorie) === norm(z.kategorie))) {
@@ -149,7 +152,10 @@ export function einstellungenBereich(box, beiAenderung) {
         zaehler.textContent = 'Nur mit Hinweis (' + mitHinweis.length + ')';
         filter.hidden = !mitHinweis.length;
         if (!mitHinweis.length) nurHinweise.checked = false;
-        const sichtbar = nurHinweise.checked ? mitHinweis : zeilen;
+        // Ab 1.13.23: Zwecke, die zu einer Rückzahlung gehören, stehen nur bei der Rückzahlung (Wunsch der Person, 10.12.2026)
+        const zuRueckzahlung = (z) => z.liste === 'zweck' && !z.betragText && !hinweise(z, zeilen).length
+            && zeilen.some((x) => x.liste === 'rueckzahlung' && norm(x.zweck) === norm(z.name));
+        const sichtbar = (nurHinweise.checked ? mitHinweis : zeilen).filter((z) => !zuRueckzahlung(z));
         const gruppen = [...Object.keys(ARTEN), ''];
         for (const liste of gruppen) {
             const art = ARTEN[liste];
@@ -267,7 +273,7 @@ export function einstellungenBereich(box, beiAenderung) {
         }
 
         async function entfernen() {
-            if (!confirm('Diese Zeile im Sheet löschen?')) return;
+            if (!confirm(z.liste === 'rueckzahlung' ? 'Diese Rückzahlung löschen? Ihr Zweck verschwindet mit aus der Auswahl beim Buchen.' : 'Diese Zeile im Sheet löschen?')) return;
             const d = await senden('einstellungLoeschen', { zeile: z.zeile, alt: altWerte });
             if (d) fertig(d, 'Gelöscht', z.name || z.kategorie);
         }
