@@ -767,7 +767,17 @@ function einstPruefen_(e) {
   if ((liste === "rueckzahlung" || liste === "eigenanteil") && !aus.kategorie) return { fehler: "Bitte eine Kategorie eingeben." };
   if (liste === "rueckzahlung" && !aus.zweck) return { fehler: "Bitte den Zweck der Rückzahlung eingeben." };
   if (liste === "eigenanteil" && aus.betrag === "") return { fehler: "Bitte einen Betrag eingeben." };
-  return { ok: aus };
+  // Ab 1.13.25: SMS-Suchwörter zum Zweck (nur bei festen Zwecken und Rückzahlungen, freiwillig)
+  var woerter = null;
+  if ((liste === "zweck" || liste === "rueckzahlung") && e.sms !== undefined) {
+    if (!Array.isArray(e.sms) || e.sms.length > 20) return { fehler: "Ungültige SMS-Suchwörter" };
+    woerter = [];
+    e.sms.forEach(function (w) {
+      var t = bereinigeText_(w, 100);
+      if (t && woerter.map(einstKlein_).indexOf(einstKlein_(t)) === -1) woerter.push(t);
+    });
+  }
+  return { ok: aus, woerter: woerter };
 }
 
 // Gleiche Zeile schon da? (ohne die Zeile, die gerade geändert wird)
@@ -804,8 +814,57 @@ function einstellungSpeichern_(data) {
   b.blatt.getRange(nr, b.sp.monate + 1).setNumberFormat("@");
   bereich.setValues([werte]);
   if (e.liste === "rueckzahlung") einstZweckAbgleichen_(b, data.alt && data.alt.zweck, e);
+  // Ab 1.13.25: SMS-Suchwörter hängen am Zweck (fester Zweck oder Zweck der Rückzahlung)
+  if (p.woerter) {
+    var alt = data.alt || {};
+    if (e.liste === "zweck") einstSmsAbgleichen_(b, alt.name, e.name, e.kategorie, p.woerter);
+    if (e.liste === "rueckzahlung") einstSmsAbgleichen_(b, alt.zweck, e.zweck, e.kategorie, p.woerter);
+  }
   analyseVergessen_();
   return einstellungenListe_();
+}
+
+// SMS-Suchwörter eines Zwecks abgleichen: Zeilen "sms" mit diesem (oder dem alten) Zweck bekommen die Wörter aus der App.
+// Fehlende Wörter kommen dazu (ein Wort, das schon zu einem anderen Zweck gehört, wird umgehängt), überzählige Zeilen werden gelöscht.
+function einstSmsAbgleichen_(b, altZweck, zweck, kategorie, woerter) {
+  var alle = einstellungenListe_().zeilen || [];
+  var namen = [einstKlein_(zweck)];
+  if (altZweck) namen.push(einstKlein_(altZweck));
+  var offen = woerter.slice();
+  var weg = [];
+  var setze = function (z) {
+    b.blatt.getRange(z.zeile, b.sp.zweck + 1).setValue(zweck);
+    b.blatt.getRange(z.zeile, b.sp.kategorie + 1).setValue(kategorie);
+  };
+  alle.forEach(function (z) {
+    if (z.liste !== "sms") return;
+    var i = offen.map(einstKlein_).indexOf(einstKlein_(z.name));
+    if (i !== -1) { setze(z); offen.splice(i, 1); }
+    else if (namen.indexOf(einstKlein_(z.zweck)) !== -1) weg.push(z.zeile);
+  });
+  offen.forEach(function (w) {
+    var nr = b.blatt.getLastRow() + 1;
+    if (nr > b.blatt.getMaxRows()) b.blatt.insertRowAfter(b.blatt.getMaxRows());
+    var bereich = b.blatt.getRange(nr, 1, 1, b.breite);
+    var werte = bereich.getValues()[0];
+    EINST_KOPF_.forEach(function (n) { werte[b.sp[n]] = ""; });
+    werte[b.sp.liste] = "sms";
+    werte[b.sp.name] = w;
+    werte[b.sp.zweck] = zweck;
+    werte[b.sp.kategorie] = kategorie;
+    bereich.setValues([werte]);
+  });
+  weg.sort(function (a, c) { return c - a; }).forEach(function (nr) { b.blatt.deleteRow(nr); });
+}
+
+// SMS-Suchwörter eines Zwecks löschen (wenn der Zweck gelöscht wird)
+function einstSmsLoeschen_(b, zweck) {
+  var name = einstKlein_(zweck);
+  (einstellungenListe_().zeilen || [])
+    .filter(function (z) { return z.liste === "sms" && einstKlein_(z.zweck) === name; })
+    .map(function (z) { return z.zeile; })
+    .sort(function (a, c) { return c - a; })
+    .forEach(function (nr) { b.blatt.deleteRow(nr); });
 }
 
 // Ab 1.13.24: Rückzahlung und fester Zweck gehören zusammen (Wunsch der Person, 10.12.2026).
@@ -857,6 +916,13 @@ function einstellungLoeschen_(data) {
     var andere = alle.some(function (z) { return z.liste === "rueckzahlung" && einstKlein_(z.zweck) === zweck; });
     var zeile = alle.filter(function (z) { return z.liste === "zweck" && einstKlein_(z.name) === zweck && !z.betragText; })[0];
     if (zeile && !andere) b.blatt.deleteRow(zeile.zeile);
+    if (!andere) einstSmsLoeschen_(b, data.alt.zweck);
+  }
+  // Fester Zweck gelöscht: seine SMS-Suchwörter mit löschen, wenn keine Rückzahlung diesen Zweck nutzt
+  if (einstKlein_(data.alt.liste) === "zweck" && data.alt.name) {
+    var name = einstKlein_(data.alt.name);
+    var genutzt = (einstellungenListe_().zeilen || []).some(function (z) { return z.liste === "rueckzahlung" && einstKlein_(z.zweck) === name; });
+    if (!genutzt) einstSmsLoeschen_(b, data.alt.name);
   }
   analyseVergessen_();
   return einstellungenListe_();

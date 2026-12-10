@@ -13,7 +13,7 @@ const ARTEN = {
     zweck: {
         titel: 'Feste Zwecke',
         erklaerung: 'Vorschläge beim Buchen. Mit Betrag zählt er als feste Ausgabe oder Einnahme.',
-        felder: ['name', 'kategorie', 'betrag', 'monate'], pflicht: ['name']
+        felder: ['name', 'kategorie', 'betrag', 'monate', 'sms'], pflicht: ['name']
     },
     kategorie: {
         titel: 'Kategorien',
@@ -23,7 +23,7 @@ const ARTEN = {
     rueckzahlung: {
         titel: 'Rückzahlungen',
         erklaerung: 'Wer dir etwas zurückzahlt. Haken, sobald eine Einnahme mit diesem Zweck gebucht ist. Der Zweck steht beim Buchen von selbst zur Auswahl.',
-        felder: ['name', 'kategorie', 'zweck'], pflicht: ['name', 'kategorie', 'zweck']
+        felder: ['name', 'kategorie', 'zweck', 'sms'], pflicht: ['name', 'kategorie', 'zweck']
     },
     eigenanteil: {
         titel: 'Eigenanteile',
@@ -32,7 +32,7 @@ const ARTEN = {
     },
     sms: {
         titel: 'SMS-Suchwörter',
-        erklaerung: 'Wort in der Kontowecker-SMS, füllt Zweck und Kategorie vor.',
+        erklaerung: 'Nur Wörter ohne festen Zweck. Gehört ein Wort zu einem Zweck oder einer Rückzahlung, steht es dort.',
         felder: ['name', 'zweck', 'kategorie'], pflicht: ['name']
     }
 };
@@ -44,7 +44,7 @@ function feldName(liste, feld) {
         betrag: { zweck: 'Betrag (€, freiwillig)', eigenanteil: 'Dein Anteil (€)' },
         zweck: { rueckzahlung: 'Zweck ihrer Zahlung' }
     };
-    const standard = { name: 'Name', kategorie: 'Kategorie', betrag: 'Betrag (€)', zweck: 'Zweck', monate: 'Nur in diesen Monaten (keiner = jeden)' };
+    const standard = { name: 'Name', kategorie: 'Kategorie', betrag: 'Betrag (€)', zweck: 'Zweck', monate: 'Nur in diesen Monaten (keiner = jeden)', sms: 'SMS-Suchwörter (mit Komma getrennt, freiwillig)' };
     return (namen[feld] || {})[liste] || standard[feld];
 }
 
@@ -61,6 +61,14 @@ function monateAus(text) {
     }
     return liste.sort((a, b) => a - b);
 }
+
+// Ab 1.13.25: SMS-Suchwörter hängen am Zweck (Wunsch der Person, 10.12.2026).
+// Zweck einer Zeile (fester Zweck: Name, Rückzahlung: Zweck ihrer Zahlung) und die Suchwörter, die dorthin zeigen.
+const eigenerZweck = (z) => (z.liste === 'zweck' ? z.name : z.liste === 'rueckzahlung' ? z.zweck : '');
+const smsWoerter = (z, alle) => {
+    const zw = norm(eigenerZweck(z));
+    return zw ? alle.filter((x) => x.liste === 'sms' && x.name && norm(x.zweck) === zw) : [];
+};
 
 // Hinweise je Zeile: was die App so nicht oder anders liest
 function hinweise(z, alle) {
@@ -135,6 +143,8 @@ export function einstellungenBereich(box, beiAenderung) {
         if (z.zweck) teile.push('Zweck: ' + z.zweck);
         if (z.betragText && z.liste !== 'eigenanteil') teile.push(z.betrag !== null ? euro(z.betrag) : z.betragText);
         if (z.monate) teile.push('Monate: ' + z.monate);
+        const woerter = smsWoerter(z, liste);
+        if (woerter.length) teile.push('SMS: ' + woerter.map((x) => x.name).join(', '));
         const titel = z.liste === 'eigenanteil' ? (z.betrag !== null ? euro(z.betrag) : z.betragText || '–') : (z.name || '(ohne Namen)');
         return el('li', {}, [
             el('button', { class: 'finanz-einst-zeile' + (h.length ? ' hat-hinweis' : ''), attrs: { type: 'button' }, on: { click: () => zeigeForm(z) } }, [
@@ -155,7 +165,10 @@ export function einstellungenBereich(box, beiAenderung) {
         // Ab 1.13.24: Zwecke, die zu einer Rückzahlung gehören, stehen nur bei der Rückzahlung (Wunsch der Person, 10.12.2026)
         const zuRueckzahlung = (z) => z.liste === 'zweck' && !z.betragText && !hinweise(z, zeilen).length
             && zeilen.some((x) => x.liste === 'rueckzahlung' && norm(x.zweck) === norm(z.name));
-        const sichtbar = (nurHinweise.checked ? mitHinweis : zeilen).filter((z) => !zuRueckzahlung(z));
+        // SMS-Wörter, deren Zweck ein fester Zweck oder eine Rückzahlung ist, stehen dort (ab 1.13.25)
+        const zuZweck = (z) => z.liste === 'sms' && z.zweck && !hinweise(z, zeilen).length
+            && zeilen.some((x) => (x.liste === 'zweck' || x.liste === 'rueckzahlung') && norm(eigenerZweck(x)) === norm(z.zweck));
+        const sichtbar = (nurHinweise.checked ? mitHinweis : zeilen).filter((z) => !zuRueckzahlung(z) && !zuZweck(z));
         const gruppen = [...Object.keys(ARTEN), ''];
         for (const liste of gruppen) {
             const art = ARTEN[liste];
@@ -196,13 +209,18 @@ export function einstellungenBereich(box, beiAenderung) {
             ...MONATE.map((m, i) => el('label', { attrs: { for: 'finanz-einst-m' + (i + 1) } }, [monatsHaken[i], el('span', { text: m.slice(0, 3) })]))
         ]);
 
+        const smsFeld = el('input', { attrs: { id: 'finanz-einst-sms', type: 'text', maxlength: 500, autocomplete: 'off', placeholder: 'zum Beispiel HAENDLER X.' } });
+        const smsAnfang = z ? smsWoerter(z, alle).map((x) => x.name).join(', ') : '';
+        smsFeld.value = smsAnfang;
+
         // Je Feld: Beschriftung und Eingabe; sichtbar nur, wenn das Feld für die Art zählt
         const felder = {
             name: [el('label', { attrs: { for: 'finanz-einst-name' } }), name],
             kategorie: [el('label', { attrs: { for: 'finanz-einst-kategorie' } }), kategorie.box],
             zweck: [el('label', { attrs: { for: 'finanz-einst-zweck' } }), zweck.box],
             betrag: [el('label', { attrs: { for: 'finanz-einst-betrag' } }), betrag],
-            monate: [monate]
+            monate: [monate],
+            sms: [el('label', { attrs: { for: 'finanz-einst-sms' } }), smsFeld]
         };
         const alt = z ? hinweise(z, alle).filter((t) => t.startsWith('Spalte „')) : [];
         const altHinweis = el('p', { class: 'finanz-einst-hinweis klein', text: alt.length ? '⚠ ' + alt.join(' ') : '' });
@@ -264,6 +282,10 @@ export function einstellungenBereich(box, beiAenderung) {
                 betrag: betrag.value === '' ? null : Number(betrag.value),
                 monate: monatsHaken.filter((h) => h.checked).map((h) => Number(h.value))
             };
+            // Suchwörter nur mitschicken, wenn sie für die Art zählen und sich etwas geändert hat (oder der Zweck umbenannt wurde)
+            if (a.felder.includes('sms') && (smsFeld.value !== smsAnfang || smsAnfang)) {
+                eintrag.sms = smsFeld.value.split(',').map((w) => w.trim()).filter(Boolean).slice(0, 20);
+            }
             const leer = { name: !eintrag.name, kategorie: !eintrag.kategorie, zweck: !eintrag.zweck, betrag: eintrag.betrag === null, monate: false };
             const fehlt = a.pflicht.find((f) => leer[f]);
             if (fehlt) { formStatus.textContent = 'Bitte ausfüllen: ' + feldName(art.value, fehlt) + '.'; return; }
