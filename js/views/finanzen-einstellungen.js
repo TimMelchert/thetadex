@@ -268,7 +268,7 @@ export function einstellungenBereich(box, beiAenderung) {
             nameFeld.feld.setAttribute('aria-label', 'Name');
             const sms = el('input', { class: 'finanz-einst-person-sms', attrs: { id: id + '-sms', type: 'text', maxlength: 500, autocomplete: 'off', placeholder: 'SMS-Wörter, mit Komma', 'aria-label': 'SMS-Wörter dieser Person' } });
             sms.value = woerter;
-            // Ab 1.13.33: Soll-Betrag je Person, damit die App bei gleichem SMS-Wort den passenden Zweck wählt
+            // Ab 1.13.34: Soll-Betrag je Person, damit die App bei gleichem SMS-Wort den passenden Zweck wählt
             const betragFeld = el('input', { attrs: { id: id + '-betrag', type: 'number', inputmode: 'decimal', step: '0.01', min: '0', placeholder: '€', 'aria-label': 'Soll-Betrag dieser Person (€)' } });
             betragFeld.value = soll !== null && soll !== undefined ? String(soll) : '';
             const eintrag = { nameFeld, sms, betragFeld, box: null };

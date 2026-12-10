@@ -84,7 +84,7 @@ export function render(container, ctx) {
     // --- Kontowecker-SMS (Etappe 9): Vorschlag ins Formular übernehmen, gebucht wird erst mit Ausgabe oder Einnahme ---
     let smsAktiv = null;
     const smsHinweisText = el('span');
-    // Ab 1.13.33: Gehört das SMS-Wort zu mehreren Zwecken und passt kein Soll-Betrag, stehen die anderen Zwecke hier zur Wahl
+    // Ab 1.13.34: Gehört das SMS-Wort zu mehreren Zwecken und passt kein Soll-Betrag, stehen die anderen Zwecke hier zur Wahl
     const smsWahl = el('span', { class: 'sms-wahl' });
     const smsHinweis = el('p', { class: 'sms-hinweis', attrs: { hidden: true } }, [
         smsHinweisText, smsWahl,

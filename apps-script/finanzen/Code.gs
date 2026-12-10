@@ -662,7 +662,7 @@ function einstellungenLesen_() {
     else if (liste === "eigenanteil" && kat) aus.eigenanteile[kat] = betrag(i) || 0;
     else if (liste === "sms" && name) aus.smsWoerter.push({ name: name, zweck: zelle(z, "zweck"), kategorie: kat });
   }
-  // Ab 1.13.33: Soll-Betrag je SMS-Wort (Betrag des Zwecks oder der Rückzahlung), damit die App bei gleichen Wörtern den passenden Zweck wählt
+  // Ab 1.13.34: Soll-Betrag je SMS-Wort (Betrag des Zwecks oder der Rückzahlung), damit die App bei gleichen Wörtern den passenden Zweck wählt
   var soll = {};
   aus.zwecke.forEach(function (z) { if (z.betrag) soll[z.name.toLowerCase()] = z.betrag; });
   aus.rueckzahlungen.forEach(function (r) { if (r.betrag && r.zweck) soll[r.zweck.toLowerCase()] = r.betrag; });
@@ -749,7 +749,7 @@ function einstPruefen_(e) {
   var mit = {
     name: liste !== "eigenanteil",
     kategorie: liste !== "kategorie",
-    betrag: liste === "zweck" || liste === "eigenanteil" || liste === "rueckzahlung",  // Rückzahlung: Soll-Betrag (ab 1.13.33)
+    betrag: liste === "zweck" || liste === "eigenanteil" || liste === "rueckzahlung",  // Rückzahlung: Soll-Betrag (ab 1.13.34)
     zweck: liste === "rueckzahlung" || liste === "sms",
     monate: liste === "zweck"
   };
@@ -805,7 +805,7 @@ function einstPruefen_(e) {
       var t = bereinigeText_(n && typeof n === "object" ? n.name : n, 60);
       if (!t || personen.map(einstKlein_).indexOf(einstKlein_(t)) !== -1) return;
       personen.push(t);
-      // Ab 1.13.33: Soll-Betrag je Person (leer = keiner)
+      // Ab 1.13.34: Soll-Betrag je Person (leer = keiner)
       if (n && typeof n === "object" && n.betrag !== undefined) {
         var sb = n.betrag === null || n.betrag === "" ? "" : Number(n.betrag);
         if (sb !== "" && (!isFinite(sb) || sb < 0 || sb > 1000000)) { fehlerSms = "Ungültiger Betrag bei " + t; return; }
@@ -987,7 +987,7 @@ function einstSmsAbgleichen_(b, altZweck, zweck, kategorie, woerter) {
   };
   alle.forEach(function (z) {
     if (z.liste !== "sms") return;
-    // Ab 1.13.33 darf dasselbe Wort an mehreren Zwecken stehen: nur Zeilen dieses Zwecks (oder ohne Zweck) zählen hier
+    // Ab 1.13.34 darf dasselbe Wort an mehreren Zwecken stehen: nur Zeilen dieses Zwecks (oder ohne Zweck) zählen hier
     if (z.zweck && namen.indexOf(einstKlein_(z.zweck)) === -1) return;
     var i = offen.map(einstKlein_).indexOf(einstKlein_(z.name));
     if (i !== -1) { setze(z); offen.splice(i, 1); }

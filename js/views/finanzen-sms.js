@@ -21,7 +21,7 @@ export function smsVorschlag(text, woerter = []) {
         if (!isFinite(betrag) || betrag <= 0) continue;
         const gegenseite = m[1].trim();
         const klein = String(text).toLowerCase();
-        // Ab 1.13.33: Ein Wort darf zu mehreren Zwecken gehören. Dann gewinnt der Zweck, dessen Soll-Betrag passt;
+        // Ab 1.13.34: Ein Wort darf zu mehreren Zwecken gehören. Dann gewinnt der Zweck, dessen Soll-Betrag passt;
         // die anderen kommen als Auswahl mit (andere).
         const treffer = woerter.filter((w) => w && w.name && klein.includes(String(w.name).toLowerCase()));
         const zwecke = [];
