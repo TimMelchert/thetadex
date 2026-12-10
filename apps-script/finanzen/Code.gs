@@ -767,7 +767,38 @@ function einstPruefen_(e) {
   if ((liste === "rueckzahlung" || liste === "eigenanteil") && !aus.kategorie) return { fehler: "Bitte eine Kategorie eingeben." };
   if (liste === "rueckzahlung" && !aus.zweck) return { fehler: "Bitte den Zweck der Rückzahlung eingeben." };
   if (liste === "eigenanteil" && aus.betrag === "") return { fehler: "Bitte einen Betrag eingeben." };
-  return { ok: aus };
+  // Ab 1.13.25: SMS-Suchwörter zum Zweck (nur bei festen Zwecken und Rückzahlungen, freiwillig)
+  var woerter = null;
+  if ((liste === "zweck" || liste === "rueckzahlung") && e.sms !== undefined) {
+    if (!Array.isArray(e.sms) || e.sms.length > 20) return { fehler: "Ungültige SMS-Suchwörter" };
+    woerter = [];
+    e.sms.forEach(function (w) {
+      var t = bereinigeText_(w, 100);
+      if (t && woerter.map(einstKlein_).indexOf(einstKlein_(t)) === -1) woerter.push(t);
+    });
+  }
+  // Ab 1.13.26: Eigenanteil gehört zur Kategorie (Feld "Dein Anteil", leer = keiner)
+  var anteil = null;
+  if (liste === "kategorie" && e.anteil !== undefined) {
+    anteil = { wert: null };
+    if (e.anteil !== null && e.anteil !== "") {
+      var a = Number(e.anteil);
+      if (!isFinite(a) || a < 0 || a > 1000000) return { fehler: "Ungültiger Anteil" };
+      anteil.wert = Math.round(a * 100) / 100;
+    }
+  }
+  // Ab 1.13.27: Wer zahlt von diesem festen Zweck zurück? (Namen, daraus werden Rückzahlungen)
+  var personen = null;
+  if (liste === "zweck" && e.personen !== undefined) {
+    if (!Array.isArray(e.personen) || e.personen.length > 20) return { fehler: "Ungültige Personen" };
+    personen = [];
+    e.personen.forEach(function (n) {
+      var t = bereinigeText_(n, 60);
+      if (t && personen.map(einstKlein_).indexOf(einstKlein_(t)) === -1) personen.push(t);
+    });
+    if (personen.length && !aus.kategorie) return { fehler: "Für Rückzahlungen bitte eine Kategorie wählen." };
+  }
+  return { ok: aus, woerter: woerter, anteil: anteil, personen: personen };
 }
 
 // Gleiche Zeile schon da? (ohne die Zeile, die gerade geändert wird)
@@ -775,10 +806,11 @@ function einstDoppelt_(b, e, nr) {
   var schluessel = function (z) {
     var k = function (t) { return String(t).trim().toLowerCase(); };
     if (z.liste === "eigenanteil") return z.liste + "|" + k(z.kategorie);
-    if (z.liste === "rueckzahlung") return z.liste + "|" + k(z.name) + "|" + k(z.kategorie);
+    // Ab 1.13.28: dieselbe Person darf in einer Kategorie für mehrere Zwecke zurückzahlen (zum Beispiel Netflix und Spotify)
+    if (z.liste === "rueckzahlung") return z.liste + "|" + k(z.name) + "|" + k(z.kategorie) + "|" + k(z.zweck);
     return z.liste + "|" + k(z.name);
   };
-  var soll = schluessel({ liste: e.liste, name: String(e.name).replace(/^'/, ""), kategorie: String(e.kategorie).replace(/^'/, "") });
+  var soll = schluessel({ liste: e.liste, name: String(e.name).replace(/^'/, ""), kategorie: String(e.kategorie).replace(/^'/, ""), zweck: String(e.zweck).replace(/^'/, "") });
   var alle = einstellungenListe_().zeilen || [];
   return alle.some(function (z) { return z.zeile !== nr && schluessel(z) === soll; });
 }
@@ -803,8 +835,212 @@ function einstellungSpeichern_(data) {
   // Monate als Text, damit "3, 9" nicht als Zahl gelesen wird
   b.blatt.getRange(nr, b.sp.monate + 1).setNumberFormat("@");
   bereich.setValues([werte]);
+  if (e.liste === "rueckzahlung") einstZweckAbgleichen_(b, data.alt && data.alt.zweck, e);
+  if (p.personen) einstPersonenAbgleichen_(b, (data.alt || {}).name, e, p.personen);
+  // Ab 1.13.25: SMS-Suchwörter hängen am Zweck (fester Zweck oder Zweck der Rückzahlung)
+  if (p.woerter) {
+    var alt = data.alt || {};
+    if (e.liste === "zweck") einstSmsAbgleichen_(b, alt.name, e.name, e.kategorie, p.woerter);
+    if (e.liste === "rueckzahlung") einstSmsAbgleichen_(b, alt.zweck, e.zweck, e.kategorie, p.woerter);
+  }
+  if (p.anteil) einstAnteilAbgleichen_(b, (data.alt || {}).name, e.name, p.anteil.wert);
   analyseVergessen_();
   return einstellungenListe_();
+}
+
+// --- Ab 1.13.27: ein Formular je fester Posten (Wunsch der Person, 10.12.2026) ---
+// Beim festen Zweck "Internet WG" stehen die Personen, die davon zurückzahlen. Jede Person ist eine Rückzahlung
+// (Name, Kategorie des Zwecks, Zweck "Internet WG <Name>"). Zum Zweck gehören alle Rückzahlungen, deren Zweck mit
+// "<Zweck> " beginnt; so passen auch alte Zeilen wie "Netflix Zuhause" für die Person "N. Zuhause".
+function einstGehoert_(alle, zweckName) {
+  var pre = einstKlein_(zweckName);
+  if (!pre) return [];
+  pre += " ";
+  return alle.filter(function (z) { return z.liste === "rueckzahlung" && einstKlein_(z.zweck).indexOf(pre) === 0; });
+}
+
+// SMS-Suchwörter von einem Zweck auf einen anderen umhängen (beim Umbenennen)
+function einstSmsUmhaengen_(b, alt, neu, kategorie) {
+  (einstellungenListe_().zeilen || []).forEach(function (z) {
+    if (z.liste !== "sms" || einstKlein_(z.zweck) !== einstKlein_(alt)) return;
+    b.blatt.getRange(z.zeile, b.sp.zweck + 1).setValue(neu);
+    b.blatt.getRange(z.zeile, b.sp.kategorie + 1).setValue(kategorie);
+  });
+}
+
+function einstPersonenAbgleichen_(b, altName, e, personen) {
+  var alle = einstellungenListe_().zeilen || [];
+  var altPre = einstKlein_(altName || e.name) + " ";
+  var gruppe = [];
+  einstGehoert_(alle, altName || e.name).concat(einstGehoert_(alle, e.name)).forEach(function (z) {
+    if (!gruppe.some(function (g) { return g.zeile === z.zeile; })) gruppe.push(z);
+  });
+  var namen = personen.map(einstKlein_);
+  var bleiben = gruppe.filter(function (z) { return namen.indexOf(einstKlein_(z.name)) !== -1; });
+  var weg = gruppe.filter(function (z) { return namen.indexOf(einstKlein_(z.name)) === -1; });
+  var setze = function (zeile, zweck) {
+    b.blatt.getRange(zeile, b.sp.zweck + 1).setValue(zweck);
+    b.blatt.getRange(zeile, b.sp.kategorie + 1).setValue(e.kategorie);
+  };
+
+  // Vorhandene Personen: Zweck und Kategorie nachziehen (Zweck umbenannt oder Kategorie geändert)
+  bleiben.forEach(function (z) {
+    var alt = String(z.zweck).replace(/^'/, "").trim();
+    var laenge = einstKlein_(alt).indexOf(altPre) === 0 ? altPre.length : einstKlein_(e.name).length + 1;
+    var neu = e.name + " " + alt.substring(laenge);
+    if (neu === alt && einstKlein_(z.kategorie) === einstKlein_(e.kategorie)) return;
+    setze(z.zeile, neu);
+    einstZweckAbgleichen_(b, alt, { zweck: neu, kategorie: e.kategorie });
+    if (einstKlein_(neu) !== einstKlein_(alt)) einstSmsUmhaengen_(b, alt, neu, e.kategorie);
+  });
+
+  // Neue Personen: alte Rückzahlung ohne Zweck übernehmen oder neue Zeile anlegen
+  personen.forEach(function (name) {
+    if (bleiben.some(function (z) { return einstKlein_(z.name) === einstKlein_(name); })) return;
+    var zweck = e.name + " " + name;
+    var frei = (einstellungenListe_().zeilen || []).filter(function (z) {
+      return z.liste === "rueckzahlung" && einstKlein_(z.name) === einstKlein_(name) && einstKlein_(z.kategorie) === einstKlein_(e.kategorie) && !z.zweck;
+    })[0];
+    if (frei) {
+      setze(frei.zeile, zweck);
+    } else {
+      var nr = b.blatt.getLastRow() + 1;
+      if (nr > b.blatt.getMaxRows()) b.blatt.insertRowAfter(b.blatt.getMaxRows());
+      var bereich = b.blatt.getRange(nr, 1, 1, b.breite);
+      var werte = bereich.getValues()[0];
+      EINST_KOPF_.forEach(function (n) { werte[b.sp[n]] = ""; });
+      werte[b.sp.liste] = "rueckzahlung";
+      werte[b.sp.name] = name;
+      werte[b.sp.kategorie] = e.kategorie;
+      werte[b.sp.zweck] = zweck;
+      bereich.setValues([werte]);
+    }
+    einstZweckAbgleichen_(b, "", { zweck: zweck, kategorie: e.kategorie });
+  });
+
+  // Entfernte Personen: Rückzahlung, ihr fester Zweck (ohne Betrag) und ihre SMS-Suchwörter fallen weg
+  if (!weg.length) return;
+  var wegZwecke = weg.map(function (z) { return einstKlein_(z.zweck); });
+  var wegZeilen = weg.map(function (z) { return z.zeile; });
+  var frisch = einstellungenListe_().zeilen || [];
+  var nochGenutzt = function (zw) {
+    return frisch.some(function (z) { return z.liste === "rueckzahlung" && einstKlein_(z.zweck) === zw && wegZeilen.indexOf(z.zeile) === -1; });
+  };
+  frisch.forEach(function (z) {
+    var zw = z.liste === "zweck" ? einstKlein_(z.name) : z.liste === "sms" ? einstKlein_(z.zweck) : "";
+    if (!zw || wegZwecke.indexOf(zw) === -1 || nochGenutzt(zw)) return;
+    if (z.liste === "zweck" && z.betragText) return;
+    if (wegZeilen.indexOf(z.zeile) === -1) wegZeilen.push(z.zeile);
+  });
+  wegZeilen.sort(function (a, c) { return c - a; }).forEach(function (nr) { b.blatt.deleteRow(nr); });
+}
+
+// SMS-Suchwörter eines Zwecks abgleichen: Zeilen "sms" mit diesem (oder dem alten) Zweck bekommen die Wörter aus der App.
+// Fehlende Wörter kommen dazu (ein Wort, das schon zu einem anderen Zweck gehört, wird umgehängt), überzählige Zeilen werden gelöscht.
+function einstSmsAbgleichen_(b, altZweck, zweck, kategorie, woerter) {
+  var alle = einstellungenListe_().zeilen || [];
+  var namen = [einstKlein_(zweck)];
+  if (altZweck) namen.push(einstKlein_(altZweck));
+  var offen = woerter.slice();
+  var weg = [];
+  var setze = function (z) {
+    b.blatt.getRange(z.zeile, b.sp.zweck + 1).setValue(zweck);
+    b.blatt.getRange(z.zeile, b.sp.kategorie + 1).setValue(kategorie);
+  };
+  alle.forEach(function (z) {
+    if (z.liste !== "sms") return;
+    var i = offen.map(einstKlein_).indexOf(einstKlein_(z.name));
+    if (i !== -1) { setze(z); offen.splice(i, 1); }
+    else if (namen.indexOf(einstKlein_(z.zweck)) !== -1) weg.push(z.zeile);
+  });
+  offen.forEach(function (w) {
+    var nr = b.blatt.getLastRow() + 1;
+    if (nr > b.blatt.getMaxRows()) b.blatt.insertRowAfter(b.blatt.getMaxRows());
+    var bereich = b.blatt.getRange(nr, 1, 1, b.breite);
+    var werte = bereich.getValues()[0];
+    EINST_KOPF_.forEach(function (n) { werte[b.sp[n]] = ""; });
+    werte[b.sp.liste] = "sms";
+    werte[b.sp.name] = w;
+    werte[b.sp.zweck] = zweck;
+    werte[b.sp.kategorie] = kategorie;
+    bereich.setValues([werte]);
+  });
+  weg.sort(function (a, c) { return c - a; }).forEach(function (nr) { b.blatt.deleteRow(nr); });
+}
+
+// Eigenanteil einer Kategorie abgleichen (ab 1.13.26): eine Zeile "eigenanteil" mit dieser (oder der alten) Kategorie.
+// wert = null löscht sie. Doppelte Zeilen fallen weg.
+function einstAnteilAbgleichen_(b, altName, name, wert) {
+  var namen = [einstKlein_(name)];
+  if (altName) namen.push(einstKlein_(altName));
+  var treffer = (einstellungenListe_().zeilen || []).filter(function (z) {
+    return z.liste === "eigenanteil" && namen.indexOf(einstKlein_(z.kategorie)) !== -1;
+  });
+  var weg = treffer.map(function (z) { return z.zeile; });
+  if (wert !== null) {
+    if (treffer.length) {
+      var erste = weg.shift();
+      b.blatt.getRange(erste, b.sp.kategorie + 1).setValue(name);
+      b.blatt.getRange(erste, b.sp.betrag + 1).setValue(wert);
+    } else {
+      var nr = b.blatt.getLastRow() + 1;
+      if (nr > b.blatt.getMaxRows()) b.blatt.insertRowAfter(b.blatt.getMaxRows());
+      var bereich = b.blatt.getRange(nr, 1, 1, b.breite);
+      var werte = bereich.getValues()[0];
+      EINST_KOPF_.forEach(function (n) { werte[b.sp[n]] = ""; });
+      werte[b.sp.liste] = "eigenanteil";
+      werte[b.sp.kategorie] = name;
+      werte[b.sp.betrag] = wert;
+      bereich.setValues([werte]);
+    }
+  }
+  weg.sort(function (a, c) { return c - a; }).forEach(function (nr) { b.blatt.deleteRow(nr); });
+}
+
+// SMS-Suchwörter eines Zwecks löschen (wenn der Zweck gelöscht wird)
+function einstSmsLoeschen_(b, zweck) {
+  var name = einstKlein_(zweck);
+  (einstellungenListe_().zeilen || [])
+    .filter(function (z) { return z.liste === "sms" && einstKlein_(z.zweck) === name; })
+    .map(function (z) { return z.zeile; })
+    .sort(function (a, c) { return c - a; })
+    .forEach(function (nr) { b.blatt.deleteRow(nr); });
+}
+
+// Ab 1.13.24: Rückzahlung und fester Zweck gehören zusammen (Wunsch der Person, 10.12.2026).
+// Die Person pflegt nur die Rückzahlung. Das Skript sorgt dafür, dass ihr Zweck auch als fester Zweck da ist
+// (für die Auswahl beim Buchen), mit derselben Kategorie und ohne Betrag.
+var einstKlein_ = function (t) { return String(t == null ? "" : t).replace(/^'/, "").trim().toLowerCase(); };
+
+function einstZweckAbgleichen_(b, altZweck, e) {
+  var alle = einstellungenListe_().zeilen || [];
+  var neu = einstKlein_(e.zweck);
+  var alt = einstKlein_(altZweck);
+  var zweckZeile = function (name) { return alle.filter(function (z) { return z.liste === "zweck" && einstKlein_(z.name) === name; })[0]; };
+  var vorhanden = zweckZeile(neu);
+  if (vorhanden) {
+    if (!vorhanden.betragText && einstKlein_(vorhanden.kategorie) !== einstKlein_(e.kategorie)) {
+      b.blatt.getRange(vorhanden.zeile, b.sp.kategorie + 1).setValue(e.kategorie);
+    }
+    return;
+  }
+  // Zweck der Rückzahlung umbenannt: den alten festen Zweck mit umbenennen, wenn ihn keine andere Rückzahlung braucht
+  var alteZeile = alt && alt !== neu ? zweckZeile(alt) : null;
+  var andere = alle.some(function (z) { return z.liste === "rueckzahlung" && einstKlein_(z.zweck) === alt; });
+  if (alteZeile && !andere && !alteZeile.betragText) {
+    b.blatt.getRange(alteZeile.zeile, b.sp.name + 1).setValue(e.zweck);
+    b.blatt.getRange(alteZeile.zeile, b.sp.kategorie + 1).setValue(e.kategorie);
+    return;
+  }
+  var nr = b.blatt.getLastRow() + 1;
+  if (nr > b.blatt.getMaxRows()) b.blatt.insertRowAfter(b.blatt.getMaxRows());
+  var bereich = b.blatt.getRange(nr, 1, 1, b.breite);
+  var werte = bereich.getValues()[0];
+  EINST_KOPF_.forEach(function (n) { werte[b.sp[n]] = ""; });
+  werte[b.sp.liste] = "zweck";
+  werte[b.sp.name] = e.zweck;
+  werte[b.sp.kategorie] = e.kategorie;
+  bereich.setValues([werte]);
 }
 
 function einstellungLoeschen_(data) {
@@ -813,6 +1049,25 @@ function einstellungLoeschen_(data) {
   var nr = Number(data.zeile) || 0;
   if (!einstPasst_(b, nr, data.alt)) return EINST_GEAENDERT_;
   b.blatt.deleteRow(nr);
+  // Rückzahlung gelöscht: ihren festen Zweck mit löschen, wenn ihn keine andere Rückzahlung braucht und er keinen Betrag hat
+  if (einstKlein_(data.alt.liste) === "rueckzahlung" && data.alt.zweck) {
+    var zweck = einstKlein_(data.alt.zweck);
+    var alle = einstellungenListe_().zeilen || [];
+    var andere = alle.some(function (z) { return z.liste === "rueckzahlung" && einstKlein_(z.zweck) === zweck; });
+    var zeile = alle.filter(function (z) { return z.liste === "zweck" && einstKlein_(z.name) === zweck && !z.betragText; })[0];
+    if (zeile && !andere) b.blatt.deleteRow(zeile.zeile);
+    if (!andere) einstSmsLoeschen_(b, data.alt.zweck);
+  }
+  // Kategorie gelöscht: ihren Eigenanteil mit löschen (ab 1.13.26)
+  if (einstKlein_(data.alt.liste) === "kategorie" && data.alt.name) einstAnteilAbgleichen_(b, null, data.alt.name, null);
+  // Fester Zweck gelöscht: seine SMS-Suchwörter mit löschen, wenn keine Rückzahlung diesen Zweck nutzt
+  if (einstKlein_(data.alt.liste) === "zweck" && data.alt.name) {
+    var name = einstKlein_(data.alt.name);
+    var genutzt = (einstellungenListe_().zeilen || []).some(function (z) { return z.liste === "rueckzahlung" && einstKlein_(z.zweck) === name; });
+    if (!genutzt) einstSmsLoeschen_(b, data.alt.name);
+    // Ab 1.13.27: seine Rückzahlungen (Personen) mit löschen
+    einstPersonenAbgleichen_(b, null, { name: String(data.alt.name), kategorie: String(data.alt.kategorie || "") }, []);
+  }
   analyseVergessen_();
   return einstellungenListe_();
 }
