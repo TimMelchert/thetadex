@@ -42,7 +42,7 @@ const ADRESSE = /^https:\/\/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]+)\/ex
 // Schon geladene Bilder (Drive-Kennung → data:-Bild), nur im Arbeitsspeicher
 const bilder = bildSpeicher('dsa');
 const holeBild = bilder.hole;
-// 3D-Modelle (ab 1.13.31): Bogen-Kennung und Modell → GLB-Datei, nur im Arbeitsspeicher
+// 3D-Modelle (ab 1.13.33): Bogen-Kennung und Modell → GLB-Datei, nur im Arbeitsspeicher
 const modelle = new Map();
 const MAX_MODELL = 8000000;
 // Verlauf: gewählter Zähler und ob alle Änderungen zu sehen sind
@@ -549,7 +549,7 @@ export function render(container, ctx = {}) {
         return el('section', { class: 'dsa-abschnitt dsa-kopf-karte', attrs: { 'aria-label': 'Kopf' } }, inhalt);
     }
 
-    // --- 3D-Modell (1.13.31, Wunsch der Person, 10.12.2026): Tipp auf das Bild zeigt das Modell drehbar ---
+    // --- 3D-Modell (1.13.33, Wunsch der Person, 10.12.2026): Tipp auf das Bild zeigt das Modell drehbar ---
     async function holeModell(bogen) {
         const key = bogen.id + ':' + bogen.modell;
         if (modelle.has(key)) return modelle.get(key);
@@ -990,7 +990,7 @@ export function render(container, ctx = {}) {
         ]);
     }
 
-    // 3D-Modell im Formular (1.13.31): GLB-Datei wählen (höchstens 8 MB) oder Drive-Link, „Modell entfernen“.
+    // 3D-Modell im Formular (1.13.33): GLB-Datei wählen (höchstens 8 MB) oder Drive-Link, „Modell entfernen“.
     // Mitgeschickt wird es nur, wenn sich etwas geändert hat: { modell_daten } (neu) oder { modell } (Link, bisher oder leer).
     function modellFeld(kennung) {
         let daten = null;

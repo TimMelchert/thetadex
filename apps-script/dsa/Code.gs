@@ -39,7 +39,7 @@ var ABENTEUER_ARTEN_ = ["spieler", "dm", "ideen"];
 // Ab 1.13.15: meister = wer gemastert hat (freier Text, 80, freiwillig)
 // Ab 1.13.18: geschichte = Hintergrundgeschichte eines Charakters (höchstens 10000 Zeichen, Zeilenumbrüche bleiben).
 // Ab 1.13.19 lesen sie auch der Gruppen-Link und die alten Links je Bogen (Entscheidung der Person, 7.12.2026).
-// Ab 1.13.31: modell = Drive-Kennung eines 3D-Modells (GLB-Datei im Ordner „Thetadex DSA“, Wunsch der Person, 10.12.2026).
+// Ab 1.13.33: modell = Drive-Kennung eines 3D-Modells (GLB-Datei im Ordner „Thetadex DSA“, Wunsch der Person, 10.12.2026).
 // Tipp auf das Bild des Bogens zeigt es drehbar. Mit Passwort und im Gruppen-Link, nicht in den alten Links je Bogen.
 var NEUE_SPALTEN_ = { boegen: ["geschichte", "modell"], verlauf: ["abenteuer_id", "tag"], abenteuer: ["dabei", "mitspieler", "kampagne", "datum", "meister"] };
 var MAX_DABEI_ = 20;
@@ -71,7 +71,7 @@ var MAX_ZAHL_ = 1000000;              // Start, Höchstwert und Änderung eines 
 var BILD_ORDNER_NAME_ = "Thetadex DSA";
 var MAX_BILD_TEXT_ = 4000000;
 var MAX_BILD_SENDEN_ = 1500000;
-var MAX_MODELL_ = 8000000;            // 3D-Modell (GLB): höchstens 8 MB (ab 1.13.31)
+var MAX_MODELL_ = 8000000;            // 3D-Modell (GLB): höchstens 8 MB (ab 1.13.33)
 // Gruppen-Link (ab 1.13.8): Grenzen gegen Missbrauch, gezählt für alle Besucher zusammen
 var OFFEN_SCHREIBEN_MAX_ = 150;       // Änderungen je 10 Minuten
 var OFFEN_BILDER_MAX_ = 40;           // hochgeladene Bilder je Stunde
@@ -812,7 +812,7 @@ function bogenSpeichern_(data) {
       if (bild.fehler) throw new Eingabe_(bild.fehler);
       werte.bild = bild.id;
     }
-    // 3D-Modell (ab 1.13.31) nur, wenn die App es mitschickt (modell_daten = neu hochgeladen, modell = Link/Kennung oder leer)
+    // 3D-Modell (ab 1.13.33) nur, wenn die App es mitschickt (modell_daten = neu hochgeladen, modell = Link/Kennung oder leer)
     if (b.modell_daten != null || b.modell != null) {
       if (sp.modell == null) throw new Eingabe_("Für das 3D-Modell fehlt im Blatt 'boegen' die Spalte 'modell'. Bitte im Editor einmal 'einrichten' ausführen.");
       var modell = modellAus_(b);
@@ -1207,7 +1207,7 @@ function bildDaten_(id) {
   return { typ: blob.getContentType(), daten: Utilities.base64Encode(blob.getBytes()) };
 }
 
-// --- 3D-Modell eines Bogens (ab 1.13.31, Wunsch der Person, 10.12.2026) ---
+// --- 3D-Modell eines Bogens (ab 1.13.33, Wunsch der Person, 10.12.2026) ---
 // Eine GLB-Datei im Drive, im Sheet steht nur ihre Kennung. Gelesen wird immer über die Kennung des Bogens,
 // nie über eine Drive-Kennung von außen: So kommt auch über den Gruppen-Link nur heraus, was die Person eingetragen hat.
 

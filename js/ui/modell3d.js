@@ -1,4 +1,4 @@
-// Kleiner 3D-Betrachter für GLB-Dateien (ab 1.13.31, Pen & Paper: Tipp auf das Bild eines Bogens).
+// Kleiner 3D-Betrachter für GLB-Dateien (ab 1.13.33, Pen & Paper: Tipp auf das Bild eines Bogens).
 // Ohne fremde Bibliothek (STAND.md 1.5): liest die GLB-Datei selbst und zeichnet sie mit WebGL 2.
 // Kann: Dreiecke, Knoten mit Verschiebung, Drehung und Größe, Farbbild (baseColorTexture), KHR_mesh_quantization.
 // Kann nicht: Draco-Kompression, Animation, Licht und Schatten aus der Datei. Dann kommt eine klare Meldung.

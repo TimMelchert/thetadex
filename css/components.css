@@ -1228,7 +1228,7 @@ button.dsa-zaehler-kachel:focus-visible { outline: 3px solid var(--bereich); out
 .dsa-muenze-eisen { background: radial-gradient(circle at 35% 30%, #D9D9D9, #7D7D7D 55%, #4A4A4A); color: #FFFFFF; }
 .dsa-bild-box { padding: 0; font: inherit; color: inherit; cursor: zoom-in; }
 .dsa-bild-box:focus-visible { outline: 3px solid var(--bereich); outline-offset: 2px; }
-/* 3D-Modell (ab 1.13.31): Fläche zum Drehen, Finger bewegen das Modell statt die Seite */
+/* 3D-Modell (ab 1.13.33): Fläche zum Drehen, Finger bewegen das Modell statt die Seite */
 .dsa-modell { display: block; width: 100%; height: min(65vh, 560px); margin-top: 8px; border-radius: var(--rund); border: 1px solid var(--linie); background: var(--kachel); touch-action: none; cursor: grab; }
 .dsa-modell:active { cursor: grabbing; }
 .dsa-modell:focus-visible { outline: 3px solid var(--bereich); outline-offset: 2px; }
@@ -1326,6 +1326,13 @@ button.dsa-zaehler-kachel:focus-visible { outline: 3px solid var(--bereich); out
 .finanz-einst-zeile:hover, .finanz-einst-zeile:focus-visible { background: var(--kachel); }
 .finanz-einst-zeile.hat-hinweis { border-left: 4px solid var(--minus-schrift); }
 .finanz-einst-name { font-weight: 600; overflow-wrap: anywhere; }
+.finanz-einst-personen { display: grid; gap: 8px; }
+.finanz-einst-personen[hidden] { display: none; }
+.finanz-einst-personen-liste { display: grid; gap: 10px; }
+.finanz-einst-person { display: grid; grid-template-columns: minmax(0, 1fr) 48px; gap: 6px; padding: 8px; border: 1px solid var(--linie); border-radius: var(--rund); }
+.finanz-einst-person > input { grid-column: 1 / -1; }
+.finanz-einst-weg { width: 48px; min-width: 48px; padding: 0; margin: 0; }
+.finanz-einst-personen > .knopf { justify-self: start; margin-top: 0; }
 .finanz-einst-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .finanz-einst-chip { min-height: 44px; padding: 0 14px; border: 1px solid var(--linie); border-radius: 999px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .finanz-einst-chip:hover, .finanz-einst-chip:focus-visible { background: var(--kachel); }
