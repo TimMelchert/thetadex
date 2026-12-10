@@ -563,7 +563,7 @@ export function render(container, ctx = {}) {
     }
 
     function zeigeModellFenster(bogen, bildAdresse) {
-        const leinwand = el('canvas', { class: 'dsa-modell', attrs: { tabindex: '0', role: 'img', 'aria-label': '3D-Modell: ' + bogen.name + '. Mit den Pfeiltasten drehen, mit Plus und Minus zoomen.' } });
+        const leinwand = el('canvas', { class: 'dsa-modell', attrs: { tabindex: '0', role: 'img', 'aria-label': '3D-Modell: ' + bogen.name + '. Mit den Pfeiltasten drehen, mit Umschalt und Pfeiltasten verschieben, mit Plus und Minus zoomen.' } });
         const status = el('p', { class: 'meldung', text: 'Modell lädt …', attrs: { role: 'status', 'aria-live': 'polite' } });
         const knoepfe = [
             bildAdresse ? el('button', {
@@ -578,7 +578,7 @@ export function render(container, ctx = {}) {
         oeffneDialog(bogen.name, [
             leinwand,
             status,
-            el('p', { class: 'leise besitz-hinweis', text: 'Ziehen zum Drehen. Zwei Finger oder Mausrad zum Zoomen. Doppeltipp: zurück.' }),
+            el('p', { class: 'leise besitz-hinweis', text: 'Ziehen: drehen. Zwei Finger: zoomen und verschieben. Am PC: Mausrad zoomt zur Maus, rechte Maustaste verschiebt. Doppeltipp: zurück.' }),
             el('div', { class: 'besitz-form-knoepfe' }, knoepfe)
         ]);
         holeModell(bogen)

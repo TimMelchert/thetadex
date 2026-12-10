@@ -2,7 +2,8 @@
 // Ohne fremde Bibliothek (STAND.md 1.5): liest die GLB-Datei selbst und zeichnet sie mit WebGL 2.
 // Kann: Dreiecke, Knoten mit Verschiebung, Drehung und Größe, Farbbild (baseColorTexture), KHR_mesh_quantization.
 // Kann nicht: Draco-Kompression, Animation, Licht und Schatten aus der Datei. Dann kommt eine klare Meldung.
-// Bedienung: ziehen = drehen, Mausrad oder zwei Finger = näher und weiter, Doppeltipp = zurück zum Anfang.
+// Bedienung: ziehen = drehen, Mausrad oder zwei Finger auseinander = näher und weiter (zur Stelle unter Maus bzw. Fingern),
+// zwei Finger ziehen oder rechte Maustaste (oder Umschalt + ziehen) = verschieben, Doppeltipp = zurück zum Anfang.
 
 const ART = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
 const ANZAHL = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
@@ -252,7 +253,7 @@ export async function zeigeModell(leinwand, puffer) {
     gl.bindVertexArray(null);
 
     // Blickwinkel: gedreht um die Hochachse (y), geneigt (x), Abstand
-    const start = { y: 0, x: 0.08, abstand: groesse * 1.6 };
+    const start = { y: 0, x: 0.08, abstand: groesse * 1.6, px: 0, py: 0 };
     let blick = { ...start };
     let geplant = false;
     let aus = false;
@@ -268,7 +269,7 @@ export async function zeigeModell(leinwand, puffer) {
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.enable(gl.DEPTH_TEST);
         gl.disable(gl.CULL_FACE);   // Umhänge und Stoffe sind oft nur eine Fläche: beide Seiten zeigen
-        const sicht = mal(schiebe(0, 0, -blick.abstand), mal(drehX(blick.x), mal(drehY(blick.y), schiebe(-mitte[0], -mitte[1], -mitte[2]))));
+        const sicht = mal(schiebe(blick.px, blick.py, -blick.abstand), mal(drehX(blick.x), mal(drehY(blick.y), schiebe(-mitte[0], -mitte[1], -mitte[2]))));
         gl.uniformMatrix4fv(ort('uProj'), false, perspektive(0.6, w / h, groesse / 100, groesse * 10));
         gl.uniformMatrix4fv(ort('uSicht'), false, sicht);
         gl.uniform1i(ort('uBild'), 0);
@@ -289,10 +290,26 @@ export async function zeigeModell(leinwand, puffer) {
     const finger = new Map();
     let letzterAbstand = 0;
     let letzterTipp = 0;
-    const nah = (f) => { blick.abstand = Math.min(Math.max(blick.abstand * f, groesse * 0.25), groesse * 4); neu(); };
+    // Größe eines Bildschirmpunkts in der Ebene der Modellmitte
+    const proPunkt = () => 2 * blick.abstand * Math.tan(0.3) / Math.max(leinwand.clientHeight, 1);
+    // Verschieben um dx, dy Bildschirmpunkte
+    const schieben = (dx, dy) => { const f = proPunkt(); blick.px += dx * f; blick.py -= dy * f; neu(); };
+    // Näher oder weiter (f < 1 = näher). x, y = Stelle auf dem Bildschirm, die dabei stehen bleibt (sonst die Mitte).
+    const nah = (f, x = null, y = null) => {
+        const alt = blick.abstand;
+        blick.abstand = Math.min(Math.max(alt * f, groesse * 0.08), groesse * 4);
+        if (x != null) {
+            const k = blick.abstand / alt, rand = leinwand.getBoundingClientRect(), p = (alt * 2 * Math.tan(0.3)) / Math.max(rand.height, 1);
+            const ox = (x - rand.left - rand.width / 2) * p, oy = -(y - rand.top - rand.height / 2) * p;
+            blick.px += ox * (k - 1);
+            blick.py += oy * (k - 1);
+        }
+        neu();
+    };
     const runter = (e) => {
         leinwand.setPointerCapture(e.pointerId);
-        finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        // Rechte oder mittlere Maustaste oder Umschalt-Taste: verschieben statt drehen
+        finger.set(e.pointerId, { x: e.clientX, y: e.clientY, schieben: e.button === 1 || e.button === 2 || e.shiftKey });
         if (finger.size === 1) {
             const jetzt = Date.now();
             if (jetzt - letzterTipp < 300) { blick = { ...start }; neu(); }
@@ -303,22 +320,30 @@ export async function zeigeModell(leinwand, puffer) {
     const bewegt = (e) => {
         const alt = finger.get(e.pointerId);
         if (!alt) return;
-        finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (finger.size === 1) {
-            blick.y += (e.clientX - alt.x) * 0.01;
-            blick.x = Math.min(Math.max(blick.x + (e.clientY - alt.y) * 0.01, -1.4), 1.4);
-            neu();
-        } else if (finger.size === 2) {
+        if (finger.size === 2) {
+            // Zwei Finger: Mitte verschiebt, Abstand zoomt (zur Stelle zwischen den Fingern)
+            const [a0, b0] = [...finger.values()];
+            finger.set(e.pointerId, { ...alt, x: e.clientX, y: e.clientY });
             const [a, b] = [...finger.values()];
+            schieben((a.x + b.x - a0.x - b0.x) / 2, (a.y + b.y - a0.y - b0.y) / 2);
             const d = Math.hypot(a.x - b.x, a.y - b.y);
-            if (letzterAbstand) nah(letzterAbstand / d);
+            if (letzterAbstand && d) nah(letzterAbstand / d, (a.x + b.x) / 2, (a.y + b.y) / 2);
             letzterAbstand = d;
+            return;
         }
+        finger.set(e.pointerId, { ...alt, x: e.clientX, y: e.clientY });
+        if (finger.size !== 1) return;
+        if (alt.schieben) { schieben(e.clientX - alt.x, e.clientY - alt.y); return; }
+        blick.y += (e.clientX - alt.x) * 0.01;
+        blick.x = Math.min(Math.max(blick.x + (e.clientY - alt.y) * 0.01, -1.4), 1.4);
+        neu();
     };
     const hoch = (e) => { finger.delete(e.pointerId); letzterAbstand = 0; };
-    const rad = (e) => { e.preventDefault(); nah(e.deltaY > 0 ? 1.1 : 1 / 1.1); };
+    const rad = (e) => { e.preventDefault(); nah(e.deltaY > 0 ? 1.1 : 1 / 1.1, e.clientX, e.clientY); };
+    const menue = (e) => e.preventDefault();   // rechte Maustaste verschiebt, kein Menü
     const tasten = (e) => {
         const schritt = { ArrowLeft: [0, -0.15], ArrowRight: [0, 0.15], ArrowUp: [-0.1, 0], ArrowDown: [0.1, 0] }[e.key];
+        if (schritt && e.shiftKey) { e.preventDefault(); schieben(-schritt[1] * 100, -schritt[0] * 150); return; }
         if (schritt) { e.preventDefault(); blick.x = Math.min(Math.max(blick.x + schritt[0], -1.4), 1.4); blick.y += schritt[1]; neu(); }
         if (e.key === '+') nah(1 / 1.1);
         if (e.key === '-') nah(1.1);
@@ -329,6 +354,7 @@ export async function zeigeModell(leinwand, puffer) {
     leinwand.addEventListener('pointercancel', hoch);
     leinwand.addEventListener('wheel', rad, { passive: false });
     leinwand.addEventListener('keydown', tasten);
+    leinwand.addEventListener('contextmenu', menue);
     const beobachter = 'ResizeObserver' in window ? new ResizeObserver(neu) : null;
     if (beobachter) beobachter.observe(leinwand);
     neu();
@@ -342,6 +368,7 @@ export async function zeigeModell(leinwand, puffer) {
         leinwand.removeEventListener('pointercancel', hoch);
         leinwand.removeEventListener('wheel', rad);
         leinwand.removeEventListener('keydown', tasten);
+        leinwand.removeEventListener('contextmenu', menue);
         const verlust = gl.getExtension('WEBGL_lose_context');
         if (verlust) verlust.loseContext();
     };
