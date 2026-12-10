@@ -152,7 +152,7 @@ export function einstellungenBereich(box, beiAenderung) {
         zaehler.textContent = 'Nur mit Hinweis (' + mitHinweis.length + ')';
         filter.hidden = !mitHinweis.length;
         if (!mitHinweis.length) nurHinweise.checked = false;
-        // Ab 1.13.23: Zwecke, die zu einer Rückzahlung gehören, stehen nur bei der Rückzahlung (Wunsch der Person, 10.12.2026)
+        // Ab 1.13.24: Zwecke, die zu einer Rückzahlung gehören, stehen nur bei der Rückzahlung (Wunsch der Person, 10.12.2026)
         const zuRueckzahlung = (z) => z.liste === 'zweck' && !z.betragText && !hinweise(z, zeilen).length
             && zeilen.some((x) => x.liste === 'rueckzahlung' && norm(x.zweck) === norm(z.name));
         const sichtbar = (nurHinweise.checked ? mitHinweis : zeilen).filter((z) => !zuRueckzahlung(z));

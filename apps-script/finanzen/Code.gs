@@ -808,7 +808,7 @@ function einstellungSpeichern_(data) {
   return einstellungenListe_();
 }
 
-// Ab 1.13.23: Rückzahlung und fester Zweck gehören zusammen (Wunsch der Person, 10.12.2026).
+// Ab 1.13.24: Rückzahlung und fester Zweck gehören zusammen (Wunsch der Person, 10.12.2026).
 // Die Person pflegt nur die Rückzahlung. Das Skript sorgt dafür, dass ihr Zweck auch als fester Zweck da ist
 // (für die Auswahl beim Buchen), mit derselben Kategorie und ohne Betrag.
 var einstKlein_ = function (t) { return String(t == null ? "" : t).replace(/^'/, "").trim().toLowerCase(); };
