@@ -1321,6 +1321,10 @@ button.dsa-zaehler-kachel:focus-visible { outline: 3px solid var(--bereich); out
 .finanz-einst-zeile:hover, .finanz-einst-zeile:focus-visible { background: var(--kachel); }
 .finanz-einst-zeile.hat-hinweis { border-left: 4px solid var(--minus-schrift); }
 .finanz-einst-name { font-weight: 600; overflow-wrap: anywhere; }
+.finanz-einst-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.finanz-einst-chip { min-height: 44px; padding: 0 14px; border: 1px solid var(--linie); border-radius: 999px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.finanz-einst-chip:hover, .finanz-einst-chip:focus-visible { background: var(--kachel); }
+.finanz-einst-chip.hat-hinweis { border-color: var(--minus-schrift); border-width: 2px; }
 .finanz-einst-hinweis { color: var(--minus-schrift); margin: 0; }
 .finanz-einst-monate { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 8px; margin: 12px 0 0; padding: 8px 10px; border: 1px solid var(--linie); border-radius: var(--rund); }
 .finanz-einst-monate legend { font-weight: 600; padding: 0 4px; }
