@@ -9,6 +9,7 @@ import { api } from '../api.js';
 import { zeigeGespeichert } from '../ui/overlay.js';
 import { auswertung } from './finanzen-auswertung.js';
 import { smsBereich } from './finanzen-sms.js';
+import { einstellungenBereich } from './finanzen-einstellungen.js';
 
 // Konten wie im Finanz-Skript (KONTEN_). [Wert fürs Skript, Name in der Auswahl, Schlüssel in den Ständen, kurzer Name]
 // Kreditkarte gibt es seit 9.11.2026 nicht mehr (Wunsch der Person): nicht mehr in den Ständen und beim Buchen.
@@ -194,6 +195,9 @@ export function render(container, ctx) {
     const buchenBox = el('div', { attrs: { id: 'finanz-buchen', 'data-modus': 'buchen' } }, [haupt, sms.box]);
     const auswertungBox = el('div', { attrs: { id: 'finanz-auswertung', hidden: true } });
     let auswertungTeil = null;
+    // Einstellungen (ab 1.13.21): Blatt „Einstellungen“ in der App bearbeiten. Nach jeder Änderung Formular und Auswertung neu laden.
+    const einstBox = el('div', { attrs: { id: 'finanz-einstellungen', hidden: true } });
+    let einstTeil = null;
     const ansichtKnoepfe = [['Buchen', 'buchen', 'finanz-buchen'], ['SMS', 'sms', 'sms-karte'], ['Auswertung', 'auswertung', 'finanz-auswertung']].map(([text, modus, ziel], i) => {
         const b = el('button', {
             class: 'ansicht' + (modus === 'sms' ? ' ansicht-sms' : ''), text,
@@ -202,12 +206,25 @@ export function render(container, ctx) {
         });
         return [b, modus];
     });
+    // Zahnrad rechts über dem Bereich (Wunsch der Person, 10.12.2026): öffnet die Einstellungen, nochmal tippen geht zurück zu „Buchen“
+    const zahnrad = el('button', {
+        class: 'knopf knopf-zweit finanz-zahnrad',
+        attrs: { type: 'button', 'aria-label': 'Einstellungen', title: 'Einstellungen', 'aria-pressed': 'false', 'aria-controls': 'finanz-einstellungen' },
+        on: { click: () => zeigeModus(zahnrad.getAttribute('aria-pressed') === 'true' ? 'buchen' : 'einstellungen') }
+    }, [el('span', { class: 'reiter-symbol', attrs: { 'data-symbol': 'einstellungen', 'aria-hidden': 'true' } })]);
+    ansichtKnoepfe.push([zahnrad, 'einstellungen']);
     const smsKnopf = ansichtKnoepfe[1][0];
     smsKnopf.hidden = true;
     function zeigeModus(modus) {
         ansichtKnoepfe.forEach(([k, m]) => k.setAttribute('aria-pressed', m === modus ? 'true' : 'false'));
-        buchenBox.hidden = modus === 'auswertung';
+        buchenBox.hidden = modus === 'auswertung' || modus === 'einstellungen';
         auswertungBox.hidden = modus !== 'auswertung';
+        einstBox.hidden = modus !== 'einstellungen';
+        if (modus === 'einstellungen') {
+            if (!einstTeil) einstTeil = einstellungenBereich(einstBox, () => { auswertungAktuell = false; laden(); });
+            einstTeil.laden();
+            return;
+        }
         if (modus !== 'auswertung') buchenBox.dataset.modus = modus;
         if (modus !== 'auswertung' || auswertungAktuell) return;
         auswertungAktuell = true;
@@ -237,7 +254,9 @@ export function render(container, ctx) {
     container.append(el('h1', { class: 'bereich-titel titel-mit-emoji' }, [
         el('span', { class: 'titel-emoji', text: '💶', attrs: { 'aria-hidden': 'true' } }),
         el('span', { text: ctx.bereich.titel })
-    ]), el('div', { class: 'ansichten' }, ansichtKnoepfe.map(([b]) => b)), buchenBox, auswertungBox);
+    ]), el('div', { class: 'finanz-ansichten-zeile' }, [
+        el('div', { class: 'ansichten' }, ansichtKnoepfe.filter(([b]) => b !== zahnrad).map(([b]) => b)), zahnrad
+    ]), buchenBox, auswertungBox, einstBox);
 
     // Zuletzt bekannte Stände sofort zeigen, dann frisch laden
     zeigeStaende(lesen('kontostaende'));

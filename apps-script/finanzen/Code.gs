@@ -83,6 +83,9 @@ function doPost(e) {
     if (data.action === "einstellungen") return jsonOut_(einstellungenLesen_());
     if (data.action === "analyse") return analyseMitZwischenspeicher_(data.frisch === true);
     if (data.action === "buchungen") return jsonOut_(buchungenLesen_(data));
+    if (data.action === "einstellungenListe") return jsonOut_(einstellungenListe_());
+    if (data.action === "einstellungSpeichern") return jsonOut_(mitSperre_(function () { return einstellungSpeichern_(data); }));
+    if (data.action === "einstellungLoeschen") return jsonOut_(mitSperre_(function () { return einstellungLoeschen_(data); }));
     if (data.action === "smsListe") return jsonOut_(smsListe_());
     if (data.action === "smsErledigt") return jsonOut_(mitSperre_(function () { return smsErledigt_(data.id); }));
 
@@ -660,6 +663,158 @@ function einstellungenLesen_() {
     else if (liste === "sms" && name) aus.smsWoerter.push({ name: name, zweck: zelle(z, "zweck"), kategorie: kat });
   }
   return aus;
+}
+
+// --- 6b. EINSTELLUNGEN IN DER APP BEARBEITEN (ab 1.13.21) ---
+// Die App zeigt alle Zeilen des Blatts "Einstellungen" und kann eine Zeile neu anlegen, ändern oder löschen.
+// Eine Zeile wird über ihre Nummer gefunden. Vor jeder Änderung prüft das Skript, ob die Zeile noch so aussieht,
+// wie die App sie geladen hat (sonst wurde im Sheet inzwischen etwas verschoben oder geändert).
+
+var EINST_LISTEN_ = ["zweck", "kategorie", "rueckzahlung", "eigenanteil", "sms"];
+
+// Öffnet das Blatt und sucht die Spalten. Für das Schreiben müssen alle sechs Spalten in Zeile 1 stehen.
+function einstBlatt_(alleSpalten) {
+  var blatt = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(BLATT_EINST_);
+  if (!blatt) return { fehler: { error: "blatt", message: "Blatt '" + BLATT_EINST_ + "' fehlt. Bitte im Editor einmal 'einrichten' ausführen." } };
+  var breite = Math.max(blatt.getLastColumn(), 1);
+  var kopf = blatt.getRange(1, 1, 1, breite).getDisplayValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
+  var sp = {};
+  var fehlt = [];
+  EINST_KOPF_.forEach(function (n) {
+    sp[n] = kopf.indexOf(n);
+    if (sp[n] === -1 && (alleSpalten || n === "liste" || n === "name")) fehlt.push(n);
+  });
+  if (fehlt.length) return { fehler: { error: "blatt", message: "Im Blatt '" + BLATT_EINST_ + "' fehlen in Zeile 1 die Spalten: " + fehlt.join(", ") + "." } };
+  return { blatt: blatt, sp: sp, breite: breite };
+}
+
+// Eine Zeile als Objekt (Texte so, wie sie im Sheet zu sehen sind; Betrag als Zahl, wenn möglich)
+function einstZeile_(sp, text, roh, nr) {
+  var zelle = function (n) { return sp[n] === -1 ? "" : String(text[sp[n]]).trim(); };
+  var betrag = null;
+  var betragText = zelle("betrag");
+  if (sp.betrag !== -1 && betragText !== "") {
+    var v = roh[sp.betrag];
+    var n = typeof v === "number" ? v : Number(String(v).replace(",", "."));
+    betrag = isFinite(n) ? Math.round(n * 100) / 100 : null;
+  }
+  return {
+    zeile: nr, liste: zelle("liste").toLowerCase(), name: zelle("name"), kategorie: zelle("kategorie"),
+    betrag: betrag, betragText: betragText, zweck: zelle("zweck"), monate: zelle("monate")
+  };
+}
+
+// Alle nicht leeren Zeilen (höchstens 500) mit ihrer Zeilennummer im Sheet
+function einstellungenListe_() {
+  var b = einstBlatt_(false);
+  if (b.fehler) return b.fehler;
+  var letzte = Math.min(b.blatt.getLastRow(), 501);
+  var zeilen = [];
+  if (letzte >= 2) {
+    var bereich = b.blatt.getRange(2, 1, letzte - 1, b.breite);
+    var text = bereich.getDisplayValues();
+    var roh = bereich.getValues();
+    for (var i = 0; i < text.length; i++) {
+      var z = einstZeile_(b.sp, text[i], roh[i], i + 2);
+      if (z.liste || z.name || z.kategorie || z.betragText || z.zweck || z.monate) zeilen.push(z);
+    }
+  }
+  return { zeilen: zeilen, spalten: EINST_KOPF_.filter(function (n) { return b.sp[n] !== -1; }) };
+}
+
+// Prüft, ob die Zeile noch so aussieht wie beim Laden in der App (Art, Name, Kategorie, Zweck)
+function einstPasst_(b, nr, alt) {
+  if (!alt || typeof alt !== "object") return false;
+  if (!(nr >= 2 && nr <= b.blatt.getLastRow() && Math.floor(nr) === nr)) return false;
+  var bereich = b.blatt.getRange(nr, 1, 1, b.breite);
+  var z = einstZeile_(b.sp, bereich.getDisplayValues()[0], bereich.getValues()[0], nr);
+  return ["liste", "name", "kategorie", "zweck"].every(function (n) {
+    var soll = String(alt[n] == null ? "" : alt[n]).trim();
+    return (n === "liste" ? soll.toLowerCase() : soll) === z[n];
+  });
+}
+
+var EINST_GEAENDERT_ = { error: "geaendert", message: "Diese Zeile wurde inzwischen im Sheet geändert oder verschoben. Bitte neu laden und nochmal versuchen." };
+
+// Prüft einen Eintrag aus der App. Felder, die für die Art nicht zählen, werden leer geschrieben.
+function einstPruefen_(e) {
+  if (!e || typeof e !== "object") return { fehler: "Ungültiger Eintrag" };
+  var liste = String(e.liste || "").trim().toLowerCase();
+  if (EINST_LISTEN_.indexOf(liste) === -1) return { fehler: "Ungültige Art" };
+  var mit = {
+    name: liste !== "eigenanteil",
+    kategorie: liste !== "kategorie",
+    betrag: liste === "zweck" || liste === "eigenanteil",
+    zweck: liste === "rueckzahlung" || liste === "sms",
+    monate: liste === "zweck"
+  };
+  var aus = { liste: liste, name: "", kategorie: "", betrag: "", zweck: "", monate: "" };
+  if (mit.name) aus.name = bereinigeText_(e.name, 100);
+  if (mit.kategorie) aus.kategorie = bereinigeText_(e.kategorie, 40);
+  if (mit.zweck) aus.zweck = bereinigeText_(e.zweck, 100);
+  if (mit.betrag && e.betrag !== null && e.betrag !== undefined && e.betrag !== "") {
+    var n = Number(e.betrag);
+    if (!isFinite(n) || n < 0 || n > 1000000) return { fehler: "Ungültiger Betrag" };
+    aus.betrag = Math.round(n * 100) / 100;
+  }
+  if (mit.monate && e.monate) {
+    if (!Array.isArray(e.monate) || e.monate.length > 12) return { fehler: "Ungültige Monate" };
+    var m = monateAus_(e.monate.join(","));
+    if (m.length !== e.monate.length) return { fehler: "Ungültige Monate" };
+    aus.monate = m.sort(function (a, b) { return a - b; }).join(", ");
+  }
+  if (mit.name && !aus.name) return { fehler: "Bitte einen Namen eingeben." };
+  if ((liste === "rueckzahlung" || liste === "eigenanteil") && !aus.kategorie) return { fehler: "Bitte eine Kategorie eingeben." };
+  if (liste === "rueckzahlung" && !aus.zweck) return { fehler: "Bitte den Zweck der Rückzahlung eingeben." };
+  if (liste === "eigenanteil" && aus.betrag === "") return { fehler: "Bitte einen Betrag eingeben." };
+  return { ok: aus };
+}
+
+// Gleiche Zeile schon da? (ohne die Zeile, die gerade geändert wird)
+function einstDoppelt_(b, e, nr) {
+  var schluessel = function (z) {
+    var k = function (t) { return String(t).trim().toLowerCase(); };
+    if (z.liste === "eigenanteil") return z.liste + "|" + k(z.kategorie);
+    if (z.liste === "rueckzahlung") return z.liste + "|" + k(z.name) + "|" + k(z.kategorie);
+    return z.liste + "|" + k(z.name);
+  };
+  var soll = schluessel({ liste: e.liste, name: String(e.name).replace(/^'/, ""), kategorie: String(e.kategorie).replace(/^'/, "") });
+  var alle = einstellungenListe_().zeilen || [];
+  return alle.some(function (z) { return z.zeile !== nr && schluessel(z) === soll; });
+}
+
+function einstellungSpeichern_(data) {
+  var b = einstBlatt_(true);
+  if (b.fehler) return b.fehler;
+  var p = einstPruefen_(data.eintrag);
+  if (p.fehler) return { error: "eingabe", message: p.fehler };
+  var e = p.ok;
+  var nr = Number(data.zeile) || 0;
+  if (nr && !einstPasst_(b, nr, data.alt)) return EINST_GEAENDERT_;
+  if (einstDoppelt_(b, e, nr)) return { error: "doppelt", message: "Diesen Eintrag gibt es schon. Bitte den vorhandenen ändern." };
+
+  if (!nr) {
+    nr = b.blatt.getLastRow() + 1;
+    if (nr > b.blatt.getMaxRows()) b.blatt.insertRowAfter(b.blatt.getMaxRows());
+  }
+  var bereich = b.blatt.getRange(nr, 1, 1, b.breite);
+  var werte = bereich.getValues()[0];
+  EINST_KOPF_.forEach(function (n) { werte[b.sp[n]] = e[n]; });
+  // Monate als Text, damit "3, 9" nicht als Zahl gelesen wird
+  b.blatt.getRange(nr, b.sp.monate + 1).setNumberFormat("@");
+  bereich.setValues([werte]);
+  analyseVergessen_();
+  return einstellungenListe_();
+}
+
+function einstellungLoeschen_(data) {
+  var b = einstBlatt_(false);
+  if (b.fehler) return b.fehler;
+  var nr = Number(data.zeile) || 0;
+  if (!einstPasst_(b, nr, data.alt)) return EINST_GEAENDERT_;
+  b.blatt.deleteRow(nr);
+  analyseVergessen_();
+  return einstellungenListe_();
 }
 
 // --- 7. KONTOWECKER-SMS (Etappe 9) ---
