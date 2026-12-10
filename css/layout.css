@@ -161,8 +161,18 @@
     /* Start steht am PC nicht in der Seitenleiste (Wunsch der Person, 23.11.2026) */
     .reiter-start { display: none; }
 
+    /* Seitenleiste bleibt beim Blättern stehen und blättert für sich (Wunsch der Person, 10.12.2026):
+       direkt unter der Kopfzeile festgehalten, so hoch wie der Rest des Fensters.
+       overscroll-behavior: Am Ende der Leiste blättert der Inhalt nicht mit. */
     .reiter {
-        position: static;
+        --kopf-hoehe: calc(53px + max(8px, env(safe-area-inset-top)));
+        position: sticky;
+        top: var(--kopf-hoehe);
+        align-self: start;
+        height: calc(100vh - var(--kopf-hoehe));
+        height: calc(100dvh - var(--kopf-hoehe));
+        overflow-y: auto;
+        overscroll-behavior: contain;
         flex-direction: column;
         gap: 4px;
         padding: var(--abstand) 8px;
