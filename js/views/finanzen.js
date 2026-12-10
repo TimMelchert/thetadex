@@ -2,7 +2,7 @@
 // Zwecke und Kategorien kommen aus dem Blatt „Einstellungen“ des Finanz-Sheets und werden nicht im Gerät gespeichert.
 // Im Gerät liegen nur die zuletzt bekannten Kontostände (docs/STAND.md, Abschnitt 5).
 
-import { el, heute, kalenderBeiKlick, euro } from '../ui/dom.js';
+import { el, leeren, heute, kalenderBeiKlick, euro } from '../ui/dom.js';
 import { auswahlFeld } from '../ui/auswahl.js';
 import { lesen, schreiben } from '../store.js';
 import { api } from '../api.js';
@@ -84,8 +84,10 @@ export function render(container, ctx) {
     // --- Kontowecker-SMS (Etappe 9): Vorschlag ins Formular übernehmen, gebucht wird erst mit Ausgabe oder Einnahme ---
     let smsAktiv = null;
     const smsHinweisText = el('span');
+    // Ab 1.13.33: Gehört das SMS-Wort zu mehreren Zwecken und passt kein Soll-Betrag, stehen die anderen Zwecke hier zur Wahl
+    const smsWahl = el('span', { class: 'sms-wahl' });
     const smsHinweis = el('p', { class: 'sms-hinweis', attrs: { hidden: true } }, [
-        smsHinweisText,
+        smsHinweisText, smsWahl,
         el('button', { class: 'knopf knopf-zweit', text: 'Abbrechen', attrs: { type: 'button' }, on: { click: () => smsLoesen() } })
     ]);
     function smsLoesen() {
@@ -105,6 +107,17 @@ export function render(container, ctx) {
         split.checked = false;
         smsHinweisText.textContent = 'Aus SMS vom ' + eintrag.datum.split('-').reverse().join('.') +
             (v ? ': Vorschlag ' + (v.mode === 'aus' ? 'Ausgabe' : 'Einnahme') + '. Prüfen, dann buchen.' : ': bitte ausfüllen, dann buchen.');
+        leeren(smsWahl);
+        const andere = v && Array.isArray(v.andere) ? v.andere : [];
+        if (andere.length) {
+            smsHinweisText.textContent += ' Oder:';
+            for (const a of andere) {
+                smsWahl.append(el('button', {
+                    class: 'knopf knopf-zweit', text: a.zweck, attrs: { type: 'button' },
+                    on: { click: () => { zweck.feld.value = a.zweck; kategorie.feld.value = a.kategorie; zweckAnwenden(a.zweck, false); leeren(smsWahl); } }
+                }));
+            }
+        }
         smsHinweis.hidden = false;
         status.textContent = '';
         zeigeModus('buchen');

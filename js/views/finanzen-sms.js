@@ -21,12 +21,19 @@ export function smsVorschlag(text, woerter = []) {
         if (!isFinite(betrag) || betrag <= 0) continue;
         const gegenseite = m[1].trim();
         const klein = String(text).toLowerCase();
-        const wort = woerter.find((w) => w && w.name && klein.includes(String(w.name).toLowerCase()));
+        // Ab 1.13.33: Ein Wort darf zu mehreren Zwecken gehören. Dann gewinnt der Zweck, dessen Soll-Betrag passt;
+        // die anderen kommen als Auswahl mit (andere).
+        const treffer = woerter.filter((w) => w && w.name && klein.includes(String(w.name).toLowerCase()));
+        const zwecke = [];
+        for (const w of treffer) if (!zwecke.some((x) => String(x.zweck).toLowerCase() === String(w.zweck).toLowerCase())) zwecke.push(w);
+        const passend = zwecke.find((w) => w.soll != null && Math.abs(Number(w.soll) - betrag) < 0.005);
+        const wort = passend || zwecke[0];
         return {
             mode: (m[2] === '-' || m[2] === '−') ? 'aus' : 'ein',
             betrag,
             zweck: (wort && wort.zweck) || gegenseite,
-            kategorie: (wort && wort.kategorie) || ''
+            kategorie: (wort && wort.kategorie) || '',
+            andere: passend ? [] : zwecke.slice(1).filter((w) => w.zweck).map((w) => ({ zweck: w.zweck, kategorie: w.kategorie || '' }))
         };
     }
     return null;
@@ -52,7 +59,7 @@ export function smsBereich(beiAnzahl, uebernehmen) {
             const v = smsVorschlag(sms.text, woerter);
             const datum = sms.datum.split('-').reverse().join('.');
             const vorschlag = v
-                ? (v.mode === 'aus' ? 'Ausgabe ' : 'Einnahme ') + euro(v.betrag) + ' · ' + v.zweck + (v.kategorie ? ' · ' + v.kategorie : '')
+                ? (v.mode === 'aus' ? 'Ausgabe ' : 'Einnahme ') + euro(v.betrag) + ' · ' + v.zweck + (v.kategorie ? ' · ' + v.kategorie : '') + (v.andere && v.andere.length ? ' (oder ' + v.andere.map((a) => a.zweck).join(', ') + ')' : '')
                 : 'Kein Vorschlag (Betrag nicht erkannt)';
             const verwerfen = el('button', { class: 'knopf knopf-zweit', text: 'Verwerfen', attrs: { type: 'button' } });
             verwerfen.addEventListener('click', async () => {
