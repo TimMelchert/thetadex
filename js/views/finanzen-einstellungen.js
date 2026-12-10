@@ -12,27 +12,27 @@ import { zeigeGespeichert } from '../ui/overlay.js';
 const ARTEN = {
     zweck: {
         titel: 'Feste Zwecke',
-        erklaerung: 'Vorschläge beim Buchen: Ein Zweck setzt Kategorie und Betrag. Mit Betrag steht er in der Auswertung bei „Feste Ausgaben“ oder „Feste Einnahmen“.',
+        erklaerung: 'Vorschläge beim Buchen. Mit Betrag zählt er als feste Ausgabe oder Einnahme.',
         felder: ['name', 'kategorie', 'betrag', 'monate'], pflicht: ['name']
     },
     kategorie: {
         titel: 'Kategorien',
-        erklaerung: 'Die Auswahl „Kategorie“ beim Buchen.',
+        erklaerung: 'Auswahl beim Buchen.',
         felder: ['name'], pflicht: ['name']
     },
     rueckzahlung: {
         titel: 'Rückzahlungen',
-        erklaerung: 'Personen, die dir einen Teil zurückzahlen. In der Auswertung bekommt die Kategorie je Person einen Haken, sobald im Monat eine Einnahme mit genau diesem Zweck und dieser Kategorie gebucht ist.',
+        erklaerung: 'Wer dir etwas zurückzahlt. Haken, sobald eine Einnahme mit diesem Zweck gebucht ist.',
         felder: ['name', 'kategorie', 'zweck'], pflicht: ['name', 'kategorie', 'zweck']
     },
     eigenanteil: {
         titel: 'Eigenanteile',
-        erklaerung: 'Dein eigener Anteil an einer Kategorie mit Rückzahlungen. Die Netto-Kachel zieht ihn als „Ich“ ab, der Rest ist das, was noch offen ist.',
+        erklaerung: 'Dein Anteil an einer Kategorie mit Rückzahlungen.',
         felder: ['kategorie', 'betrag'], pflicht: ['kategorie', 'betrag']
     },
     sms: {
         titel: 'SMS-Suchwörter',
-        erklaerung: 'Steht das Suchwort in einer Kontowecker-SMS, füllt die App Zweck und Kategorie vor. Ohne Zweck und Kategorie bringt das Wort nichts.',
+        erklaerung: 'Wort in der Kontowecker-SMS, füllt Zweck und Kategorie vor.',
         felder: ['name', 'zweck', 'kategorie'], pflicht: ['name']
     }
 };
@@ -40,12 +40,11 @@ const ARTEN = {
 // Feldnamen je Art (Spalte im Sheet in Klammern)
 function feldName(liste, feld) {
     const namen = {
-        name: { zweck: 'Zweck', kategorie: 'Kategorie', rueckzahlung: 'Name der Person', sms: 'Suchwort in der SMS' },
-        kategorie: { rueckzahlung: 'Kategorie, in der sie zurückzahlt' },
-        betrag: { zweck: 'Betrag je Fälligkeit (€, leer = kein fester Betrag)', eigenanteil: 'Dein Anteil (€ im Monat)' },
-        zweck: { rueckzahlung: 'Zweck ihrer Einnahme-Buchung', sms: 'Zweck, der vorgeschlagen wird' }
+        name: { zweck: 'Zweck', kategorie: 'Kategorie', rueckzahlung: 'Person', sms: 'Suchwort' },
+        betrag: { zweck: 'Betrag (€, freiwillig)', eigenanteil: 'Dein Anteil (€)' },
+        zweck: { rueckzahlung: 'Zweck ihrer Zahlung' }
     };
-    const standard = { name: 'Name', kategorie: 'Kategorie', betrag: 'Betrag (€)', zweck: 'Zweck', monate: 'Fällig in diesen Monaten (keiner = jeden Monat)' };
+    const standard = { name: 'Name', kategorie: 'Kategorie', betrag: 'Betrag (€)', zweck: 'Zweck', monate: 'Nur in diesen Monaten (keiner = jeden)' };
     return (namen[feld] || {})[liste] || standard[feld];
 }
 
@@ -69,7 +68,7 @@ function hinweise(z, alle) {
     if (!art) return [z.liste ? 'Unbekannte Art „' + z.liste + '“ in Spalte „liste“: Diese Zeile wird nicht gelesen.' : 'Spalte „liste“ ist leer: Diese Zeile wird nicht gelesen.'];
     const aus = [];
     const leer = { name: !z.name, kategorie: !z.kategorie, betrag: !z.betragText, zweck: !z.zweck, monate: !z.monate };
-    for (const f of art.pflicht) if (leer[f]) aus.push('Es fehlt: ' + feldName(z.liste, f) + '.' + (z.liste === 'rueckzahlung' && f === 'zweck' ? ' Ohne Zweck bekommt die Person nie einen Haken.' : ''));
+    for (const f of art.pflicht) if (leer[f]) aus.push('Es fehlt: ' + feldName(z.liste, f) + '.' );
     for (const f of ['name', 'kategorie', 'betrag', 'zweck', 'monate']) {
         if (!leer[f] && !art.felder.includes(f)) aus.push('Spalte „' + f + '“ zählt hier nicht (wird beim Speichern geleert).');
     }
@@ -81,14 +80,14 @@ function hinweise(z, alle) {
         aus.push('Kategorie „' + z.kategorie + '“ steht nicht bei den Kategorien.');
     }
     if (z.liste === 'rueckzahlung' && z.zweck && !alle.some((x) => x.liste === 'zweck' && norm(x.name) === norm(z.zweck))) {
-        aus.push('Zweck „' + z.zweck + '“ steht nicht bei den festen Zwecken (beim Buchen genau so schreiben).');
+        aus.push('Zweck „' + z.zweck + '“ steht nicht bei den festen Zwecken.');
     }
-    if (z.liste === 'sms' && !z.zweck && !z.kategorie) aus.push('Ohne Zweck und Kategorie füllt das Suchwort nichts vor.');
+    if (z.liste === 'sms' && !z.zweck && !z.kategorie) aus.push('Ohne Zweck und Kategorie bringt es nichts.');
     if (z.liste === 'eigenanteil' && z.kategorie && !alle.some((x) => x.liste === 'rueckzahlung' && norm(x.kategorie) === norm(z.kategorie))) {
-        aus.push('In dieser Kategorie gibt es keine Rückzahlung. Ohne sie wirkt der Eigenanteil nicht.');
+        aus.push('Wirkt nur mit einer Rückzahlung in dieser Kategorie.');
     }
     const schluessel = (x) => x.liste + '|' + (x.liste === 'eigenanteil' ? norm(x.kategorie) : norm(x.name) + (x.liste === 'rueckzahlung' ? '|' + norm(x.kategorie) : ''));
-    if (alle.some((x) => x !== z && schluessel(x) === schluessel(z))) aus.push('Doppelt: Diesen Eintrag gibt es mehrmals. Einen davon löschen.');
+    if (alle.some((x) => x !== z && schluessel(x) === schluessel(z))) aus.push('Doppelt: einen davon löschen.');
     return aus;
 }
 
@@ -101,16 +100,13 @@ export function einstellungenBereich(box, beiAenderung) {
     const listeBox = el('div', { class: 'finanz-einst-liste' });
     const nurHinweise = el('input', { attrs: { id: 'finanz-einst-hinweise', type: 'checkbox' }, on: { change: () => zeigeListe() } });
     const zaehler = el('span');
+    const filter = el('label', { class: 'finanz-einst-filter', attrs: { for: 'finanz-einst-hinweise' } }, [nurHinweise, zaehler]);
     const dialog = el('dialog', { class: 'besitz-dialog', attrs: { 'aria-labelledby': 'finanz-einst-titel' } });
 
     box.append(
-        el('div', { class: 'karte finanz-einst-kopf' }, [
-            el('p', { class: 'klein', text: 'Alle Zeilen aus dem Blatt „Einstellungen“ im Finanz-Sheet. Änderungen gehen sofort ins Sheet.' }),
-            el('div', { class: 'besitz-form-knoepfe' }, [
-                el('button', { class: 'knopf knopf-bereich', text: '+ Neuer Eintrag', attrs: { type: 'button' }, on: { click: () => zeigeForm(null) } }),
-                el('button', { class: 'knopf knopf-zweit', text: 'Neu laden', attrs: { type: 'button' }, on: { click: () => laden() } })
-            ]),
-            el('label', { class: 'finanz-einst-filter', attrs: { for: 'finanz-einst-hinweise' } }, [nurHinweise, zaehler])
+        el('div', { class: 'finanz-einst-kopf' }, [
+            el('button', { class: 'knopf knopf-bereich', text: '+ Neu', attrs: { type: 'button' }, on: { click: () => zeigeForm(null) } }),
+            filter
         ]),
         status, listeBox, dialog
     );
@@ -150,7 +146,9 @@ export function einstellungenBereich(box, beiAenderung) {
         leeren(listeBox);
         if (!zeilen) return;
         const mitHinweis = zeilen.filter((z) => hinweise(z, zeilen).length);
-        zaehler.textContent = 'Nur Zeilen mit Hinweis (' + mitHinweis.length + ')';
+        zaehler.textContent = 'Nur mit Hinweis (' + mitHinweis.length + ')';
+        filter.hidden = !mitHinweis.length;
+        if (!mitHinweis.length) nurHinweise.checked = false;
         const sichtbar = nurHinweise.checked ? mitHinweis : zeilen;
         const gruppen = [...Object.keys(ARTEN), ''];
         for (const liste of gruppen) {
@@ -277,7 +275,7 @@ export function einstellungenBereich(box, beiAenderung) {
         leeren(dialog);
         dialog.append(el('div', { class: 'besitz-dialog-inhalt' }, [
             el('div', { class: 'form-kopf' }, [
-                el('h2', { text: z ? 'Eintrag ändern (Zeile ' + z.zeile + ')' : 'Neuer Eintrag', attrs: { id: 'finanz-einst-titel' } }),
+                el('h2', { text: z ? 'Ändern' : 'Neu', attrs: { id: 'finanz-einst-titel' } }),
                 el('button', { class: 'form-zu', text: '×', attrs: { type: 'button', 'aria-label': 'Schließen' }, on: { click: () => dialog.close() } })
             ]),
             el('form', { class: 'formular', attrs: { novalidate: true }, on: { submit: absenden, input: () => { if (!sendet) formStatus.textContent = ''; } } }, [

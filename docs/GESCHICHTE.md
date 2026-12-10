@@ -433,3 +433,4 @@ Prüfung gegen die Grundsätze (1.2):
 - **1.13.19** Pen & Paper (Entscheidung der Person, 7.12.2026): Die Hintergrundgeschichte steht auch im Gruppen-Link und in alten Links je Bogen (nur lesen).
 - **1.13.20** Pen & Paper (Wunsch der Person, 7.12.2026): Die Hintergrundgeschichte ist der erste aufklappbare Abschnitt, direkt unter dem Kopf mit Bild.
 - **1.13.21** Finanzen (Wunsch der Person, 10.12.2026): Neuer Umschalter „Einstellungen“ im Reiter Finanzen. Er zeigt alle Zeilen des Blatts `Einstellungen` nach Art geordnet, je Art eine kurze Erklärung, und Hinweise zu Zeilen, die die App so nicht liest (fehlender Zweck, unbekannte Kategorie, doppelt …). Neu, ändern und löschen gehen direkt ins Sheet (neue Aktionen im Skript `finanzen`).
+- **1.13.22** Finanzen (Wunsch der Person, 10.12.2026): Statt Umschalter „Einstellungen“ ein Zahnrad rechts neben den Umschaltern; Maske so schlicht wie möglich (kürzere Texte, nur „+ Neu“, Filter nur bei Hinweisen).

@@ -1302,9 +1302,14 @@ button.dsa-zaehler-kachel:focus-visible { outline: 3px solid var(--bereich); out
 .sms-karte .meldung:empty { display: none; }
 
 /* Finanzen → Einstellungen (ab 1.13.21): Blatt „Einstellungen“ bearbeiten */
-.finanz-einst-kopf .klein { margin-top: 0; }
+.finanz-ansichten-zeile { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.finanz-zahnrad { flex: 0 0 auto; width: 48px; min-width: 48px; padding: 0; margin: var(--abstand) 0 0; }
+.finanz-zahnrad[aria-pressed="true"] { background: var(--bereich); color: var(--schrift-auf-farbe); }
+.finanz-einst-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: var(--abstand); }
+.finanz-einst-kopf .knopf { margin-top: 0; }
+.finanz-einst-filter[hidden] { display: none; }
 #finanz-einstellungen > .meldung:empty { display: none; }
-.finanz-einst-filter { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; cursor: pointer; }
+.finanz-einst-filter { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 .finanz-einst-filter input { width: 20px; height: 20px; margin: 0; accent-color: var(--bereich); }
 .finanz-einst-gruppe { margin-top: var(--abstand); }
 .finanz-einst-gruppe h2 { margin: 0; font-size: 1.1rem; }

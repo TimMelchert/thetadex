@@ -198,7 +198,7 @@ export function render(container, ctx) {
     // Einstellungen (ab 1.13.21): Blatt „Einstellungen“ in der App bearbeiten. Nach jeder Änderung Formular und Auswertung neu laden.
     const einstBox = el('div', { attrs: { id: 'finanz-einstellungen', hidden: true } });
     let einstTeil = null;
-    const ansichtKnoepfe = [['Buchen', 'buchen', 'finanz-buchen'], ['SMS', 'sms', 'sms-karte'], ['Auswertung', 'auswertung', 'finanz-auswertung'], ['Einstellungen', 'einstellungen', 'finanz-einstellungen']].map(([text, modus, ziel], i) => {
+    const ansichtKnoepfe = [['Buchen', 'buchen', 'finanz-buchen'], ['SMS', 'sms', 'sms-karte'], ['Auswertung', 'auswertung', 'finanz-auswertung']].map(([text, modus, ziel], i) => {
         const b = el('button', {
             class: 'ansicht' + (modus === 'sms' ? ' ansicht-sms' : ''), text,
             attrs: { type: 'button', 'aria-pressed': i === 0 ? 'true' : 'false', 'aria-controls': ziel },
@@ -206,6 +206,13 @@ export function render(container, ctx) {
         });
         return [b, modus];
     });
+    // Zahnrad rechts über dem Bereich (Wunsch der Person, 10.12.2026): öffnet die Einstellungen, nochmal tippen geht zurück zu „Buchen“
+    const zahnrad = el('button', {
+        class: 'knopf knopf-zweit finanz-zahnrad',
+        attrs: { type: 'button', 'aria-label': 'Einstellungen', title: 'Einstellungen', 'aria-pressed': 'false', 'aria-controls': 'finanz-einstellungen' },
+        on: { click: () => zeigeModus(zahnrad.getAttribute('aria-pressed') === 'true' ? 'buchen' : 'einstellungen') }
+    }, [el('span', { class: 'reiter-symbol', attrs: { 'data-symbol': 'einstellungen', 'aria-hidden': 'true' } })]);
+    ansichtKnoepfe.push([zahnrad, 'einstellungen']);
     const smsKnopf = ansichtKnoepfe[1][0];
     smsKnopf.hidden = true;
     function zeigeModus(modus) {
@@ -247,7 +254,9 @@ export function render(container, ctx) {
     container.append(el('h1', { class: 'bereich-titel titel-mit-emoji' }, [
         el('span', { class: 'titel-emoji', text: '💶', attrs: { 'aria-hidden': 'true' } }),
         el('span', { text: ctx.bereich.titel })
-    ]), el('div', { class: 'ansichten' }, ansichtKnoepfe.map(([b]) => b)), buchenBox, auswertungBox, einstBox);
+    ]), el('div', { class: 'finanz-ansichten-zeile' }, [
+        el('div', { class: 'ansichten' }, ansichtKnoepfe.filter(([b]) => b !== zahnrad).map(([b]) => b)), zahnrad
+    ]), buchenBox, auswertungBox, einstBox);
 
     // Zuletzt bekannte Stände sofort zeigen, dann frisch laden
     zeigeStaende(lesen('kontostaende'));
