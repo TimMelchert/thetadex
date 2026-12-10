@@ -1321,6 +1321,13 @@ button.dsa-zaehler-kachel:focus-visible { outline: 3px solid var(--bereich); out
 .finanz-einst-zeile:hover, .finanz-einst-zeile:focus-visible { background: var(--kachel); }
 .finanz-einst-zeile.hat-hinweis { border-left: 4px solid var(--minus-schrift); }
 .finanz-einst-name { font-weight: 600; overflow-wrap: anywhere; }
+.finanz-einst-personen { display: grid; gap: 8px; }
+.finanz-einst-personen[hidden] { display: none; }
+.finanz-einst-personen-liste { display: grid; gap: 10px; }
+.finanz-einst-person { display: grid; grid-template-columns: minmax(0, 1fr) 48px; gap: 6px; padding: 8px; border: 1px solid var(--linie); border-radius: var(--rund); }
+.finanz-einst-person > input { grid-column: 1 / -1; }
+.finanz-einst-weg { width: 48px; min-width: 48px; padding: 0; margin: 0; }
+.finanz-einst-personen > .knopf { justify-self: start; margin-top: 0; }
 .finanz-einst-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .finanz-einst-chip { min-height: 44px; padding: 0 14px; border: 1px solid var(--linie); border-radius: 999px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .finanz-einst-chip:hover, .finanz-einst-chip:focus-visible { background: var(--kachel); }

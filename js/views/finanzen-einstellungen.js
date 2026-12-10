@@ -42,9 +42,10 @@ function feldName(liste, feld) {
     const namen = {
         name: { zweck: 'Zweck', kategorie: 'Kategorie', rueckzahlung: 'Person', sms: 'Suchwort' },
         betrag: { zweck: 'Betrag (€, freiwillig)', eigenanteil: 'Dein Anteil (€)' },
-        zweck: { rueckzahlung: 'Zweck ihrer Zahlung' }
+        zweck: { rueckzahlung: 'Zweck ihrer Zahlung' },
+        sms: { zweck: 'SMS-Wörter, wenn du zahlst (mit Komma, freiwillig)', rueckzahlung: 'SMS-Wörter ihrer Zahlung (mit Komma, freiwillig)' }
     };
-    const standard = { name: 'Name', kategorie: 'Kategorie', betrag: 'Betrag (€)', zweck: 'Zweck', monate: 'Nur in diesen Monaten (keiner = jeden)', sms: 'SMS-Suchwörter (mit Komma getrennt, freiwillig)', anteil: 'Dein Anteil (€ im Monat, freiwillig)', personen: 'Wer zahlt dir davon zurück? (Namen mit Komma, freiwillig)' };
+    const standard = { name: 'Name', kategorie: 'Kategorie', betrag: 'Betrag (€)', zweck: 'Zweck', monate: 'Nur in diesen Monaten (keiner = jeden)', sms: 'SMS-Suchwörter (mit Komma getrennt, freiwillig)', anteil: 'Dein Anteil (€ im Monat, freiwillig)', personen: 'Wer zahlt dir davon zurück? (freiwillig, je Person eigene SMS-Wörter)' };
     return (namen[feld] || {})[liste] || standard[feld];
 }
 
@@ -155,7 +156,7 @@ export function einstellungenBereich(box, beiAenderung) {
         const anteil = z.liste === 'kategorie' ? anteilZeile(z, liste) : null;
         if (anteil) teile.push('Dein Anteil: ' + (anteil.betrag !== null ? euro(anteil.betrag) : anteil.betragText));
         const personen = personenVon(z, liste);
-        if (personen.length) teile.push('zurück: ' + personen.map((x) => x.name).join(', '));
+        if (personen.length) teile.push('zurück: ' + personen.map((x) => x.name + (smsWoerter(x, liste).length ? ' (SMS)' : '')).join(', '));
         const woerter = smsWoerter(z, liste);
         if (woerter.length) teile.push('SMS: ' + woerter.map((x) => x.name).join(', '));
         // Im Block „Noch zuordnen“ steht die Art vorn (ab 1.13.29)
@@ -254,9 +255,34 @@ export function einstellungenBereich(box, beiAenderung) {
         const altAnteil = z && z.liste === 'kategorie' ? anteilZeile(z, alle) : null;
         anteilFeld.value = altAnteil && altAnteil.betrag !== null ? String(altAnteil.betrag) : '';
 
-        const personenFeld = el('input', { attrs: { id: 'finanz-einst-personen', type: 'text', maxlength: 500, autocomplete: 'off', placeholder: 'zum Beispiel Person A, Person B' } });
+        // Ab 1.13.32: je Person eine Zeile, Name mit Vorschlägen aus den vorhandenen Rückzahlungen, dazu ihre SMS-Wörter
         const altPersonen = z ? personenVon(z, alle) : [];
-        personenFeld.value = altPersonen.map((x) => x.name).join(', ');
+        const namenVorschlag = [...new Set(alle.filter((x) => x.liste === 'rueckzahlung' && x.name).map((x) => x.name))].sort(vergleiche);
+        const personenListe = el('div', { class: 'finanz-einst-personen-liste' });
+        const personenZeilen = [];
+        let personNr = 0;
+        function personZeile(name = '', woerter = '') {
+            const id = 'finanz-einst-p' + (personNr++);
+            const nameFeld = auswahlFeld({ id, maxlength: 60, placeholder: 'Name wählen oder eintippen', eintraege: namenVorschlag });
+            nameFeld.feld.value = name;
+            nameFeld.feld.setAttribute('aria-label', 'Name');
+            const sms = el('input', { attrs: { id: id + '-sms', type: 'text', maxlength: 500, autocomplete: 'off', placeholder: 'SMS-Wörter, mit Komma', 'aria-label': 'SMS-Wörter dieser Person' } });
+            sms.value = woerter;
+            const eintrag = { nameFeld, sms, box: null };
+            const weg = el('button', {
+                class: 'knopf knopf-zweit finanz-einst-weg', text: '×', attrs: { type: 'button', 'aria-label': 'Person entfernen' },
+                on: { click: () => { eintrag.box.remove(); personenZeilen.splice(personenZeilen.indexOf(eintrag), 1); } }
+            });
+            eintrag.box = el('div', { class: 'finanz-einst-person' }, [nameFeld.box, weg, sms]);
+            personenZeilen.push(eintrag);
+            personenListe.append(eintrag.box);
+            return eintrag;
+        }
+        altPersonen.forEach((x) => personZeile(x.name, smsWoerter(x, alle).map((w) => w.name).join(', ')));
+        const personenBox = el('div', { class: 'finanz-einst-personen', attrs: { role: 'group', 'aria-labelledby': 'finanz-einst-personen-titel' } }, [
+            personenListe,
+            el('button', { class: 'knopf knopf-zweit', text: '+ Person', attrs: { type: 'button' }, on: { click: () => personZeile().nameFeld.feld.focus() } })
+        ]);
 
         // Je Feld: Beschriftung und Eingabe; sichtbar nur, wenn das Feld für die Art zählt
         const felder = {
@@ -265,7 +291,7 @@ export function einstellungenBereich(box, beiAenderung) {
             zweck: [el('label', { attrs: { for: 'finanz-einst-zweck' } }), zweck.box],
             betrag: [el('label', { attrs: { for: 'finanz-einst-betrag' } }), betrag],
             monate: [monate],
-            personen: [el('label', { attrs: { for: 'finanz-einst-personen' } }), personenFeld],
+            personen: [el('label', { attrs: { id: 'finanz-einst-personen-titel' } }), personenBox],
             sms: [el('label', { attrs: { for: 'finanz-einst-sms' } }), smsFeld],
             anteil: [el('label', { attrs: { for: 'finanz-einst-anteil' } }), anteilFeld]
         };
@@ -330,7 +356,10 @@ export function einstellungenBereich(box, beiAenderung) {
                 monate: monatsHaken.filter((h) => h.checked).map((h) => Number(h.value))
             };
             if (a.felder.includes('personen')) {
-                eintrag.personen = personenFeld.value.split(',').map((w) => w.trim()).filter(Boolean).slice(0, 20);
+                eintrag.personen = personenZeilen.map((x) => ({
+                    name: x.nameFeld.feld.value.trim(),
+                    sms: x.sms.value.split(',').map((w) => w.trim()).filter(Boolean).slice(0, 20)
+                })).filter((x) => x.name).slice(0, 20);
                 if (eintrag.personen.length && !eintrag.kategorie) { formStatus.textContent = 'Für Rückzahlungen bitte eine Kategorie wählen.'; return; }
             }
             if (a.felder.includes('anteil')) {

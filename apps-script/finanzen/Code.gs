@@ -792,13 +792,27 @@ function einstPruefen_(e) {
   if (liste === "zweck" && e.personen !== undefined) {
     if (!Array.isArray(e.personen) || e.personen.length > 20) return { fehler: "Ungültige Personen" };
     personen = [];
+    var personenSms = {};
+    var fehlerSms = "";
+    // Ab 1.13.32: je Person ein Objekt { name, sms: [...] } (eigene SMS-Suchwörter je Person); ein Text geht weiter (nur Name)
     e.personen.forEach(function (n) {
-      var t = bereinigeText_(n, 60);
-      if (t && personen.map(einstKlein_).indexOf(einstKlein_(t)) === -1) personen.push(t);
+      var t = bereinigeText_(n && typeof n === "object" ? n.name : n, 60);
+      if (!t || personen.map(einstKlein_).indexOf(einstKlein_(t)) !== -1) return;
+      personen.push(t);
+      if (n && typeof n === "object" && n.sms !== undefined) {
+        if (!Array.isArray(n.sms) || n.sms.length > 20) { fehlerSms = "Ungültige SMS-Suchwörter"; return; }
+        var w = [];
+        n.sms.forEach(function (x) {
+          var wt = bereinigeText_(x, 100);
+          if (wt && w.map(einstKlein_).indexOf(einstKlein_(wt)) === -1) w.push(wt);
+        });
+        personenSms[einstKlein_(t)] = w;
+      }
     });
+    if (fehlerSms) return { fehler: fehlerSms };
     if (personen.length && !aus.kategorie) return { fehler: "Für Rückzahlungen bitte eine Kategorie wählen." };
   }
-  return { ok: aus, woerter: woerter, anteil: anteil, personen: personen };
+  return { ok: aus, woerter: woerter, anteil: anteil, personen: personen, personenSms: personen ? personenSms : null };
 }
 
 // Gleiche Zeile schon da? (ohne die Zeile, die gerade geändert wird)
@@ -836,7 +850,14 @@ function einstellungSpeichern_(data) {
   b.blatt.getRange(nr, b.sp.monate + 1).setNumberFormat("@");
   bereich.setValues([werte]);
   if (e.liste === "rueckzahlung") einstZweckAbgleichen_(b, data.alt && data.alt.zweck, e);
-  if (p.personen) einstPersonenAbgleichen_(b, (data.alt || {}).name, e, p.personen);
+  if (p.personen) {
+    einstPersonenAbgleichen_(b, (data.alt || {}).name, e, p.personen);
+    // SMS-Suchwörter je Person: gehören zum Zweck ihrer Rückzahlung („<Zweck> <Name>“)
+    Object.keys(p.personenSms).forEach(function (name) {
+      var r = einstGehoert_(einstellungenListe_().zeilen || [], e.name).filter(function (z) { return einstKlein_(z.name) === name; })[0];
+      if (r) einstSmsAbgleichen_(b, null, r.zweck, e.kategorie, p.personenSms[name]);
+    });
+  }
   // Ab 1.13.25: SMS-Suchwörter hängen am Zweck (fester Zweck oder Zweck der Rückzahlung)
   if (p.woerter) {
     var alt = data.alt || {};
