@@ -540,7 +540,8 @@ export function auswertung(box, einstellungen) {
                     if (!(betrag > 0)) alle = false;
                     liste.append(el('li', { class: betrag > 0 ? 'ok' : '' }, [
                         el('span', { class: 'finanz-haken-box', text: betrag > 0 ? '✓' : '', attrs: { 'aria-hidden': 'true' } }),
-                        el('span', { text: p.name + (betrag > 0 ? '' : ' (offen)') }),
+                        // Zahlt dieselbe Person in der Kategorie für mehrere Zwecke (ab 1.13.28), steht der Zweck statt des Namens da
+                        el('span', { text: (personen.filter((x) => norm(x.name) === norm(p.name)).length > 1 ? p.zweck : p.name) + (betrag > 0 ? '' : ' (offen)') }),
                         el('span', { class: 'finanz-haken-betrag', text: betrag > 0 ? euro(betrag) : '' })
                     ]));
                 }

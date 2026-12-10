@@ -106,7 +106,7 @@ function hinweise(z, alle) {
     if (z.liste === 'eigenanteil' && z.kategorie && !alle.some((x) => x.liste === 'rueckzahlung' && norm(x.kategorie) === norm(z.kategorie))) {
         aus.push('Wirkt nur mit einer Rückzahlung in dieser Kategorie.');
     }
-    const schluessel = (x) => x.liste + '|' + (x.liste === 'eigenanteil' ? norm(x.kategorie) : norm(x.name) + (x.liste === 'rueckzahlung' ? '|' + norm(x.kategorie) : ''));
+    const schluessel = (x) => x.liste + '|' + (x.liste === 'eigenanteil' ? norm(x.kategorie) : norm(x.name) + (x.liste === 'rueckzahlung' ? '|' + norm(x.kategorie) + '|' + norm(x.zweck) : ''));
     if (alle.some((x) => x !== z && schluessel(x) === schluessel(z))) aus.push('Doppelt: einen davon löschen.');
     return aus;
 }

@@ -806,10 +806,11 @@ function einstDoppelt_(b, e, nr) {
   var schluessel = function (z) {
     var k = function (t) { return String(t).trim().toLowerCase(); };
     if (z.liste === "eigenanteil") return z.liste + "|" + k(z.kategorie);
-    if (z.liste === "rueckzahlung") return z.liste + "|" + k(z.name) + "|" + k(z.kategorie);
+    // Ab 1.13.28: dieselbe Person darf in einer Kategorie für mehrere Zwecke zurückzahlen (zum Beispiel Netflix und Spotify)
+    if (z.liste === "rueckzahlung") return z.liste + "|" + k(z.name) + "|" + k(z.kategorie) + "|" + k(z.zweck);
     return z.liste + "|" + k(z.name);
   };
-  var soll = schluessel({ liste: e.liste, name: String(e.name).replace(/^'/, ""), kategorie: String(e.kategorie).replace(/^'/, "") });
+  var soll = schluessel({ liste: e.liste, name: String(e.name).replace(/^'/, ""), kategorie: String(e.kategorie).replace(/^'/, ""), zweck: String(e.zweck).replace(/^'/, "") });
   var alle = einstellungenListe_().zeilen || [];
   return alle.some(function (z) { return z.zeile !== nr && schluessel(z) === soll; });
 }
@@ -823,10 +824,6 @@ function einstellungSpeichern_(data) {
   var nr = Number(data.zeile) || 0;
   if (nr && !einstPasst_(b, nr, data.alt)) return EINST_GEAENDERT_;
   if (einstDoppelt_(b, e, nr)) return { error: "doppelt", message: "Diesen Eintrag gibt es schon. Bitte den vorhandenen ändern." };
-  if (p.personen) {
-    var konflikt = einstPersonenPruefen_((data.alt || {}).name, e, p.personen);
-    if (konflikt) return { error: "eingabe", message: konflikt };
-  }
 
   if (!nr) {
     nr = b.blatt.getLastRow() + 1;
@@ -860,21 +857,6 @@ function einstGehoert_(alle, zweckName) {
   if (!pre) return [];
   pre += " ";
   return alle.filter(function (z) { return z.liste === "rueckzahlung" && einstKlein_(z.zweck).indexOf(pre) === 0; });
-}
-
-// Eine Person hat je Kategorie nur eine Rückzahlung (so liest die Auswertung die Haken). Gehört sie schon zu einem anderen Zweck: Fehler.
-function einstPersonenPruefen_(altName, e, personen) {
-  var alle = einstellungenListe_().zeilen || [];
-  var eigene = einstGehoert_(alle, altName || e.name).concat(einstGehoert_(alle, e.name)).map(function (z) { return z.zeile; });
-  for (var i = 0; i < personen.length; i++) {
-    var p = einstKlein_(personen[i]);
-    var fremd = alle.filter(function (z) {
-      return z.liste === "rueckzahlung" && einstKlein_(z.name) === p && einstKlein_(z.kategorie) === einstKlein_(e.kategorie)
-        && z.zweck && eigene.indexOf(z.zeile) === -1;
-    })[0];
-    if (fremd) return "„" + personen[i] + "“ zahlt in " + e.kategorie + " schon für „" + fremd.zweck + "“ zurück. Bitte dort entfernen oder hier einen anderen Namen nehmen (zum Beispiel „" + personen[i] + " 2“).";
-  }
-  return "";
 }
 
 // SMS-Suchwörter von einem Zweck auf einen anderen umhängen (beim Umbenennen)
