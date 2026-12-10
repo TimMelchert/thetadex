@@ -1,0 +1,296 @@
+// Finanzen → Einstellungen (ab 1.13.21): das Blatt „Einstellungen“ des Finanz-Sheets in der App ansehen und bearbeiten.
+// Jede Art (Spalte „liste“) hat eine kurze Erklärung und nur die Felder, die für sie zählen.
+// Die App prüft im Gerät, was die anderen Teile so nicht lesen können, und zeigt es als Hinweis an der Zeile.
+// Die Zeilen liegen nur im Arbeitsspeicher. Geschrieben wird nur über das Skript (Aktionen einstellungSpeichern, einstellungLoeschen).
+
+import { el, leeren, euro, MONATE, vergleiche } from '../ui/dom.js';
+import { auswahlFeld } from '../ui/auswahl.js';
+import { api } from '../api.js';
+import { zeigeGespeichert } from '../ui/overlay.js';
+
+// Welche Felder je Art zählen (wie einstPruefen_ im Finanz-Skript). pflicht = ohne diesen Wert liest die App die Zeile nicht.
+const ARTEN = {
+    zweck: {
+        titel: 'Feste Zwecke',
+        erklaerung: 'Vorschläge beim Buchen: Ein Zweck setzt Kategorie und Betrag. Mit Betrag steht er in der Auswertung bei „Feste Ausgaben“ oder „Feste Einnahmen“.',
+        felder: ['name', 'kategorie', 'betrag', 'monate'], pflicht: ['name']
+    },
+    kategorie: {
+        titel: 'Kategorien',
+        erklaerung: 'Die Auswahl „Kategorie“ beim Buchen.',
+        felder: ['name'], pflicht: ['name']
+    },
+    rueckzahlung: {
+        titel: 'Rückzahlungen',
+        erklaerung: 'Personen, die dir einen Teil zurückzahlen. In der Auswertung bekommt die Kategorie je Person einen Haken, sobald im Monat eine Einnahme mit genau diesem Zweck und dieser Kategorie gebucht ist.',
+        felder: ['name', 'kategorie', 'zweck'], pflicht: ['name', 'kategorie', 'zweck']
+    },
+    eigenanteil: {
+        titel: 'Eigenanteile',
+        erklaerung: 'Dein eigener Anteil an einer Kategorie mit Rückzahlungen. Die Netto-Kachel zieht ihn als „Ich“ ab, der Rest ist das, was noch offen ist.',
+        felder: ['kategorie', 'betrag'], pflicht: ['kategorie', 'betrag']
+    },
+    sms: {
+        titel: 'SMS-Suchwörter',
+        erklaerung: 'Steht das Suchwort in einer Kontowecker-SMS, füllt die App Zweck und Kategorie vor. Ohne Zweck und Kategorie bringt das Wort nichts.',
+        felder: ['name', 'zweck', 'kategorie'], pflicht: ['name']
+    }
+};
+
+// Feldnamen je Art (Spalte im Sheet in Klammern)
+function feldName(liste, feld) {
+    const namen = {
+        name: { zweck: 'Zweck', kategorie: 'Kategorie', rueckzahlung: 'Name der Person', sms: 'Suchwort in der SMS' },
+        kategorie: { rueckzahlung: 'Kategorie, in der sie zurückzahlt' },
+        betrag: { zweck: 'Betrag je Fälligkeit (€, leer = kein fester Betrag)', eigenanteil: 'Dein Anteil (€ im Monat)' },
+        zweck: { rueckzahlung: 'Zweck ihrer Einnahme-Buchung', sms: 'Zweck, der vorgeschlagen wird' }
+    };
+    const standard = { name: 'Name', kategorie: 'Kategorie', betrag: 'Betrag (€)', zweck: 'Zweck', monate: 'Fällig in diesen Monaten (keiner = jeden Monat)' };
+    return (namen[feld] || {})[liste] || standard[feld];
+}
+
+const norm = (t) => String(t == null ? '' : t).trim().toLowerCase();
+
+// Monate aus dem Text der Spalte „monate“, wie monateAus_ im Skript. Liefert null, wenn etwas nicht lesbar ist.
+function monateAus(text) {
+    const teile = String(text || '').split(/[,;\s]+/).filter(Boolean);
+    const liste = [];
+    for (const t of teile) {
+        const n = Number(t);
+        if (!(n >= 1 && n <= 12 && Math.floor(n) === n)) return null;
+        if (!liste.includes(n)) liste.push(n);
+    }
+    return liste.sort((a, b) => a - b);
+}
+
+// Hinweise je Zeile: was die App so nicht oder anders liest
+function hinweise(z, alle) {
+    const art = ARTEN[z.liste];
+    if (!art) return [z.liste ? 'Unbekannte Art „' + z.liste + '“ in Spalte „liste“: Diese Zeile wird nicht gelesen.' : 'Spalte „liste“ ist leer: Diese Zeile wird nicht gelesen.'];
+    const aus = [];
+    const leer = { name: !z.name, kategorie: !z.kategorie, betrag: !z.betragText, zweck: !z.zweck, monate: !z.monate };
+    for (const f of art.pflicht) if (leer[f]) aus.push('Es fehlt: ' + feldName(z.liste, f) + '.' + (z.liste === 'rueckzahlung' && f === 'zweck' ? ' Ohne Zweck bekommt die Person nie einen Haken.' : ''));
+    for (const f of ['name', 'kategorie', 'betrag', 'zweck', 'monate']) {
+        if (!leer[f] && !art.felder.includes(f)) aus.push('Spalte „' + f + '“ zählt hier nicht (wird beim Speichern geleert).');
+    }
+    if (z.betragText && art.felder.includes('betrag') && z.betrag === null) aus.push('Betrag „' + z.betragText + '“ ist keine Zahl.');
+    if (z.monate && z.liste === 'zweck' && monateAus(z.monate) === null) aus.push('Monate „' + z.monate + '“ nicht lesbar (Zahlen 1 bis 12, mit Komma getrennt).');
+    if (z.monate && z.liste === 'zweck' && !z.betragText) aus.push('Monate zählen nur mit Betrag.');
+    const kategorien = alle.filter((x) => x.liste === 'kategorie').map((x) => norm(x.name));
+    if (z.kategorie && art.felder.includes('kategorie') && !kategorien.includes(norm(z.kategorie))) {
+        aus.push('Kategorie „' + z.kategorie + '“ steht nicht bei den Kategorien.');
+    }
+    if (z.liste === 'rueckzahlung' && z.zweck && !alle.some((x) => x.liste === 'zweck' && norm(x.name) === norm(z.zweck))) {
+        aus.push('Zweck „' + z.zweck + '“ steht nicht bei den festen Zwecken (beim Buchen genau so schreiben).');
+    }
+    if (z.liste === 'sms' && !z.zweck && !z.kategorie) aus.push('Ohne Zweck und Kategorie füllt das Suchwort nichts vor.');
+    if (z.liste === 'eigenanteil' && z.kategorie && !alle.some((x) => x.liste === 'rueckzahlung' && norm(x.kategorie) === norm(z.kategorie))) {
+        aus.push('In dieser Kategorie gibt es keine Rückzahlung. Ohne sie wirkt der Eigenanteil nicht.');
+    }
+    const schluessel = (x) => x.liste + '|' + (x.liste === 'eigenanteil' ? norm(x.kategorie) : norm(x.name) + (x.liste === 'rueckzahlung' ? '|' + norm(x.kategorie) : ''));
+    if (alle.some((x) => x !== z && schluessel(x) === schluessel(z))) aus.push('Doppelt: Diesen Eintrag gibt es mehrmals. Einen davon löschen.');
+    return aus;
+}
+
+// box: Behälter der Ansicht. beiAenderung(): nach jedem Speichern (Buchen-Formular und Auswertung neu laden).
+// Liefert { laden() }.
+export function einstellungenBereich(box, beiAenderung) {
+    let zeilen = null;
+    let sendet = false;
+    const status = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' } });
+    const listeBox = el('div', { class: 'finanz-einst-liste' });
+    const nurHinweise = el('input', { attrs: { id: 'finanz-einst-hinweise', type: 'checkbox' }, on: { change: () => zeigeListe() } });
+    const zaehler = el('span');
+    const dialog = el('dialog', { class: 'besitz-dialog', attrs: { 'aria-labelledby': 'finanz-einst-titel' } });
+
+    box.append(
+        el('div', { class: 'karte finanz-einst-kopf' }, [
+            el('p', { class: 'klein', text: 'Alle Zeilen aus dem Blatt „Einstellungen“ im Finanz-Sheet. Änderungen gehen sofort ins Sheet.' }),
+            el('div', { class: 'besitz-form-knoepfe' }, [
+                el('button', { class: 'knopf knopf-bereich', text: '+ Neuer Eintrag', attrs: { type: 'button' }, on: { click: () => zeigeForm(null) } }),
+                el('button', { class: 'knopf knopf-zweit', text: 'Neu laden', attrs: { type: 'button' }, on: { click: () => laden() } })
+            ]),
+            el('label', { class: 'finanz-einst-filter', attrs: { for: 'finanz-einst-hinweise' } }, [nurHinweise, zaehler])
+        ]),
+        status, listeBox, dialog
+    );
+
+    async function laden() {
+        status.textContent = zeilen ? '' : 'Lädt …';
+        try {
+            const d = await api('finanzen', 'einstellungenListe');
+            if (!Array.isArray(d.zeilen)) throw new Error('Das Skript kennt die Einstellungen noch nicht. Bitte die neue Code.gs bereitstellen (Neue Version).');
+            zeilen = d.zeilen;
+            status.textContent = '';
+            zeigeListe();
+        } catch (e) {
+            status.textContent = 'Laden fehlgeschlagen: ' + e.message;
+        }
+    }
+
+    function zeile(z, liste) {
+        const h = hinweise(z, liste);
+        const teile = [];
+        if (z.liste === 'eigenanteil') teile.push(z.kategorie);
+        else if (z.kategorie && z.liste !== 'kategorie') teile.push(z.kategorie);
+        if (z.zweck) teile.push('Zweck: ' + z.zweck);
+        if (z.betragText && z.liste !== 'eigenanteil') teile.push(z.betrag !== null ? euro(z.betrag) : z.betragText);
+        if (z.monate) teile.push('Monate: ' + z.monate);
+        const titel = z.liste === 'eigenanteil' ? (z.betrag !== null ? euro(z.betrag) : z.betragText || '–') : (z.name || '(ohne Namen)');
+        return el('li', {}, [
+            el('button', { class: 'finanz-einst-zeile' + (h.length ? ' hat-hinweis' : ''), attrs: { type: 'button' }, on: { click: () => zeigeForm(z) } }, [
+                el('span', { class: 'finanz-einst-name', text: titel }),
+                teile.length ? el('span', { class: 'leise klein', text: teile.join(' · ') }) : null,
+                ...h.map((t) => el('span', { class: 'finanz-einst-hinweis klein', text: '⚠ ' + t }))
+            ])
+        ]);
+    }
+
+    function zeigeListe() {
+        leeren(listeBox);
+        if (!zeilen) return;
+        const mitHinweis = zeilen.filter((z) => hinweise(z, zeilen).length);
+        zaehler.textContent = 'Nur Zeilen mit Hinweis (' + mitHinweis.length + ')';
+        const sichtbar = nurHinweise.checked ? mitHinweis : zeilen;
+        const gruppen = [...Object.keys(ARTEN), ''];
+        for (const liste of gruppen) {
+            const art = ARTEN[liste];
+            const teil = sichtbar.filter((z) => (art ? z.liste === liste : !ARTEN[z.liste]))
+                .sort((a, b) => vergleiche(a.name || a.kategorie, b.name || b.kategorie));
+            if (!teil.length && !art) continue;
+            if (!teil.length && nurHinweise.checked) continue;
+            listeBox.append(el('section', { class: 'karte finanz-einst-gruppe' }, [
+                el('h2', { text: (art ? art.titel : 'Ohne gültige Art') + ' (' + teil.length + ')' }),
+                el('p', { class: 'leise klein', text: art ? art.erklaerung : 'Diese Zeilen liest die App nicht. Öffnen und eine Art wählen oder löschen.' }),
+                teil.length ? el('ul', { class: 'finanz-einst-zeilen' }, teil.map((z) => zeile(z, zeilen))) : el('p', { class: 'leise klein', text: 'Noch keine Einträge.' })
+            ]));
+        }
+    }
+
+    // --- Formular in einem Fenster: neu (z = null) oder ändern ---
+    function zeigeForm(z) {
+        const formStatus = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' } });
+        const alle = zeilen || [];
+        const art = el('select', { attrs: { id: 'finanz-einst-art' } }, Object.entries(ARTEN).map(([wert, a]) => el('option', { text: a.titel, attrs: { value: wert } })));
+        art.value = z && ARTEN[z.liste] ? z.liste : (z ? '' : 'zweck');
+        if (!art.value) art.prepend(el('option', { text: 'Bitte wählen', attrs: { value: '' } }));
+        if (!art.value) art.value = '';
+        const erklaerung = el('p', { class: 'leise klein' });
+
+        const name = el('input', { attrs: { id: 'finanz-einst-name', type: 'text', maxlength: 100, autocomplete: 'off' } });
+        name.value = z ? z.name : '';
+        const kategorie = auswahlFeld({ id: 'finanz-einst-kategorie', maxlength: 40, placeholder: 'wählen oder eintippen', eintraege: alle.filter((x) => x.liste === 'kategorie').map((x) => x.name) });
+        kategorie.feld.value = z ? z.kategorie : '';
+        const zweck = auswahlFeld({ id: 'finanz-einst-zweck', maxlength: 100, placeholder: 'wählen oder eintippen', eintraege: alle.filter((x) => x.liste === 'zweck').map((x) => x.name) });
+        zweck.feld.value = z ? z.zweck : '';
+        const betrag = el('input', { attrs: { id: 'finanz-einst-betrag', type: 'number', inputmode: 'decimal', step: '0.01', min: '0', placeholder: '0,00' } });
+        betrag.value = z && z.betrag !== null ? String(z.betrag) : '';
+        const gewaehlt = (z && monateAus(z.monate)) || [];
+        const monatsHaken = MONATE.map((m, i) => el('input', { attrs: { id: 'finanz-einst-m' + (i + 1), type: 'checkbox', value: String(i + 1), checked: gewaehlt.includes(i + 1) } }));
+        const monate = el('fieldset', { class: 'finanz-einst-monate' }, [
+            el('legend', { text: feldName('zweck', 'monate') }),
+            ...MONATE.map((m, i) => el('label', { attrs: { for: 'finanz-einst-m' + (i + 1) } }, [monatsHaken[i], el('span', { text: m.slice(0, 3) })]))
+        ]);
+
+        // Je Feld: Beschriftung und Eingabe; sichtbar nur, wenn das Feld für die Art zählt
+        const felder = {
+            name: [el('label', { attrs: { for: 'finanz-einst-name' } }), name],
+            kategorie: [el('label', { attrs: { for: 'finanz-einst-kategorie' } }), kategorie.box],
+            zweck: [el('label', { attrs: { for: 'finanz-einst-zweck' } }), zweck.box],
+            betrag: [el('label', { attrs: { for: 'finanz-einst-betrag' } }), betrag],
+            monate: [monate]
+        };
+        const alt = z ? hinweise(z, alle).filter((t) => t.startsWith('Spalte „')) : [];
+        const altHinweis = el('p', { class: 'finanz-einst-hinweis klein', text: alt.length ? '⚠ ' + alt.join(' ') : '' });
+        altHinweis.hidden = !alt.length;
+        function artGewechselt() {
+            const a = ARTEN[art.value];
+            erklaerung.textContent = a ? a.erklaerung : '';
+            for (const [f, teile] of Object.entries(felder)) {
+                const sichtbar = Boolean(a && a.felder.includes(f));
+                teile.forEach((t) => { t.hidden = !sichtbar; });
+                if (sichtbar && teile[0].tagName === 'LABEL') teile[0].textContent = feldName(art.value, f) + (a.pflicht.includes(f) ? ' *' : '');
+            }
+        }
+        art.addEventListener('change', artGewechselt);
+        artGewechselt();
+
+        const speichern = el('button', { class: 'knopf knopf-bereich', text: 'Speichern', attrs: { type: 'submit' } });
+        const loeschen = z ? el('button', { class: 'knopf knopf-zweit', text: 'Löschen', attrs: { type: 'button' }, on: { click: () => entfernen() } }) : null;
+        const abbrechen = el('button', { class: 'knopf knopf-zweit', text: 'Abbrechen', attrs: { type: 'button' }, on: { click: () => dialog.close() } });
+        const knoepfe = [speichern, loeschen, abbrechen].filter(Boolean);
+        const altWerte = z ? { liste: z.liste, name: z.name, kategorie: z.kategorie, zweck: z.zweck } : null;
+
+        async function senden(action, werte) {
+            if (sendet) return null;
+            sendet = true;
+            knoepfe.forEach((k) => { k.disabled = true; });
+            formStatus.textContent = 'Sende …';
+            try {
+                const d = await api('finanzen', action, werte);
+                formStatus.textContent = '';
+                return d;
+            } catch (e) {
+                formStatus.textContent = 'NICHT gespeichert: ' + e.message;
+                if (e.code === 'geaendert') laden();
+                return null;
+            } finally {
+                sendet = false;
+                knoepfe.forEach((k) => { k.disabled = false; });
+            }
+        }
+
+        function fertig(d, text, zusatz) {
+            if (Array.isArray(d.zeilen)) zeilen = d.zeilen;
+            dialog.close();
+            zeigeGespeichert(text, zusatz);
+            zeigeListe();
+            beiAenderung();
+        }
+
+        async function absenden(ev) {
+            ev.preventDefault();
+            const a = ARTEN[art.value];
+            if (!a) { formStatus.textContent = 'Bitte eine Art wählen.'; art.focus(); return; }
+            const eintrag = {
+                liste: art.value,
+                name: name.value.trim(),
+                kategorie: kategorie.feld.value.trim(),
+                zweck: zweck.feld.value.trim(),
+                betrag: betrag.value === '' ? null : Number(betrag.value),
+                monate: monatsHaken.filter((h) => h.checked).map((h) => Number(h.value))
+            };
+            const leer = { name: !eintrag.name, kategorie: !eintrag.kategorie, zweck: !eintrag.zweck, betrag: eintrag.betrag === null, monate: false };
+            const fehlt = a.pflicht.find((f) => leer[f]);
+            if (fehlt) { formStatus.textContent = 'Bitte ausfüllen: ' + feldName(art.value, fehlt) + '.'; return; }
+            if (eintrag.betrag !== null && !(eintrag.betrag >= 0)) { formStatus.textContent = 'Bitte einen Betrag ab 0 eingeben.'; betrag.focus(); return; }
+            const d = await senden('einstellungSpeichern', { zeile: z ? z.zeile : 0, alt: altWerte, eintrag });
+            if (d) fertig(d, z ? 'Geändert' : 'Gespeichert', eintrag.name || eintrag.kategorie);
+        }
+
+        async function entfernen() {
+            if (!confirm('Diese Zeile im Sheet löschen?')) return;
+            const d = await senden('einstellungLoeschen', { zeile: z.zeile, alt: altWerte });
+            if (d) fertig(d, 'Gelöscht', z.name || z.kategorie);
+        }
+
+        leeren(dialog);
+        dialog.append(el('div', { class: 'besitz-dialog-inhalt' }, [
+            el('div', { class: 'form-kopf' }, [
+                el('h2', { text: z ? 'Eintrag ändern (Zeile ' + z.zeile + ')' : 'Neuer Eintrag', attrs: { id: 'finanz-einst-titel' } }),
+                el('button', { class: 'form-zu', text: '×', attrs: { type: 'button', 'aria-label': 'Schließen' }, on: { click: () => dialog.close() } })
+            ]),
+            el('form', { class: 'formular', attrs: { novalidate: true }, on: { submit: absenden, input: () => { if (!sendet) formStatus.textContent = ''; } } }, [
+                el('label', { text: 'Art', attrs: { for: 'finanz-einst-art' } }), art, erklaerung,
+                ...Object.values(felder).flat(),
+                altHinweis,
+                el('div', { class: 'besitz-form-knoepfe' }, knoepfe),
+                formStatus
+            ])
+        ]));
+        if (!dialog.open) dialog.showModal();
+        dialog.scrollTop = 0;
+    }
+
+    return { laden };
+}

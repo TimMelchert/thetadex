@@ -1301,6 +1301,29 @@ button.dsa-zaehler-kachel:focus-visible { outline: 3px solid var(--bereich); out
 .sms-hinweis .knopf { margin-top: 0; }
 .sms-karte .meldung:empty { display: none; }
 
+/* Finanzen → Einstellungen (ab 1.13.21): Blatt „Einstellungen“ bearbeiten */
+.finanz-einst-kopf .klein { margin-top: 0; }
+#finanz-einstellungen > .meldung:empty { display: none; }
+.finanz-einst-filter { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; cursor: pointer; }
+.finanz-einst-filter input { width: 20px; height: 20px; margin: 0; accent-color: var(--bereich); }
+.finanz-einst-gruppe { margin-top: var(--abstand); }
+.finanz-einst-gruppe h2 { margin: 0; font-size: 1.1rem; }
+.finanz-einst-zeilen { list-style: none; margin: 8px 0 0; padding: 0; }
+.finanz-einst-zeile {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px;
+    padding: 8px 10px; border: none; border-top: 1px solid var(--linie); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.finanz-einst-zeile:hover, .finanz-einst-zeile:focus-visible { background: var(--kachel); }
+.finanz-einst-zeile.hat-hinweis { border-left: 4px solid var(--minus-schrift); }
+.finanz-einst-name { font-weight: 600; overflow-wrap: anywhere; }
+.finanz-einst-hinweis { color: var(--minus-schrift); margin: 0; }
+.finanz-einst-monate { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 8px; margin: 12px 0 0; padding: 8px 10px; border: 1px solid var(--linie); border-radius: var(--rund); }
+.finanz-einst-monate legend { font-weight: 600; padding: 0 4px; }
+.finanz-einst-monate label { display: flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 400; cursor: pointer; }
+.finanz-einst-monate input { width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--bereich); }
+#finanz-einstellungen .auswahl[hidden], #finanz-einstellungen [hidden], .besitz-dialog .auswahl[hidden], .besitz-dialog .finanz-einst-monate[hidden] { display: none; }
+@media (min-width: 768px) { .finanz-einst-monate { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
 /* „Noch zuordnen“: schmal als eigener Umschalter „SMS“, breit rechts neben dem Formular (Wunsch der Person, 1.11.2026) */
 @media (max-width: 1199px) {
     #finanz-buchen[data-modus="buchen"] .sms-karte { display: none; }
