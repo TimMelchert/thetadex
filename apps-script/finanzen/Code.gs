@@ -658,10 +658,15 @@ function einstellungenLesen_() {
     var kat = zelle(z, "kategorie");
     if (liste === "zweck" && name) aus.zwecke.push({ name: name, kategorie: kat, betrag: betrag(i), monate: monateAus_(zelle(z, "monate")) });
     else if (liste === "kategorie" && name) aus.kategorien.push(name);
-    else if (liste === "rueckzahlung" && name && kat) aus.rueckzahlungen.push({ name: name, kategorie: kat, zweck: zelle(z, "zweck") });
+    else if (liste === "rueckzahlung" && name && kat) aus.rueckzahlungen.push({ name: name, kategorie: kat, zweck: zelle(z, "zweck"), betrag: betrag(i) });
     else if (liste === "eigenanteil" && kat) aus.eigenanteile[kat] = betrag(i) || 0;
     else if (liste === "sms" && name) aus.smsWoerter.push({ name: name, zweck: zelle(z, "zweck"), kategorie: kat });
   }
+  // Ab 1.13.34: Soll-Betrag je SMS-Wort (Betrag des Zwecks oder der Rückzahlung), damit die App bei gleichen Wörtern den passenden Zweck wählt
+  var soll = {};
+  aus.zwecke.forEach(function (z) { if (z.betrag) soll[z.name.toLowerCase()] = z.betrag; });
+  aus.rueckzahlungen.forEach(function (r) { if (r.betrag && r.zweck) soll[r.zweck.toLowerCase()] = r.betrag; });
+  aus.smsWoerter.forEach(function (w) { w.soll = soll[String(w.zweck).toLowerCase()] || null; });
   return aus;
 }
 
@@ -744,7 +749,7 @@ function einstPruefen_(e) {
   var mit = {
     name: liste !== "eigenanteil",
     kategorie: liste !== "kategorie",
-    betrag: liste === "zweck" || liste === "eigenanteil",
+    betrag: liste === "zweck" || liste === "eigenanteil" || liste === "rueckzahlung",  // Rückzahlung: Soll-Betrag (ab 1.13.34)
     zweck: liste === "rueckzahlung" || liste === "sms",
     monate: liste === "zweck"
   };
@@ -793,12 +798,19 @@ function einstPruefen_(e) {
     if (!Array.isArray(e.personen) || e.personen.length > 20) return { fehler: "Ungültige Personen" };
     personen = [];
     var personenSms = {};
+    var personenBetrag = {};
     var fehlerSms = "";
     // Ab 1.13.32: je Person ein Objekt { name, sms: [...] } (eigene SMS-Suchwörter je Person); ein Text geht weiter (nur Name)
     e.personen.forEach(function (n) {
       var t = bereinigeText_(n && typeof n === "object" ? n.name : n, 60);
       if (!t || personen.map(einstKlein_).indexOf(einstKlein_(t)) !== -1) return;
       personen.push(t);
+      // Ab 1.13.34: Soll-Betrag je Person (leer = keiner)
+      if (n && typeof n === "object" && n.betrag !== undefined) {
+        var sb = n.betrag === null || n.betrag === "" ? "" : Number(n.betrag);
+        if (sb !== "" && (!isFinite(sb) || sb < 0 || sb > 1000000)) { fehlerSms = "Ungültiger Betrag bei " + t; return; }
+        personenBetrag[einstKlein_(t)] = sb === "" ? "" : Math.round(sb * 100) / 100;
+      }
       if (n && typeof n === "object" && n.sms !== undefined) {
         if (!Array.isArray(n.sms) || n.sms.length > 20) { fehlerSms = "Ungültige SMS-Suchwörter"; return; }
         var w = [];
@@ -812,7 +824,7 @@ function einstPruefen_(e) {
     if (fehlerSms) return { fehler: fehlerSms };
     if (personen.length && !aus.kategorie) return { fehler: "Für Rückzahlungen bitte eine Kategorie wählen." };
   }
-  return { ok: aus, woerter: woerter, anteil: anteil, personen: personen, personenSms: personen ? personenSms : null };
+  return { ok: aus, woerter: woerter, anteil: anteil, personen: personen, personenSms: personen ? personenSms : null, personenBetrag: personen ? personenBetrag : null };
 }
 
 // Gleiche Zeile schon da? (ohne die Zeile, die gerade geändert wird)
@@ -822,6 +834,7 @@ function einstDoppelt_(b, e, nr) {
     if (z.liste === "eigenanteil") return z.liste + "|" + k(z.kategorie);
     // Ab 1.13.28: dieselbe Person darf in einer Kategorie für mehrere Zwecke zurückzahlen (zum Beispiel Netflix und Spotify)
     if (z.liste === "rueckzahlung") return z.liste + "|" + k(z.name) + "|" + k(z.kategorie) + "|" + k(z.zweck);
+    if (z.liste === "sms") return z.liste + "|" + k(z.name) + "|" + k(z.zweck);
     return z.liste + "|" + k(z.name);
   };
   var soll = schluessel({ liste: e.liste, name: String(e.name).replace(/^'/, ""), kategorie: String(e.kategorie).replace(/^'/, ""), zweck: String(e.zweck).replace(/^'/, "") });
@@ -853,6 +866,10 @@ function einstellungSpeichern_(data) {
   if (p.personen) {
     einstPersonenAbgleichen_(b, (data.alt || {}).name, e, p.personen);
     // SMS-Suchwörter je Person: gehören zum Zweck ihrer Rückzahlung („<Zweck> <Name>“)
+    Object.keys(p.personenBetrag).forEach(function (name) {
+      var r = einstGehoert_(einstellungenListe_().zeilen || [], e.name).filter(function (z) { return einstKlein_(z.name) === name; })[0];
+      if (r) b.blatt.getRange(r.zeile, b.sp.betrag + 1).setValue(p.personenBetrag[name]);
+    });
     Object.keys(p.personenSms).forEach(function (name) {
       var r = einstGehoert_(einstellungenListe_().zeilen || [], e.name).filter(function (z) { return einstKlein_(z.name) === name; })[0];
       if (r) einstSmsAbgleichen_(b, null, r.zweck, e.kategorie, p.personenSms[name]);
@@ -970,6 +987,8 @@ function einstSmsAbgleichen_(b, altZweck, zweck, kategorie, woerter) {
   };
   alle.forEach(function (z) {
     if (z.liste !== "sms") return;
+    // Ab 1.13.34 darf dasselbe Wort an mehreren Zwecken stehen: nur Zeilen dieses Zwecks (oder ohne Zweck) zählen hier
+    if (z.zweck && namen.indexOf(einstKlein_(z.zweck)) === -1) return;
     var i = offen.map(einstKlein_).indexOf(einstKlein_(z.name));
     if (i !== -1) { setze(z); offen.splice(i, 1); }
     else if (namen.indexOf(einstKlein_(z.zweck)) !== -1) weg.push(z.zeile);
