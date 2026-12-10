@@ -11,27 +11,27 @@ import { zeigeGespeichert } from '../ui/overlay.js';
 // Welche Felder je Art zählen (wie einstPruefen_ im Finanz-Skript). pflicht = ohne diesen Wert liest die App die Zeile nicht.
 const ARTEN = {
     zweck: {
-        titel: 'Feste Zwecke',
+        titel: 'Feste Zwecke', kurz: 'Fester Zweck',
         erklaerung: 'Vorschläge beim Buchen. Mit Betrag zählt er als feste Ausgabe oder Einnahme.',
         felder: ['name', 'kategorie', 'betrag', 'monate', 'personen', 'sms'], pflicht: ['name']
     },
     kategorie: {
-        titel: 'Kategorien',
+        titel: 'Kategorien', kurz: 'Kategorie',
         erklaerung: 'Auswahl beim Buchen. „Dein Anteil“ zählt nur, wenn es in der Kategorie Rückzahlungen gibt.',
         felder: ['name', 'anteil'], pflicht: ['name']
     },
     rueckzahlung: {
-        titel: 'Rückzahlungen',
+        titel: 'Rückzahlungen', kurz: 'Rückzahlung',
         erklaerung: 'Nur Rückzahlungen ohne festen Zweck. Wer zurückzahlt, trägst du sonst beim Zweck ein.',
         felder: ['name', 'kategorie', 'zweck', 'sms'], pflicht: ['name', 'kategorie', 'zweck']
     },
     eigenanteil: {
-        titel: 'Eigenanteile',
+        titel: 'Eigenanteile', kurz: 'Eigenanteil',
         erklaerung: 'Nur Anteile ohne passende Kategorie. Sonst steht der Anteil bei der Kategorie.',
         felder: ['kategorie', 'betrag'], pflicht: ['kategorie', 'betrag']
     },
     sms: {
-        titel: 'SMS-Suchwörter',
+        titel: 'SMS-Suchwörter', kurz: 'SMS-Wort',
         erklaerung: 'Nur Wörter ohne festen Zweck. Gehört ein Wort zu einem Zweck oder einer Rückzahlung, steht es dort.',
         felder: ['name', 'zweck', 'kategorie'], pflicht: ['name']
     }
@@ -155,9 +155,11 @@ export function einstellungenBereich(box, beiAenderung) {
         const anteil = z.liste === 'kategorie' ? anteilZeile(z, liste) : null;
         if (anteil) teile.push('Dein Anteil: ' + (anteil.betrag !== null ? euro(anteil.betrag) : anteil.betragText));
         const personen = personenVon(z, liste);
-        if (personen.length) teile.push('Zahlen zurück: ' + personen.map((x) => x.name).join(', '));
+        if (personen.length) teile.push('zurück: ' + personen.map((x) => x.name).join(', '));
         const woerter = smsWoerter(z, liste);
         if (woerter.length) teile.push('SMS: ' + woerter.map((x) => x.name).join(', '));
+        // Im Block „Noch zuordnen“ steht die Art vorn (ab 1.13.29)
+        if (z.liste !== 'zweck') teile.unshift(ARTEN[z.liste] ? ARTEN[z.liste].kurz : 'Unbekannte Art');
         const titel = z.liste === 'eigenanteil' ? (z.betrag !== null ? euro(z.betrag) : z.betragText || '–') : (z.name || '(ohne Namen)');
         return el('li', {}, [
             el('button', { class: 'finanz-einst-zeile' + (h.length ? ' hat-hinweis' : ''), attrs: { type: 'button' }, on: { click: () => zeigeForm(z) } }, [
@@ -188,18 +190,34 @@ export function einstellungenBereich(box, beiAenderung) {
         const zuKategorie = (z) => z.liste === 'eigenanteil' && !hinweise(z, zeilen).length
             && zeilen.some((x) => x.liste === 'kategorie' && norm(x.name) === norm(z.kategorie));
         const sichtbar = (nurHinweise.checked ? mitHinweis : zeilen).filter((z) => !zuRueckzahlung(z) && !zuZweck(z) && !zuKategorie(z) && !zuPosten(z));
-        const gruppen = [...Object.keys(ARTEN), ''];
-        for (const liste of gruppen) {
-            const art = ARTEN[liste];
-            const teil = sichtbar.filter((z) => (art ? z.liste === liste : !ARTEN[z.liste]))
-                .sort((a, b) => vergleiche(a.name || a.kategorie, b.name || b.kategorie));
-            if (!teil.length && !art) continue;
-            if (!teil.length && nurHinweise.checked) continue;
-            listeBox.append(el('section', { class: 'karte finanz-einst-gruppe' }, [
-                el('h2', { text: (art ? art.titel : 'Ohne gültige Art') + ' (' + teil.length + ')' }),
-                el('p', { class: 'leise klein', text: art ? art.erklaerung : 'Diese Zeilen liest die App nicht. Öffnen und eine Art wählen oder löschen.' }),
-                teil.length ? el('ul', { class: 'finanz-einst-zeilen' }, teil.map((z) => zeile(z, zeilen))) : el('p', { class: 'leise klein', text: 'Noch keine Einträge.' })
-            ]));
+        // Ab 1.13.29 (Wunsch der Person, 10.12.2026): drei Blöcke passend zum Formular.
+        // Posten = feste Zwecke mit allem, was dazugehört; Kategorien kurz nebeneinander; der Rest nur, wenn es ihn gibt.
+        const sortiert = (liste) => liste.sort((a, b) => vergleiche(a.name || a.kategorie, b.name || b.kategorie));
+        const posten = sortiert(sichtbar.filter((z) => z.liste === 'zweck'));
+        const kategorien = sortiert(sichtbar.filter((z) => z.liste === 'kategorie'));
+        const rest = sortiert(sichtbar.filter((z) => z.liste !== 'zweck' && z.liste !== 'kategorie'));
+        const block = (titel, inhalt, notiz) => listeBox.append(el('section', { class: 'karte finanz-einst-gruppe' }, [
+            el('h2', { text: titel }), notiz ? el('p', { class: 'leise klein', text: notiz }) : null, inhalt
+        ]));
+        if (posten.length || !nurHinweise.checked) {
+            block('Posten (' + posten.length + ')', posten.length ? el('ul', { class: 'finanz-einst-zeilen' }, posten.map((z) => zeile(z, zeilen)))
+                : el('p', { class: 'leise klein', text: 'Noch keine. Tippe auf „+ Neu“.' }));
+        }
+        if (kategorien.length || !nurHinweise.checked) {
+            const hinweisZeilen = [];
+            const chips = kategorien.map((z) => {
+                const h = hinweise(z, zeilen);
+                h.forEach((t) => hinweisZeilen.push(el('p', { class: 'finanz-einst-hinweis klein', text: '⚠ ' + z.name + ': ' + t })));
+                const a = anteilZeile(z, zeilen);
+                const text = z.name + (a ? ' · ' + (a.betrag !== null ? euro(a.betrag) : a.betragText) : '');
+                return el('button', { class: 'finanz-einst-chip' + (h.length ? ' hat-hinweis' : ''), text, attrs: { type: 'button' }, on: { click: () => zeigeForm(z) } });
+            });
+            block('Kategorien (' + kategorien.length + ')', el('div', {}, [el('div', { class: 'finanz-einst-chips' }, chips), ...hinweisZeilen]),
+                kategorien.length ? 'Betrag dahinter = dein Anteil.' : '');
+        }
+        if (rest.length) {
+            block('Noch zuordnen (' + rest.length + ')', el('ul', { class: 'finanz-einst-zeilen' }, rest.map((z) => zeile(z, zeilen))),
+                'Gehört zu keinem Posten. Antippen und ergänzen, oder beim passenden Posten eintragen und hier löschen.');
         }
     }
 
