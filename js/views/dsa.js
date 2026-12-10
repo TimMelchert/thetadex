@@ -20,6 +20,7 @@ import { lesen, schreiben } from '../store.js';
 import { zeigeGespeichert } from '../ui/overlay.js';
 import { bildAdresse, bildSpeicher, bildFeld } from '../ui/bild.js';
 import { wuerfelKnopf } from '../ui/wuerfel.js';
+import { zeigeModell } from '../ui/modell3d.js';
 import { abenteuerAnsicht, dmAnsicht } from './dsa-abenteuer.js';
 
 // Zuletzt geladene Daten, nur im Arbeitsspeicher
@@ -41,6 +42,9 @@ const ADRESSE = /^https:\/\/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]+)\/ex
 // Schon geladene Bilder (Drive-Kennung → data:-Bild), nur im Arbeitsspeicher
 const bilder = bildSpeicher('dsa');
 const holeBild = bilder.hole;
+// 3D-Modelle (ab 1.13.31): Bogen-Kennung und Modell → GLB-Datei, nur im Arbeitsspeicher
+const modelle = new Map();
+const MAX_MODELL = 8000000;
 // Verlauf: gewählter Zähler und ob alle Änderungen zu sehen sind
 let verlaufFilter = '';
 let verlaufAlle = false;
@@ -230,6 +234,10 @@ export function render(container, ctx = {}) {
     const dialog = el('dialog', { class: 'besitz-dialog', attrs: { 'aria-labelledby': 'dsa-dialog-titel' } });
     // Nur × und Abbrechen schließen (kein Tipp daneben, keine Escape-Taste), damit nichts Eingetipptes verloren geht
     dialog.addEventListener('cancel', (ev) => ev.preventDefault());
+    // Ein offenes 3D-Modell gibt beim Schließen die Grafik wieder frei
+    let stoppeModell = null;
+    const modellAus = () => { if (stoppeModell) { stoppeModell(); stoppeModell = null; } };
+    dialog.addEventListener('close', modellAus);
     let sendet = false;
     let laedt = false;
 
@@ -501,13 +509,14 @@ export function render(container, ctx = {}) {
             const bildText = el('p', { class: 'leise dsa-bild-text', text: 'Bild lädt …' });
             // Tipp auf das Bild zeigt es groß (Wunsch der Person, 31.10.2026)
             const gross = () => {
+                if (bogen.modell) { zeigeModellFenster(bogen, bild.hidden ? '' : bild.src); return; }
                 if (bild.hidden) return;
                 oeffneDialog(bogen.name, [
                     el('img', { class: 'besitz-dialog-bild', attrs: { src: bild.src, alt: 'Bild: ' + bogen.name } }),
                     el('div', { class: 'besitz-form-knoepfe' }, [el('button', { class: 'knopf knopf-zweit', text: 'Schließen', attrs: { type: 'button' }, on: { click: () => dialog.close() } })])
                 ]);
             };
-            const box = el('button', { class: 'dsa-bild-box', attrs: { type: 'button', 'aria-label': 'Bild groß zeigen' }, on: { click: gross } }, [bild, bildText]);
+            const box = el('button', { class: 'dsa-bild-box', attrs: { type: 'button', 'aria-label': bogen.modell ? '3D-Modell zeigen' : 'Bild groß zeigen' }, on: { click: gross } }, [bild, bildText]);
             const reihe = el('div', { class: 'dsa-kopf-mit-bild' }, [box, liste]);
             let breite = 0;
             const passe = () => {
@@ -527,6 +536,8 @@ export function render(container, ctx = {}) {
             inhalt.push(reihe);
         } else {
             inhalt.push(liste);
+            // Modell ohne Bild: ein Knopf statt des Bildes
+            if (bogen.modell) inhalt.push(el('button', { class: 'knopf knopf-zweit dsa-modell-knopf', text: '3D-Modell ansehen', attrs: { type: 'button' }, on: { click: () => zeigeModellFenster(bogen, '') } }));
         }
         // Ohne Überschrift „Kopf“ (Wunsch der Person, 31.10.2026): immer offen, ✎ unten rechts
         const stift = nurLesen ? null : el('button', { class: 'dsa-stift', text: '✎', attrs: { type: 'button', 'aria-label': 'Kopf bearbeiten' }, on: { click: () => zeigeBogenForm(bogen) } });
@@ -536,6 +547,49 @@ export function render(container, ctx = {}) {
             ].filter(Boolean)));
         }
         return el('section', { class: 'dsa-abschnitt dsa-kopf-karte', attrs: { 'aria-label': 'Kopf' } }, inhalt);
+    }
+
+    // --- 3D-Modell (1.13.31, Wunsch der Person, 10.12.2026): Tipp auf das Bild zeigt das Modell drehbar ---
+    async function holeModell(bogen) {
+        const key = bogen.id + ':' + bogen.modell;
+        if (modelle.has(key)) return modelle.get(key);
+        const d = oeffentlich ? await apiOeffentlich(offenAdresse, 'offen', { modell: bogen.id }) : await api('dsa', 'modell', { bogen_id: bogen.id });
+        if (!d || typeof d.daten !== 'string') throw new Error('Das Modell kam nicht an.');
+        const text = atob(d.daten);
+        const bytes = new Uint8Array(text.length);
+        for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+        modelle.set(key, bytes.buffer);
+        return bytes.buffer;
+    }
+
+    function zeigeModellFenster(bogen, bildAdresse) {
+        const leinwand = el('canvas', { class: 'dsa-modell', attrs: { tabindex: '0', role: 'img', 'aria-label': '3D-Modell: ' + bogen.name + '. Mit den Pfeiltasten drehen, mit Plus und Minus zoomen.' } });
+        const status = el('p', { class: 'meldung', text: 'Modell lädt …', attrs: { role: 'status', 'aria-live': 'polite' } });
+        const knoepfe = [
+            bildAdresse ? el('button', {
+                class: 'knopf knopf-zweit', text: 'Bild zeigen', attrs: { type: 'button' },
+                on: { click: () => oeffneDialog(bogen.name, [
+                    el('img', { class: 'besitz-dialog-bild', attrs: { src: bildAdresse, alt: 'Bild: ' + bogen.name } }),
+                    el('div', { class: 'besitz-form-knoepfe' }, [el('button', { class: 'knopf knopf-zweit', text: 'Schließen', attrs: { type: 'button' }, on: { click: () => dialog.close() } })])
+                ]) }
+            }) : null,
+            el('button', { class: 'knopf knopf-zweit', text: 'Schließen', attrs: { type: 'button' }, on: { click: () => dialog.close() } })
+        ].filter(Boolean);
+        oeffneDialog(bogen.name, [
+            leinwand,
+            status,
+            el('p', { class: 'leise besitz-hinweis', text: 'Ziehen zum Drehen. Zwei Finger oder Mausrad zum Zoomen. Doppeltipp: zurück.' }),
+            el('div', { class: 'besitz-form-knoepfe' }, knoepfe)
+        ]);
+        holeModell(bogen)
+            .then(async (puffer) => {
+                if (!leinwand.isConnected) return;
+                const stopp = await zeigeModell(leinwand, puffer);
+                if (!leinwand.isConnected) { stopp(); return; }
+                stoppeModell = stopp;
+                status.textContent = '';
+            })
+            .catch((e) => { if (leinwand.isConnected) { leinwand.hidden = true; status.textContent = 'Modell nicht geladen: ' + e.message; } });
     }
 
     function eigenschaftenKarte(bogen) {
@@ -837,6 +891,7 @@ export function render(container, ctx = {}) {
     // --- Fenster und Senden ---
 
     function oeffneDialog(titel, inhalt) {
+        modellAus();
         leeren(dialog);
         dialog.append(el('div', { class: 'besitz-dialog-inhalt' }, [
             el('div', { class: 'form-kopf' }, [
@@ -897,6 +952,7 @@ export function render(container, ctx = {}) {
         // Bild (6.5): hochladen oder Drive-Link (js/ui/bild.js). Mitgeschickt wird es nur, wenn sich etwas geändert hat.
         const bild = bildFeld({ id: 'dsa-bild', alt: 'Bild des Helden', bilder });
         bild.setze(b ? b.bild || '' : '');
+        const modell = modellFeld(b ? b.modell || '' : '');
 
         async function absenden(ev) {
             ev.preventDefault();
@@ -906,6 +962,7 @@ export function render(container, ctx = {}) {
             const werte = b ? bogenWerte(b) : { eigenschaften: VORLAGE_EIGENSCHAFTEN, zaehler: VORLAGE_ZAEHLER };
             Object.assign(werte, { name: name.value.trim(), regelwerk: regelwerk.value, kopf, notiz: notiz.value.trim() });
             if (bild.geaendert) Object.assign(werte, bild.werte());
+            if (modell.geaendert) Object.assign(werte, modell.werte());
             const antwort = await senden(status, knoepfe, 'bogen_speichern', { bogen: werte });
             if (!antwort) return;
             // Neu hochgeladenes Bild gleich merken, dann muss es nicht neu geladen werden
@@ -926,10 +983,54 @@ export function render(container, ctx = {}) {
                 ...feld('dsa-notiz', 'Notiz', notiz),
                 ...bild.elemente,
                 el('p', { class: 'leise besitz-hinweis', text: 'Das Bild liegt in deinem Google Drive im Ordner „Thetadex DSA“.' }),
+                ...modell.elemente,
                 status,
                 el('div', { class: 'besitz-form-knoepfe' }, knoepfe)
             ])
         ]);
+    }
+
+    // 3D-Modell im Formular (1.13.31): GLB-Datei wählen (höchstens 8 MB) oder Drive-Link, „Modell entfernen“.
+    // Mitgeschickt wird es nur, wenn sich etwas geändert hat: { modell_daten } (neu) oder { modell } (Link, bisher oder leer).
+    function modellFeld(kennung) {
+        let daten = null;
+        let geaendert = false;
+        const text = el('p', { class: 'leise besitz-hinweis', text: kennung ? 'Ein 3D-Modell ist gespeichert. Tipp auf das Bild zeigt es.' : '' });
+        const datei = el('input', { attrs: { id: 'dsa-modell', type: 'file', accept: '.glb,model/gltf-binary' }, on: { change: () => gewaehlt() } });
+        const link = el('input', {
+            attrs: { id: 'dsa-modell-link', type: 'url', inputmode: 'url', autocomplete: 'off', spellcheck: 'false', placeholder: 'https://drive.google.com/…' },
+            on: { input: () => { geaendert = true; daten = null; datei.value = ''; text.textContent = link.value.trim() ? 'Das Modell aus dem Link gilt nach dem Speichern.' : ''; } }
+        });
+        const entfernen = el('button', {
+            class: 'knopf knopf-zweit', text: 'Modell entfernen', attrs: { type: 'button', hidden: !kennung },
+            on: { click: () => { geaendert = true; daten = null; kennung = ''; datei.value = ''; link.value = ''; entfernen.hidden = true; text.textContent = 'Das Modell wird beim Speichern entfernt (die Datei bleibt im Drive).'; } }
+        });
+        async function gewaehlt() {
+            const d = datei.files && datei.files[0];
+            if (!d) return;
+            daten = null;
+            if (d.size > MAX_MODELL) { datei.value = ''; text.textContent = 'Das Modell ist zu groß (höchstens 8 MB).'; return; }
+            const bytes = new Uint8Array(await d.arrayBuffer());
+            if (!(bytes[0] === 0x67 && bytes[1] === 0x6C && bytes[2] === 0x54 && bytes[3] === 0x46)) { datei.value = ''; text.textContent = 'Bitte eine GLB-Datei wählen.'; return; }
+            let roh = '';
+            for (let i = 0; i < bytes.length; i += 0x8000) roh += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+            daten = btoa(roh);
+            link.value = '';
+            geaendert = true;
+            entfernen.hidden = false;
+            text.textContent = 'Modell gewählt (' + (d.size / 1000000).toFixed(1).replace('.', ',') + ' MB). Es wird beim Speichern hochgeladen.';
+        }
+        return {
+            elemente: [
+                el('label', { text: '3D-Modell (freiwillig): GLB-Datei wählen', attrs: { for: 'dsa-modell' } }), datei,
+                el('label', { text: 'oder Google-Drive-Link zur GLB-Datei', attrs: { for: 'dsa-modell-link' } }), link,
+                text, entfernen
+            ],
+            get geaendert() { return geaendert; },
+            werte() {
+                return daten ? { modell_daten: daten } : { modell: link.value.trim() || kennung };
+            }
+        };
     }
 
     async function loeschen(b, status, knoepfe) {
@@ -1132,6 +1233,7 @@ export function render(container, ctx = {}) {
             b.eigenschaften = Array.isArray(b.eigenschaften) ? b.eigenschaften : [];
             b.zaehler = Array.isArray(b.zaehler) ? b.zaehler : [];
             b.geschichte = typeof b.geschichte === 'string' ? b.geschichte : '';
+            b.modell = typeof b.modell === 'string' ? b.modell : '';
         });
     }
 

@@ -16,7 +16,7 @@
 
 var STANDARD_ = ["id", "erstellt_am", "geaendert_am", "geloescht"];
 var KOEPFE_ = {
-  boegen: ["id", "name", "regelwerk", "kopf", "eigenschaften", "zaehler", "bild", "freigabe", "notiz", "erstellt_am", "geaendert_am", "geloescht", "geschichte"],
+  boegen: ["id", "name", "regelwerk", "kopf", "eigenschaften", "zaehler", "bild", "freigabe", "notiz", "erstellt_am", "geaendert_am", "geloescht", "geschichte", "modell"],
   eintraege: ["id", "bogen_id", "abschnitt", "gruppe", "name", "wert", "probe", "felder", "text", "reihenfolge", "erstellt_am", "geaendert_am", "geloescht"],
   verlauf: ["id", "bogen_id", "zaehler", "aenderung", "notiz", "datum", "erstellt_am", "geaendert_am", "geloescht", "abenteuer_id", "tag"],
   abenteuer: ["id", "bogen_id", "art", "titel", "text", "abgeschlossen", "bilder", "erstellt_am", "geaendert_am", "geloescht", "dabei", "mitspieler", "kampagne", "datum", "meister"],
@@ -24,7 +24,7 @@ var KOEPFE_ = {
 };
 // Diese Spalten bleiben im Sheet reiner Text (kein Datum, keine Zahl)
 var TEXT_SPALTEN_ = {
-  boegen: ["id", "name", "regelwerk", "kopf", "eigenschaften", "zaehler", "bild", "freigabe", "notiz", "geschichte"],
+  boegen: ["id", "name", "regelwerk", "kopf", "eigenschaften", "zaehler", "bild", "freigabe", "notiz", "geschichte", "modell"],
   eintraege: ["id", "bogen_id", "abschnitt", "gruppe", "name", "wert", "probe", "felder", "text"],
   verlauf: ["id", "bogen_id", "zaehler", "notiz", "datum", "abenteuer_id", "tag"],
   abenteuer: ["id", "bogen_id", "art", "titel", "text", "bilder", "dabei", "mitspieler", "kampagne", "datum", "meister"],
@@ -39,7 +39,9 @@ var ABENTEUER_ARTEN_ = ["spieler", "dm", "ideen"];
 // Ab 1.13.15: meister = wer gemastert hat (freier Text, 80, freiwillig)
 // Ab 1.13.18: geschichte = Hintergrundgeschichte eines Charakters (höchstens 10000 Zeichen, Zeilenumbrüche bleiben).
 // Ab 1.13.19 lesen sie auch der Gruppen-Link und die alten Links je Bogen (Entscheidung der Person, 7.12.2026).
-var NEUE_SPALTEN_ = { boegen: ["geschichte"], verlauf: ["abenteuer_id", "tag"], abenteuer: ["dabei", "mitspieler", "kampagne", "datum", "meister"] };
+// Ab 1.13.31: modell = Drive-Kennung eines 3D-Modells (GLB-Datei im Ordner „Thetadex DSA“, Wunsch der Person, 10.12.2026).
+// Tipp auf das Bild des Bogens zeigt es drehbar. Mit Passwort und im Gruppen-Link, nicht in den alten Links je Bogen.
+var NEUE_SPALTEN_ = { boegen: ["geschichte", "modell"], verlauf: ["abenteuer_id", "tag"], abenteuer: ["dabei", "mitspieler", "kampagne", "datum", "meister"] };
 var MAX_DABEI_ = 20;
 var MAX_ATEXT_ = 10000;
 
@@ -69,6 +71,7 @@ var MAX_ZAHL_ = 1000000;              // Start, Höchstwert und Änderung eines 
 var BILD_ORDNER_NAME_ = "Thetadex DSA";
 var MAX_BILD_TEXT_ = 4000000;
 var MAX_BILD_SENDEN_ = 1500000;
+var MAX_MODELL_ = 8000000;            // 3D-Modell (GLB): höchstens 8 MB (ab 1.13.31)
 // Gruppen-Link (ab 1.13.8): Grenzen gegen Missbrauch, gezählt für alle Besucher zusammen
 var OFFEN_SCHREIBEN_MAX_ = 150;       // Änderungen je 10 Minuten
 var OFFEN_BILDER_MAX_ = 40;           // hochgeladene Bilder je Stunde
@@ -266,6 +269,7 @@ function bogenAus_(z, sp) {
     geteilt: Boolean(String(zelle_(z, sp, "freigabe")).trim()),
     notiz: ohneSchutz_(zelle_(z, sp, "notiz")),
     geschichte: ohneSchutz_(zelle_(z, sp, "geschichte")),
+    modell: String(zelle_(z, sp, "modell")).trim(),
     geaendert_am: stempel_(zelle_(z, sp, "geaendert_am"))
   };
 }
@@ -404,6 +408,7 @@ function doPost(e) {
     if (data.action === "ping") return jsonOut_({ ok: true });
     if (data.action === "liste") return jsonOut_(liste_());
     if (data.action === "bild") return jsonOut_(bildLesen_(data));
+    if (data.action === "modell") return jsonOut_(modellLesen_(data.bogen_id));
     if (schreibend[data.action]) {
       // Sperre: Es kann immer nur ein Schreibzugriff gleichzeitig laufen
       var lock = LockService.getScriptLock();
@@ -469,6 +474,7 @@ function geteilt_(data) {
   }
   var bogen = bogenAus_(treffer, bs);
   delete bogen.notiz;
+  delete bogen.modell;
   delete bogen.geteilt;
   delete bogen.geaendert_am;
 
@@ -557,6 +563,7 @@ function offen_(data) {
   if (data.action === "offen") {
     if (!zaehle_("offen_lesen", OFFEN_LESEN_MAX_, 600)) return { error: "ausgelastet", message: "Gerade wurde sehr oft abgerufen. Bitte in 10 Minuten nochmal versuchen." };
     if (data.bild != null) return offenBild_(data.bild);
+    if (data.modell != null) return modellLesen_(data.modell);
     return offenListe_();
   }
   var fn = OFFEN_SCHREIBEND_[data.action];
@@ -620,7 +627,7 @@ function offenListe_() {
   var stand = staende_();
   var boegen = lebende_(b, bs).map(function (r) { return bogenAus_(r.zeile, bs); }).filter(function (x) { return x.name; })
     .map(function (x) {
-      return { id: x.id, name: x.name, regelwerk: x.regelwerk, kopf: x.kopf, eigenschaften: x.eigenschaften, zaehler: stand(x), bild: x.bild ? "ja" : "", geschichte: x.geschichte };
+      return { id: x.id, name: x.name, regelwerk: x.regelwerk, kopf: x.kopf, eigenschaften: x.eigenschaften, zaehler: stand(x), bild: x.bild ? "ja" : "", modell: x.modell ? "ja" : "", geschichte: x.geschichte };
     });
   var ids = {};
   boegen.forEach(function (x) { ids[x.id] = true; });
@@ -804,6 +811,13 @@ function bogenSpeichern_(data) {
       var bild = bildAus_(b);
       if (bild.fehler) throw new Eingabe_(bild.fehler);
       werte.bild = bild.id;
+    }
+    // 3D-Modell (ab 1.13.31) nur, wenn die App es mitschickt (modell_daten = neu hochgeladen, modell = Link/Kennung oder leer)
+    if (b.modell_daten != null || b.modell != null) {
+      if (sp.modell == null) throw new Eingabe_("Für das 3D-Modell fehlt im Blatt 'boegen' die Spalte 'modell'. Bitte im Editor einmal 'einrichten' ausführen.");
+      var modell = modellAus_(b);
+      if (modell.fehler) throw new Eingabe_(modell.fehler);
+      werte.modell = modell.id;
     }
     var z = zeileFuer_(sheet, sp, b);
     schreibeZeile_(sheet, sp, z, werte);
@@ -1191,4 +1205,59 @@ function bildDaten_(id) {
   }
   if (!blob) return { error: "gross", message: "Das Bild ist zu groß für eine Vorschau. Bitte kleiner hochladen." };
   return { typ: blob.getContentType(), daten: Utilities.base64Encode(blob.getBytes()) };
+}
+
+// --- 3D-Modell eines Bogens (ab 1.13.31, Wunsch der Person, 10.12.2026) ---
+// Eine GLB-Datei im Drive, im Sheet steht nur ihre Kennung. Gelesen wird immer über die Kennung des Bogens,
+// nie über eine Drive-Kennung von außen: So kommt auch über den Gruppen-Link nur heraus, was die Person eingetragen hat.
+
+// GLB-Dateien beginnen mit den Zeichen „glTF“
+function istGlb_(bytes) {
+  return bytes.length > 12 && bytes[0] === 0x67 && bytes[1] === 0x6C && bytes[2] === 0x54 && bytes[3] === 0x46;
+}
+
+function modellAus_(data) {
+  if (data.modell_daten) {
+    var text = String(data.modell_daten);
+    if (text.length > Math.ceil(MAX_MODELL_ / 3) * 4 + 4) return { fehler: "Das Modell ist zu groß (höchstens 8 MB)." };
+    var bytes;
+    try { bytes = Utilities.base64Decode(text); } catch (e) { return { fehler: "Die Datei ist beschädigt." }; }
+    if (!istGlb_(bytes)) return { fehler: "Bitte eine GLB-Datei wählen." };
+    var name = (bereinigeText_(data.name, 60) || "Modell") + " 3D";
+    var datei = bildOrdner_().createFile(Utilities.newBlob(bytes, "model/gltf-binary", name + ".glb"));
+    return { id: datei.getId() };
+  }
+  var roh = String(data.modell == null ? "" : data.modell).trim();
+  if (!roh) return { id: "" };
+  var id = driveKennung_(roh);
+  if (!id) return { fehler: "Der Drive-Link zum Modell sieht nicht richtig aus. Bitte in Drive „Link kopieren“ nutzen." };
+  try {
+    var f = DriveApp.getFileById(id);
+    if (f.getSize() > MAX_MODELL_) return { fehler: "Das Modell ist zu groß (höchstens 8 MB)." };
+  } catch (e) {
+    return { fehler: "Das Modell im Drive wurde nicht gefunden." };
+  }
+  return { id: id };
+}
+
+// bogenId = Kennung eines nicht gelöschten Bogens
+function modellLesen_(bogenId) {
+  var b = blatt_("boegen"), bs = spalten_(b);
+  var id = "";
+  if (bs.modell != null) {
+    lebende_(b, bs).forEach(function (r) {
+      if (String(r.zeile[bs.id]) === String(bogenId == null ? "" : bogenId)) id = String(r.zeile[bs.modell]).trim();
+    });
+  }
+  if (!id) return { error: "eingabe", message: "Dieser Bogen hat kein 3D-Modell." };
+  var bytes;
+  try {
+    var f = DriveApp.getFileById(id);
+    if (f.getSize() > MAX_MODELL_) return { error: "gross", message: "Das Modell ist zu groß (höchstens 8 MB)." };
+    bytes = f.getBlob().getBytes();
+  } catch (e) {
+    return { error: "fehlt", message: "Das Modell ist nicht mehr im Drive." };
+  }
+  if (!istGlb_(bytes)) return { error: "eingabe", message: "Die Datei ist kein GLB-Modell." };
+  return { daten: Utilities.base64Encode(bytes) };
 }
