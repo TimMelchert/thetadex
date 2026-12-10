@@ -17,8 +17,8 @@ const ARTEN = {
     },
     kategorie: {
         titel: 'Kategorien',
-        erklaerung: 'Auswahl beim Buchen.',
-        felder: ['name'], pflicht: ['name']
+        erklaerung: 'Auswahl beim Buchen. „Dein Anteil“ zählt nur, wenn es in der Kategorie Rückzahlungen gibt.',
+        felder: ['name', 'anteil'], pflicht: ['name']
     },
     rueckzahlung: {
         titel: 'Rückzahlungen',
@@ -27,7 +27,7 @@ const ARTEN = {
     },
     eigenanteil: {
         titel: 'Eigenanteile',
-        erklaerung: 'Dein Anteil an einer Kategorie mit Rückzahlungen.',
+        erklaerung: 'Nur Anteile ohne passende Kategorie. Sonst steht der Anteil bei der Kategorie.',
         felder: ['kategorie', 'betrag'], pflicht: ['kategorie', 'betrag']
     },
     sms: {
@@ -44,7 +44,7 @@ function feldName(liste, feld) {
         betrag: { zweck: 'Betrag (€, freiwillig)', eigenanteil: 'Dein Anteil (€)' },
         zweck: { rueckzahlung: 'Zweck ihrer Zahlung' }
     };
-    const standard = { name: 'Name', kategorie: 'Kategorie', betrag: 'Betrag (€)', zweck: 'Zweck', monate: 'Nur in diesen Monaten (keiner = jeden)', sms: 'SMS-Suchwörter (mit Komma getrennt, freiwillig)' };
+    const standard = { name: 'Name', kategorie: 'Kategorie', betrag: 'Betrag (€)', zweck: 'Zweck', monate: 'Nur in diesen Monaten (keiner = jeden)', sms: 'SMS-Suchwörter (mit Komma getrennt, freiwillig)', anteil: 'Dein Anteil (€ im Monat, freiwillig)' };
     return (namen[feld] || {})[liste] || standard[feld];
 }
 
@@ -69,6 +69,9 @@ const smsWoerter = (z, alle) => {
     const zw = norm(eigenerZweck(z));
     return zw ? alle.filter((x) => x.liste === 'sms' && x.name && norm(x.zweck) === zw) : [];
 };
+
+// Ab 1.13.26: Eigenanteil einer Kategorie (Zeile „eigenanteil“ mit dieser Kategorie)
+const anteilZeile = (z, alle) => alle.find((x) => x.liste === 'eigenanteil' && norm(x.kategorie) === norm(z.name)) || null;
 
 // Hinweise je Zeile: was die App so nicht oder anders liest
 function hinweise(z, alle) {
@@ -143,6 +146,8 @@ export function einstellungenBereich(box, beiAenderung) {
         if (z.zweck) teile.push('Zweck: ' + z.zweck);
         if (z.betragText && z.liste !== 'eigenanteil') teile.push(z.betrag !== null ? euro(z.betrag) : z.betragText);
         if (z.monate) teile.push('Monate: ' + z.monate);
+        const anteil = z.liste === 'kategorie' ? anteilZeile(z, liste) : null;
+        if (anteil) teile.push('Dein Anteil: ' + (anteil.betrag !== null ? euro(anteil.betrag) : anteil.betragText));
         const woerter = smsWoerter(z, liste);
         if (woerter.length) teile.push('SMS: ' + woerter.map((x) => x.name).join(', '));
         const titel = z.liste === 'eigenanteil' ? (z.betrag !== null ? euro(z.betrag) : z.betragText || '–') : (z.name || '(ohne Namen)');
@@ -168,7 +173,10 @@ export function einstellungenBereich(box, beiAenderung) {
         // SMS-Wörter, deren Zweck ein fester Zweck oder eine Rückzahlung ist, stehen dort (ab 1.13.25)
         const zuZweck = (z) => z.liste === 'sms' && z.zweck && !hinweise(z, zeilen).length
             && zeilen.some((x) => (x.liste === 'zweck' || x.liste === 'rueckzahlung') && norm(eigenerZweck(x)) === norm(z.zweck));
-        const sichtbar = (nurHinweise.checked ? mitHinweis : zeilen).filter((z) => !zuRueckzahlung(z) && !zuZweck(z));
+        // Eigenanteile stehen bei ihrer Kategorie (ab 1.13.26)
+        const zuKategorie = (z) => z.liste === 'eigenanteil' && !hinweise(z, zeilen).length
+            && zeilen.some((x) => x.liste === 'kategorie' && norm(x.name) === norm(z.kategorie));
+        const sichtbar = (nurHinweise.checked ? mitHinweis : zeilen).filter((z) => !zuRueckzahlung(z) && !zuZweck(z) && !zuKategorie(z));
         const gruppen = [...Object.keys(ARTEN), ''];
         for (const liste of gruppen) {
             const art = ARTEN[liste];
@@ -213,6 +221,10 @@ export function einstellungenBereich(box, beiAenderung) {
         const smsAnfang = z ? smsWoerter(z, alle).map((x) => x.name).join(', ') : '';
         smsFeld.value = smsAnfang;
 
+        const anteilFeld = el('input', { attrs: { id: 'finanz-einst-anteil', type: 'number', inputmode: 'decimal', step: '0.01', min: '0', placeholder: '0,00' } });
+        const altAnteil = z && z.liste === 'kategorie' ? anteilZeile(z, alle) : null;
+        anteilFeld.value = altAnteil && altAnteil.betrag !== null ? String(altAnteil.betrag) : '';
+
         // Je Feld: Beschriftung und Eingabe; sichtbar nur, wenn das Feld für die Art zählt
         const felder = {
             name: [el('label', { attrs: { for: 'finanz-einst-name' } }), name],
@@ -220,7 +232,8 @@ export function einstellungenBereich(box, beiAenderung) {
             zweck: [el('label', { attrs: { for: 'finanz-einst-zweck' } }), zweck.box],
             betrag: [el('label', { attrs: { for: 'finanz-einst-betrag' } }), betrag],
             monate: [monate],
-            sms: [el('label', { attrs: { for: 'finanz-einst-sms' } }), smsFeld]
+            sms: [el('label', { attrs: { for: 'finanz-einst-sms' } }), smsFeld],
+            anteil: [el('label', { attrs: { for: 'finanz-einst-anteil' } }), anteilFeld]
         };
         const alt = z ? hinweise(z, alle).filter((t) => t.startsWith('Spalte „')) : [];
         const altHinweis = el('p', { class: 'finanz-einst-hinweis klein', text: alt.length ? '⚠ ' + alt.join(' ') : '' });
@@ -282,6 +295,10 @@ export function einstellungenBereich(box, beiAenderung) {
                 betrag: betrag.value === '' ? null : Number(betrag.value),
                 monate: monatsHaken.filter((h) => h.checked).map((h) => Number(h.value))
             };
+            if (a.felder.includes('anteil')) {
+                eintrag.anteil = anteilFeld.value === '' ? null : Number(anteilFeld.value);
+                if (eintrag.anteil !== null && !(eintrag.anteil >= 0)) { formStatus.textContent = 'Bitte einen Anteil ab 0 eingeben.'; anteilFeld.focus(); return; }
+            }
             // Suchwörter nur mitschicken, wenn sie für die Art zählen und sich etwas geändert hat (oder der Zweck umbenannt wurde)
             if (a.felder.includes('sms') && (smsFeld.value !== smsAnfang || smsAnfang)) {
                 eintrag.sms = smsFeld.value.split(',').map((w) => w.trim()).filter(Boolean).slice(0, 20);

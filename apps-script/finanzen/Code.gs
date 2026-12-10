@@ -777,7 +777,17 @@ function einstPruefen_(e) {
       if (t && woerter.map(einstKlein_).indexOf(einstKlein_(t)) === -1) woerter.push(t);
     });
   }
-  return { ok: aus, woerter: woerter };
+  // Ab 1.13.26: Eigenanteil gehört zur Kategorie (Feld "Dein Anteil", leer = keiner)
+  var anteil = null;
+  if (liste === "kategorie" && e.anteil !== undefined) {
+    anteil = { wert: null };
+    if (e.anteil !== null && e.anteil !== "") {
+      var a = Number(e.anteil);
+      if (!isFinite(a) || a < 0 || a > 1000000) return { fehler: "Ungültiger Anteil" };
+      anteil.wert = Math.round(a * 100) / 100;
+    }
+  }
+  return { ok: aus, woerter: woerter, anteil: anteil };
 }
 
 // Gleiche Zeile schon da? (ohne die Zeile, die gerade geändert wird)
@@ -820,6 +830,7 @@ function einstellungSpeichern_(data) {
     if (e.liste === "zweck") einstSmsAbgleichen_(b, alt.name, e.name, e.kategorie, p.woerter);
     if (e.liste === "rueckzahlung") einstSmsAbgleichen_(b, alt.zweck, e.zweck, e.kategorie, p.woerter);
   }
+  if (p.anteil) einstAnteilAbgleichen_(b, (data.alt || {}).name, e.name, p.anteil.wert);
   analyseVergessen_();
   return einstellungenListe_();
 }
@@ -854,6 +865,35 @@ function einstSmsAbgleichen_(b, altZweck, zweck, kategorie, woerter) {
     werte[b.sp.kategorie] = kategorie;
     bereich.setValues([werte]);
   });
+  weg.sort(function (a, c) { return c - a; }).forEach(function (nr) { b.blatt.deleteRow(nr); });
+}
+
+// Eigenanteil einer Kategorie abgleichen (ab 1.13.26): eine Zeile "eigenanteil" mit dieser (oder der alten) Kategorie.
+// wert = null löscht sie. Doppelte Zeilen fallen weg.
+function einstAnteilAbgleichen_(b, altName, name, wert) {
+  var namen = [einstKlein_(name)];
+  if (altName) namen.push(einstKlein_(altName));
+  var treffer = (einstellungenListe_().zeilen || []).filter(function (z) {
+    return z.liste === "eigenanteil" && namen.indexOf(einstKlein_(z.kategorie)) !== -1;
+  });
+  var weg = treffer.map(function (z) { return z.zeile; });
+  if (wert !== null) {
+    if (treffer.length) {
+      var erste = weg.shift();
+      b.blatt.getRange(erste, b.sp.kategorie + 1).setValue(name);
+      b.blatt.getRange(erste, b.sp.betrag + 1).setValue(wert);
+    } else {
+      var nr = b.blatt.getLastRow() + 1;
+      if (nr > b.blatt.getMaxRows()) b.blatt.insertRowAfter(b.blatt.getMaxRows());
+      var bereich = b.blatt.getRange(nr, 1, 1, b.breite);
+      var werte = bereich.getValues()[0];
+      EINST_KOPF_.forEach(function (n) { werte[b.sp[n]] = ""; });
+      werte[b.sp.liste] = "eigenanteil";
+      werte[b.sp.kategorie] = name;
+      werte[b.sp.betrag] = wert;
+      bereich.setValues([werte]);
+    }
+  }
   weg.sort(function (a, c) { return c - a; }).forEach(function (nr) { b.blatt.deleteRow(nr); });
 }
 
@@ -918,6 +958,8 @@ function einstellungLoeschen_(data) {
     if (zeile && !andere) b.blatt.deleteRow(zeile.zeile);
     if (!andere) einstSmsLoeschen_(b, data.alt.zweck);
   }
+  // Kategorie gelöscht: ihren Eigenanteil mit löschen (ab 1.13.26)
+  if (einstKlein_(data.alt.liste) === "kategorie" && data.alt.name) einstAnteilAbgleichen_(b, null, data.alt.name, null);
   // Fester Zweck gelöscht: seine SMS-Suchwörter mit löschen, wenn keine Rückzahlung diesen Zweck nutzt
   if (einstKlein_(data.alt.liste) === "zweck" && data.alt.name) {
     var name = einstKlein_(data.alt.name);
