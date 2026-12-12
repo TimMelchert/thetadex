@@ -26,7 +26,8 @@ let teil = 'liste';
 
 // Spalten der Tabelle: [Schlüssel, Überschrift, rechtsbündig]
 // Kategorie steht nur im Fenster mit allen Angaben (Wunsch der Person, 15.11.2026)
-const SPALTEN = [['name', 'Name'], ['anzahl', 'Anzahl', true], ['kaufpreis', 'Kaufpreis', true], ['kaufdatum', 'Kaufdatum']];
+// Ab 1.13.36 (Wunsch der Person, 12.12.2026): Größe rechts neben der Anzahl; Kaufpreis und Kaufdatum nur noch im Fenster
+const SPALTEN = [['name', 'Name'], ['anzahl', 'Anzahl', true], ['groesse', 'Größe']];
 
 const klein = (t) => String(t == null ? '' : t).toLocaleLowerCase('de');
 // Kategorien, die als Bild-Kacheln nebeneinander stehen (Wunsch der Person, 16.11.2026): Filme, Bücher (und Hefte), Spiele
@@ -69,6 +70,10 @@ function ortBaum(orte) {
 // Ausmisten: leer = nein. Werte wie im Skript (AUSMISTEN_).
 const AUSMISTEN = [['offen', 'ja, noch offen'], ['verkaufen', 'verkaufen'], ['verschenken', 'verschenken'], ['entsorgen', 'entsorgen']];
 const ausmistText = (w) => (AUSMISTEN.find(([k]) => k === w) || [, ''])[1];
+// Texte im Filter für Werte, die nur die Kacheln der Übersicht setzen (ab 1.13.36)
+const ZUSTAND_TEXT = { 'leihe:ja': 'Ausgeliehen', 'mist:ja': 'Ausmisten (alle)' };
+// Zwei Teile untereinander, zum Beispiel „12 Items“ und „15 Stück“ (ab 1.13.36, Wunsch der Person, 12.12.2026)
+const zweiZeilen = (oben, unten) => [el('span', { text: oben }), el('span', { text: unten })];
 // Wie viele Stück ausgeliehen sind: die eingetragene Zahl, sonst alle (0 = nicht ausgeliehen)
 const leihStueck = (s) => (verliehen(s) ? (s.ausgeliehen_anzahl || s.anzahl) : 0);
 // „2 an Name“, wenn nur ein Teil ausgeliehen ist, sonst „an Name“
@@ -127,6 +132,8 @@ export function render(container, ctx) {
     const ausgeliehen = auswahlFeld({ id: 'besitz-ausgeliehen', maxlength: 60, placeholder: 'Name, leer = nicht ausgeliehen' });
     const leihAnzahl = el('input', { attrs: { id: 'besitz-leih-anzahl', type: 'number', inputmode: 'numeric', min: '1', max: '9999', step: '1', placeholder: 'leer = alle' } });
     const notiz = el('textarea', { attrs: { id: 'besitz-notiz', maxlength: 300, rows: 2, placeholder: 'freiwillig' } });
+    // Größe (ab 1.13.36): freiwillige Spalte „groesse“, zum Beispiel XL, 42 oder W36/L34. Geschickt nur, wenn hier geändert.
+    const groesse = el('input', { attrs: { id: 'besitz-groesse', type: 'text', maxlength: 20, autocomplete: 'off', placeholder: 'freiwillig, zum Beispiel XL oder 42' } });
     // Zähler „Nutzungen“ (ab 1.7.2, Etappe 15): zum Beispiel beim Wasserfilter. Leer = kein Zähler. + und − gibt es in den Packlisten.
     const nutzungen = el('input', { attrs: { id: 'besitz-nutzungen', type: 'number', inputmode: 'numeric', min: '0', max: '1000000', step: '1', placeholder: 'leer = kein Zähler' } });
     // Gehört zu: Auswahl der Hauptsachen. Wer selbst Zubehör hat, kann nicht Zubehör werden (nur eine Ebene).
@@ -215,6 +222,9 @@ export function render(container, ctx) {
         }
         const nzAlt = bearbeite && bearbeite.nutzungen != null ? String(bearbeite.nutzungen) : '';
         if (nz !== nzAlt) werte.nutzungen = nz;
+        // Größe genauso nur mitschicken, wenn sie geändert wurde (dann geht Speichern auch, solange die Spalte noch fehlt)
+        const gr = groesse.value.replace(/\s+/g, ' ').trim();
+        if (gr !== ((bearbeite && bearbeite.groesse) || '')) werte.groesse = gr;
 
         sendet = true;
         speichernKnopf.disabled = true;
@@ -271,6 +281,7 @@ export function render(container, ctx) {
         el('label', { text: 'Darin (Unterort)', attrs: { for: 'besitz-ort-2' } }), ortFelder[1].box,
         el('label', { text: 'Darin (zum Beispiel Kiste)', attrs: { for: 'besitz-ort-3' } }), ortFelder[2].box,
         el('label', { text: 'Anzahl', attrs: { for: 'besitz-anzahl' } }), anzahl,
+        el('label', { text: 'Größe', attrs: { for: 'besitz-groesse' } }), groesse,
         el('label', { text: 'Kaufpreis (€)', attrs: { for: 'besitz-preis' } }), preis,
         el('label', { text: 'Kaufdatum', attrs: { for: 'besitz-datum' } }), datum,
         el('label', { text: 'Ausgeliehen an', attrs: { for: 'besitz-ausgeliehen' } }), ausgeliehen.box,
@@ -291,6 +302,7 @@ export function render(container, ctx) {
         preis.value = '';
         datum.value = '';
         notiz.value = '';
+        groesse.value = '';
         nutzungen.value = '';
         ausgeliehen.feld.value = '';
         leihAnzahl.value = '';
@@ -397,6 +409,7 @@ export function render(container, ctx) {
             preis.value = sache.kaufpreis == null ? '' : String(sache.kaufpreis);
             datum.value = sache.kaufdatum || '';
             notiz.value = sache.notiz || '';
+            groesse.value = sache.groesse || '';
             nutzungen.value = sache.nutzungen == null ? '' : String(sache.nutzungen);
             ausgeliehen.feld.value = verliehen(sache);
             leihAnzahl.value = sache.ausgeliehen_anzahl ? String(sache.ausgeliehen_anzahl) : '';
@@ -428,6 +441,7 @@ export function render(container, ctx) {
             ['Kategorie', s.kategorie],
             ['Ort', s.ort],
             ['Anzahl', String(s.anzahl)],
+            ['Größe', s.groesse],
             ['Kaufpreis', s.kaufpreis == null ? '' : euro(s.kaufpreis)],
             ['Kaufdatum', datumText(s.kaufdatum)],
             ['Gehört zu', haupt ? haupt.name : ''],
@@ -535,7 +549,7 @@ export function render(container, ctx) {
 
     // --- Suche und Filter (rechnen nur im Gerät) ---
     const suche = el('input', {
-        attrs: { id: 'besitz-suche', type: 'search', autocomplete: 'off', placeholder: 'Name, Kategorie, Ort, Notiz, ausgeliehen an' },
+        attrs: { id: 'besitz-suche', type: 'search', autocomplete: 'off', placeholder: 'Name, Kategorie, Ort, Notiz, Größe, ausgeliehen an' },
         // Erst 200 ms nach dem letzten Buchstaben neu zeichnen, damit Tippen nicht ruckelt (Etappe 8)
         on: { input: () => { clearTimeout(suchWarten); suchWarten = setTimeout(zeigeListe, 200); } }
     });
@@ -567,6 +581,14 @@ export function render(container, ctx) {
         auswahl.append(el('option', { text: alleText, attrs: { value: '' } }));
         paare.forEach(([w, t]) => auswahl.append(el('option', { text: t, attrs: { value: w } })));
         auswahl.value = paare.some(([w]) => w === vorher) ? vorher : '';
+    }
+
+    // Alle Filter und die Suche leeren (vor einem Filter aus der Übersicht)
+    function filterLeeren() {
+        suche.value = '';
+        ortFilter.value = '';
+        katFilter.value = '';
+        zustandFilter.value = '';
     }
 
     // Setzt einen Filter auch auf einen Wert, der sonst nicht in der Auswahl steht (aus der Übersicht)
@@ -610,12 +632,12 @@ export function render(container, ctx) {
         const zustandWerte = [['leihe:ja', 'Ausgeliehen'], ['mist:=verkaufen', 'verkaufen'], ['mist:=verschenken', 'verschenken'], ['mist:=entsorgen', 'entsorgen'], ['null', 'Items mit Anzahl 0 (' + ohne + ')']];
         const v = zustand();
         if (v && !zustandWerte.some(([w]) => w === v)) {
-            zustandWerte.push([v, v.startsWith('leihe:an:') ? 'Ausgeliehen an ' + v.slice(9) : ausmistText(v.slice(6))]);
+            zustandWerte.push([v, ZUSTAND_TEXT[v] || (v.startsWith('leihe:an:') ? 'Ausgeliehen an ' + v.slice(9) : ausmistText(v.slice(6)))]);
         }
         fuelleFilter(zustandFilter, 'Alle', zustandWerte);
         fuelleFilter(katFilter, 'Alle Kategorien', alleKat);
         suchBox.hidden = !sachen.length;
-        trefferText.textContent = '';
+        leeren(trefferText);
         zeigeSortZeile(false);
         if (!sachen.length) {
             listeBox.append(el('p', { class: 'leise', text: 'Noch keine Items eingetragen. Tippe auf „+ Hinzufügen“.' }));
@@ -634,13 +656,15 @@ export function render(container, ctx) {
             && passtLeihe(s)
             && passtMist(s);
         const passt = (s) => passtOhneWort(s)
-            && (!wort || [s.name, s.kategorie, s.ort, s.notiz, verliehen(s), s.unklar].some((t) => klein(t).includes(wort)));
+            && (!wort || [s.name, s.kategorie, s.ort, s.notiz, s.groesse, verliehen(s), s.unklar].some((t) => klein(t).includes(wort)));
         const passende = sachen.filter(passt);
         const treffer = passende.length;
         if (filterAn) {
             // Dazu die Stück (alle Anzahlen zusammen), z. B. drei gleiche Shirts in einem Eintrag (Wunsch der Person, 4.12.2026)
             const stueck = passende.reduce((n, s) => n + (Number(s.anzahl) || 0), 0);
-            trefferText.textContent = treffer ? treffer + ' von ' + sachen.filter(sichtbar).length + ' Items · ' + stueck + ' Stück' : 'Keine Treffer.';
+            // Items und Stück je in einer eigenen Zeile (ab 1.13.36, Wunsch der Person, 12.12.2026)
+            if (treffer) trefferText.append(...zweiZeilen(treffer + ' von ' + sachen.filter(sichtbar).length + ' Items', stueck + ' Stück'));
+            else trefferText.textContent = 'Keine Treffer.';
         }
         // Hauptsachen mit ihrem Zubehör. Eine Hauptsache steht da, wenn sie selbst oder ihr Zubehör passt.
         // Bei Suche oder Filter wird passendes Zubehör aufgeklappt gezeigt, sonst alles Zubehör zugeklappt.
@@ -668,7 +692,7 @@ export function render(container, ctx) {
         const zahlText = (liste) => {
             const items = liste.flatMap((e) => (e.selbst ? [e.s] : []).concat(e.kinder));
             const stueck = items.reduce((n, x) => n + (Number(x.anzahl) || 0), 0);
-            return (items.length === 1 ? '1 Item' : items.length + ' Items') + ' · ' + stueck + ' Stück';
+            return zweiZeilen(items.length === 1 ? '1 Item' : items.length + ' Items', stueck + ' Stück');
         };
         let raum = null;
         ortBaum([...orte.keys()]).filter((o) => orte.has(o) || ortTeile(o).length === 1).forEach((o) => {
@@ -676,7 +700,7 @@ export function render(container, ctx) {
             if (t[0] !== raum) {
                 raum = t[0];
                 const imRaum = [...orte.entries()].filter(([k]) => ortTeile(k)[0] === raum).flatMap(([, l]) => l);
-                listeBox.append(el('h2', { class: 'besitz-ort' }, [el('span', { text: raum }), el('span', { class: 'besitz-zahl', text: zahlText(imRaum) })]));
+                listeBox.append(el('h2', { class: 'besitz-ort' }, [el('span', { text: raum }), el('span', { class: 'besitz-zahl besitz-zahl-zwei' }, zahlText(imRaum))]));
             }
             if (orte.has(o)) listeBox.append(ortGruppe(t.length > 1 ? t.slice(1).join(' › ') : '', orte.get(o), zahlText));
         });
@@ -693,7 +717,7 @@ export function render(container, ctx) {
         return el('section', { class: 'besitz-gruppe' }, [
             unterort ? el('h3', { class: 'besitz-unterort' }, [
                 el('span', { text: unterort }),
-                el('span', { class: 'besitz-zahl', text: zahlText(liste) })
+                el('span', { class: 'besitz-zahl besitz-zahl-zwei' }, zahlText(liste))
             ]) : null,
             tabelle.length ? el('table', { class: 'besitz-tabelle' }, [
                 spaltenBreiten(),
@@ -829,14 +853,15 @@ export function render(container, ctx) {
                         haupt ? el('span', { class: 'besitz-kind-pfeil', text: '↳ ', attrs: { 'aria-hidden': 'true' } }) : null,
                         el('button', { class: 'besitz-oeffnen', text: s.name, attrs: { type: 'button', 'aria-label': s.name + ' ansehen' }, on: { click: () => zeigeSache(s) } })
                     ]),
-                    el('span', { class: 'besitz-stueck', text: s.anzahl + '×', attrs: { 'aria-label': 'Anzahl ' + s.anzahl } })
+                    el('span', { class: 'besitz-stueck', text: s.anzahl + '×', attrs: { 'aria-label': 'Anzahl ' + s.anzahl } }),
+                    // Am Handy rechts neben der Anzahl, am PC steht sie in ihrer Spalte
+                    s.groesse ? el('span', { class: 'besitz-groesse-klein', text: s.groesse, attrs: { 'aria-label': 'Größe ' + s.groesse } }) : null
                 ]),
                 s.notiz ? el('span', { class: 'besitz-notiz leise', text: s.notiz }) : null,
                 merkmale.length ? el('div', { class: 'besitz-merkmale' }, merkmale) : null
             ]),
             el('td', { class: 'zahl', text: String(s.anzahl), attrs: { 'data-label': 'Anzahl' } }),
-            el('td', { class: 'zahl', text: s.kaufpreis == null ? '' : euro(s.kaufpreis), attrs: { 'data-label': 'Kaufpreis' } }),
-            el('td', { text: datumText(s.kaufdatum), attrs: { 'data-label': 'Kaufdatum' } })
+            el('td', { text: s.groesse || '', attrs: { 'data-label': 'Größe' } })
         ]);
     }
 
@@ -872,15 +897,21 @@ export function render(container, ctx) {
         const stueck = da.reduce((n, s) => n + s.anzahl, 0);
         const leihen = da.filter((s) => verliehen(s));
         const mist = da.filter((s) => s.ausmisten);
-        const zahlKachel = (wert, text) => el('div', { class: 'besitz-zahl-kachel' }, [
-            el('span', { class: 'besitz-zahl-wert', text: String(wert) }),
-            el('span', { class: 'leise', text })
-        ]);
+        // filter = Wert für den Filter Ausgeliehen / Ausmisten: Tipp auf die Kachel öffnet die Liste damit (ab 1.13.36, Wunsch der Person)
+        const zahlKachel = (wert, text, filter) => {
+            const inhalt = [el('span', { class: 'besitz-zahl-wert', text: String(wert) }), el('span', { class: 'leise', text })];
+            if (!filter || !wert) return el('div', { class: 'besitz-zahl-kachel' }, inhalt);
+            return el('button', {
+                class: 'besitz-zahl-kachel besitz-zahl-knopf',
+                attrs: { type: 'button', 'aria-label': wert + ' ' + text + ': in der Liste zeigen' },
+                on: { click: () => { filterLeeren(); setzeFilter(zustandFilter, filter, ZUSTAND_TEXT[filter]); zeigeTeil('liste'); } }
+            }, inhalt);
+        };
         uebersichtBox.append(el('div', { class: 'besitz-zahlen' }, [
             zahlKachel(da.length, da.length === 1 ? 'Item' : 'Items'),
             zahlKachel(stueck, 'Stück'),
-            zahlKachel(leihen.length, 'ausgeliehen'),
-            zahlKachel(mist.length, 'ausmisten')
+            zahlKachel(leihen.length, 'ausgeliehen', 'leihe:ja'),
+            zahlKachel(mist.length, 'ausmisten', 'mist:ja')
         ]));
         if (!da.length) {
             uebersichtBox.append(el('p', { class: 'leise', text: 'Noch nichts eingetragen.' }));
@@ -911,10 +942,7 @@ export function render(container, ctx) {
             ? ortBaum([...gruppen.keys()]).map((k) => [k, gruppen.get(k)])
             : [...gruppen.entries()].sort((a, b) => b[1].sachen - a[1].sachen || vergleiche(a[0], b[0]));
         const zeigeGefiltert = (w) => {
-            suche.value = '';
-            ortFilter.value = '';
-            katFilter.value = '';
-            zustandFilter.value = '';
+            filterLeeren();
             filtern(w);
             zeigeTeil('liste');
         };

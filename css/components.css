@@ -694,14 +694,15 @@ body[data-seite="start"] .kopf-marke { visibility: hidden; }
 .besitz-form-box .formular { margin-top: 0; }
 .besitz-ort { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-bottom: 4px; border-bottom: 3px solid var(--bereich); }
 .besitz-zahl { font-size: 0.85rem; font-weight: 400; color: var(--schrift-leise); white-space: nowrap; }
+/* Items und Stück untereinander, rechtsbündig (ab 1.13.36, Wunsch der Person, 12.12.2026) */
+.besitz-zahl-zwei { display: flex; flex-direction: column; align-items: flex-end; align-self: flex-end; line-height: 1.25; }
 .besitz-tabelle { width: 100%; border-collapse: collapse; font-size: 0.9rem; table-layout: fixed; }
-/* Gleiche Spaltenbreiten in allen Orten (PC): Name, Kategorie, Anzahl, Kaufpreis, Kaufdatum */
+/* Gleiche Spaltenbreiten in allen Orten (PC): Name, Anzahl, Größe (ab 1.13.36) */
 @media (min-width: 768px) {
-    .besitz-tabelle col:nth-child(1) { width: 54%; }
+    .besitz-tabelle col:nth-child(1) { width: 70%; }
     .besitz-tabelle col:nth-child(2) { width: 12%; }
-    .besitz-tabelle col:nth-child(3) { width: 17%; }
-    .besitz-tabelle col:nth-child(4) { width: 17%; }
-    .besitz-stueck { display: none; }
+    .besitz-tabelle col:nth-child(3) { width: 18%; }
+    .besitz-stueck, .besitz-groesse-klein { display: none; }
     /* Jede Sache als Block mit buntem Strich links, wie die Karten am Handy */
     /* Abstand zwischen den Kacheln über einen durchsichtigen Rand oben, damit Zubehör ohne Lücke in der Kachel der Hauptsache steht */
     .besitz-tabelle { border-collapse: separate; border-spacing: 0; }
@@ -734,6 +735,7 @@ body[data-seite="start"] .kopf-marke { visibility: hidden; }
     /* Kachel kompakt (Wunsch der Person, 15.11.2026): Name, rechts die Anzahl; alles andere im Fenster mit allen Angaben */
     .besitz-tabelle td { display: none; }
     .besitz-stueck { flex: 0 0 auto; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--schrift-leise); }
+    .besitz-groesse-klein { flex: 0 0 auto; font-weight: 400; font-size: 0.9rem; color: var(--schrift-leise); }
 }
 
 /* Besitz: Suche, Filter, Sortieren, Ändern */
@@ -742,7 +744,7 @@ body[data-seite="start"] .kopf-marke { visibility: hidden; }
 .besitz-filter { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
 .besitz-filter > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .besitz-filter select { width: 100%; }
-.besitz-treffer { display: flex; align-items: center; min-height: 44px; font-weight: 600; }
+.besitz-treffer { display: flex; flex-direction: column; justify-content: center; min-height: 44px; font-weight: 600; line-height: 1.25; }
 .besitz-form-knoepfe { display: flex; flex-wrap: wrap; gap: 10px; margin-top: var(--abstand); }
 .formular .besitz-form-knoepfe .knopf { margin-top: 0; }
 .besitz-sortieren { padding: 0; min-height: 32px; border: none; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; text-align: inherit; width: 100%; }
@@ -814,6 +816,10 @@ body[data-seite="start"] .kopf-marke { visibility: hidden; }
 .besitz-zahl-kachel { display: flex; flex-direction: column; align-items: center; padding: 12px 6px; background: var(--kachel); border-radius: var(--rund); border-top: 6px solid var(--bereich); }
 .besitz-zahl-wert { font-size: 1.8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .besitz-zahl-kachel .leise { font-size: 0.85rem; }
+/* Kacheln ausgeliehen und ausmisten als Knopf: Tipp setzt den Filter (ab 1.13.36) */
+.besitz-zahl-knopf { width: 100%; border-left: none; border-right: none; border-bottom: none; color: inherit; font: inherit; cursor: pointer; }
+.besitz-zahl-knopf:focus-visible { outline: 3px solid var(--bereich); outline-offset: 2px; }
+@media (hover: hover) { .besitz-zahl-knopf:hover { background-image: linear-gradient(rgba(128, 128, 128, 0.14), rgba(128, 128, 128, 0.14)); } }
 .besitz-zaehlung { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .besitz-zaehlung th, .besitz-zaehlung td { padding: 8px 6px; border-bottom: 1px solid var(--linie); text-align: left; vertical-align: middle; }
 .besitz-zaehlung thead th { font-size: 0.8rem; color: var(--schrift-leise); font-weight: 600; }
