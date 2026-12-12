@@ -15,6 +15,8 @@
 // Bilder im privaten Drive-Ordner „Thetadex Herbarium“ (Skripteigenschaft HERBAR_ORDNER).
 // Packlisten (ab 1.7.0, Etappe 15): Blatt „packliste“, eine Zeile je Eintrag, die Liste steht als Name in „liste“.
 // Nutzungen (ab 1.7.0): freiwillige Spalte „nutzungen“ im Blatt „besitz“ (Zähler, zum Beispiel beim Wasserfilter).
+// Größe (ab 1.13.36): freiwillige Spalte „groesse“ im Blatt „besitz“ (Text, zum Beispiel XL, 42 oder W36/L34).
+// Einmalig die Größe aus der Notiz übernehmen: eigene Datei Groesse.gs.
 // Traumtagebuch (ab 1.13.0, Etappe 21): Blatt „traeume“, eine Zeile je Traum (Datum und Text). Sehr privat: nur mit Passwort.
 // Passwort steht NICHT hier, sondern in den Skripteigenschaften (APP_PIN).
 // Siehe docs/STAND.md 4 „Besitz, Blatt ‚besitz‘ im Sheet ‚Leben‘“ und 4 „Herbarium, Sheet ‚Leben‘“.
@@ -22,9 +24,9 @@
 
 var BLATT_BESITZ_ = "besitz";
 var KOPF_BESITZ_ = ["id", "name", "kategorie", "ort", "anzahl", "kaufpreis", "kaufdatum", "notiz", "erstellt_am", "geaendert_am", "geloescht", "gehoert_zu", "bild", "ausgeliehen_an", "ausgeliehen_anzahl", "ausmisten"];
-var KANN_SPALTEN_ = ["unklar", "nutzungen"];   // legt „einrichten“ an, Speichern verlangt sie nicht
-var TEXT_SPALTEN_ = ["id", "name", "kategorie", "ort", "notiz", "gehoert_zu", "bild", "ausgeliehen_an", "ausmisten", "unklar"];   // bleiben im Sheet reiner Text (kein Datum, keine Zahl)
-var MAX_ = { name: 80, kategorie: 40, ort: 130, notiz: 300, ausgeliehen_an: 60 };       // Höchstlängen
+var KANN_SPALTEN_ = ["unklar", "nutzungen", "groesse"];   // legt „einrichten“ an, Speichern verlangt sie nicht
+var TEXT_SPALTEN_ = ["id", "name", "kategorie", "ort", "notiz", "gehoert_zu", "bild", "ausgeliehen_an", "ausmisten", "unklar", "groesse"];   // bleiben im Sheet reiner Text (kein Datum, keine Zahl)
+var MAX_ = { name: 80, kategorie: 40, ort: 130, notiz: 300, ausgeliehen_an: 60, groesse: 20 };       // Höchstlängen
 var AUSMISTEN_ = ["offen", "verkaufen", "verschenken", "entsorgen"];   // erlaubte Werte, leer = nicht ausmisten
 var MAX_ANZAHL_ = 9999;
 var MAX_PREIS_ = 1000000;
@@ -322,6 +324,7 @@ function sacheAus_(z, sp) {
     ausmisten: String(zelle_(z, sp, "ausmisten")).trim(),
     unklar: ohneSchutz_(zelle_(z, sp, "unklar")).trim().substring(0, 300),
     nutzungen: nutzungen_(zelle_(z, sp, "nutzungen")),
+    groesse: ohneSchutz_(zelle_(z, sp, "groesse")).trim(),
     geaendert_am: stempel_(zelle_(z, sp, "geaendert_am"))
   };
 }
@@ -520,6 +523,13 @@ function pruefeSache_(data) {
     }
     w.nutzungen = nz;
   }
+
+  // Größe (ab 1.13.36): nur wenn die App sie mitschickt; leer = keine Größe
+  if ("groesse" in data) {
+    var gr = String(data.groesse == null ? "" : data.groesse).replace(/\s+/g, " ").trim();
+    if (gr.length > MAX_.groesse) return { fehler: "Größe ist zu lang (höchstens " + MAX_.groesse + " Zeichen)." };
+    w.groesse = bereinigeText_(gr, MAX_.groesse);
+  }
   return { werte: w };
 }
 
@@ -534,6 +544,9 @@ function speichern_(data) {
   if (fehlen.length) return { error: "blatt", message: "Spalten fehlen: " + fehlen.join(", ") + ". Bitte im Editor 'einrichten' ausführen." };
   if ("nutzungen" in p.werte && sp.nutzungen == null) {
     return { error: "blatt", message: "Spalte nutzungen fehlt. Bitte im Editor 'einrichten' ausführen." };
+  }
+  if ("groesse" in p.werte && sp.groesse == null) {
+    return { error: "blatt", message: "Spalte groesse fehlt. Bitte im Editor 'einrichten' ausführen." };
   }
 
   var breite = sheet.getLastColumn();
