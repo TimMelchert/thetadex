@@ -74,6 +74,12 @@ const ausmistText = (w) => (AUSMISTEN.find(([k]) => k === w) || [, ''])[1];
 const ZUSTAND_TEXT = { 'leihe:ja': 'Ausgeliehen', 'mist:ja': 'Ausmisten (alle)' };
 // Zwei Teile untereinander, zum Beispiel „12 Items“ und „15 Stück“ (ab 1.13.36, Wunsch der Person, 12.12.2026)
 const zweiZeilen = (oben, unten) => [el('span', { text: oben }), el('span', { text: unten })];
+// Nicht mehr im Besitz (ab 1.13.37, Wunsch der Person, 12.12.2026): Anzahl 0. Der Wert bei Ausmisten sagt, wie es wegging.
+const WEG = { offen: 'ausgemistet', verkaufen: 'verkauft', verschenken: 'verschenkt', entsorgen: 'entsorgt' };
+const istWeg = (s) => s.anzahl === 0;
+const wegText = (s) => 'nicht mehr im Besitz' + (WEG[s.ausmisten] ? ' · ' + WEG[s.ausmisten] : '');
+// Gezählt werden nur Items, die noch da sind (Anzahl über 0)
+const zaehlt = (s) => s.anzahl > 0;
 // Wie viele Stück ausgeliehen sind: die eingetragene Zahl, sonst alle (0 = nicht ausgeliehen)
 const leihStueck = (s) => (verliehen(s) ? (s.ausgeliehen_anzahl || s.anzahl) : 0);
 // „2 an Name“, wenn nur ein Teil ausgeliehen ist, sonst „an Name“
@@ -440,7 +446,7 @@ export function render(container, ctx) {
         const angaben = [
             ['Kategorie', s.kategorie],
             ['Ort', s.ort],
-            ['Anzahl', String(s.anzahl)],
+            ['Anzahl', istWeg(s) ? '0 (' + wegText(s) + ')' : String(s.anzahl)],
             ['Größe', s.groesse],
             ['Kaufpreis', s.kaufpreis == null ? '' : euro(s.kaufpreis)],
             ['Kaufdatum', datumText(s.kaufdatum)],
@@ -484,13 +490,16 @@ export function render(container, ctx) {
         const mistArt = el('select', { attrs: { id: 'besitz-schnell-mist-art', 'aria-label': 'Wie ausmisten' } },
             AUSMISTEN.map(([w, t]) => el('option', { text: t, attrs: { value: w } })));
         mistArt.value = s.ausmisten || 'offen';
+        // Nicht mehr im Besitz (ab 1.13.37): setzt die Anzahl auf 0; zurück auf 1, wenn der Haken wieder weg ist
+        const wegHaken = el('input', { attrs: { id: 'besitz-schnell-weg', type: 'checkbox', checked: istWeg(s) } });
         const meldung = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' } });
         const knopf = el('button', { class: 'knopf knopf-bereich', text: 'Übernehmen', attrs: { type: 'button', hidden: true }, on: { click: () => uebernehmen() } });
         const neu = () => ({
             ausgeliehen_an: leihHaken.checked ? leihName.value.trim() : '',
-            ausmisten: mistHaken.checked ? mistArt.value : ''
+            ausmisten: mistHaken.checked ? mistArt.value : '',
+            anzahl: wegHaken.checked ? 0 : (istWeg(s) ? 1 : s.anzahl)
         });
-        const geaendert = () => { const n = neu(); return n.ausgeliehen_an !== verliehen(s) || n.ausmisten !== (s.ausmisten || ''); };
+        const geaendert = () => { const n = neu(); return n.ausgeliehen_an !== verliehen(s) || n.ausmisten !== (s.ausmisten || '') || n.anzahl !== s.anzahl; };
         function stand() {
             leihName.disabled = !leihHaken.checked;
             mistArt.disabled = !mistHaken.checked;
@@ -501,6 +510,7 @@ export function render(container, ctx) {
         mistHaken.addEventListener('change', stand);
         leihName.addEventListener('input', stand);
         mistArt.addEventListener('change', stand);
+        wegHaken.addEventListener('change', stand);
         stand();
 
         let laeuft = false;
@@ -517,8 +527,9 @@ export function render(container, ctx) {
             meldung.textContent = 'Speichere …';
             try {
                 // Die ausgeliehene Anzahl bleibt, solange es an dieselbe Person geht; sonst gelten alle Stück
-                const leihAnzahl = n.ausgeliehen_an && n.ausgeliehen_an === verliehen(s) ? (s.ausgeliehen_anzahl || '') : '';
-                const antwort = await api('leben', 'speichern', alsDaten(s, { ausgeliehen_an: n.ausgeliehen_an, ausgeliehen_anzahl: leihAnzahl, ausmisten: n.ausmisten }));
+                // Bei geänderter Anzahl gelten wieder alle Stück als ausgeliehen
+                const leihAnzahl = n.ausgeliehen_an && n.ausgeliehen_an === verliehen(s) && n.anzahl === s.anzahl ? (s.ausgeliehen_anzahl || '') : '';
+                const antwort = await api('leben', 'speichern', alsDaten(s, { ausgeliehen_an: n.ausgeliehen_an, ausgeliehen_anzahl: leihAnzahl, ausmisten: n.ausmisten, anzahl: n.anzahl }));
                 ordne(antwort.sache);
                 const i = sachen.findIndex((x) => x.id === s.id);
                 if (i >= 0) sachen[i] = antwort.sache;
@@ -542,6 +553,11 @@ export function render(container, ctx) {
                 el('h3', { text: 'Ausmisten' }),
                 el('label', { class: 'besitz-schnell-haken', attrs: { for: 'besitz-schnell-mist' } }, [mistHaken, el('span', { text: 'ausmisten' })]),
                 mistArt
+            ]),
+            el('div', { class: 'besitz-schnell-teil besitz-schnell-weg' }, [
+                el('h3', { text: 'Besitz' }),
+                el('label', { class: 'besitz-schnell-haken', attrs: { for: 'besitz-schnell-weg' } }, [wegHaken, el('span', { text: 'nicht mehr im Besitz' })]),
+                el('p', { class: 'leise besitz-hinweis', text: 'Anzahl wird 0. Wie es wegging, sagt „Ausmisten“ (zum Beispiel verkaufen = verkauft).' })
             ]),
             el('div', { class: 'besitz-schnell-ende' }, [knopf, meldung])
         ]);
@@ -599,7 +615,9 @@ export function render(container, ctx) {
 
     // Anzahl 0 heißt „nicht mehr da“: ausgeblendet, außer die Sache hat Zubehör oder der Haken ist gesetzt
     const vorhanden = (s) => s.anzahl > 0 || zubehoerVon(s.id).length > 0;
-    const sichtbar = (s) => nullAn() || vorhanden(s);
+    // Mit Suchwort erscheinen auch Items, die nicht mehr im Besitz sind (ab 1.13.37, Wunsch der Person)
+    let mitWort = false;
+    const sichtbar = (s) => nullAn() || mitWort || vorhanden(s);
 
     // --- Liste ---
     function zeigeListe() {
@@ -629,7 +647,7 @@ export function render(container, ctx) {
         }));
         // Filter schlicht (Wunsch der Person, 21.11.2026). Andere Werte nur, solange die Übersicht sie gesetzt hat.
         const ohne = sachen.filter((s) => !vorhanden(s)).length;
-        const zustandWerte = [['leihe:ja', 'Ausgeliehen'], ['mist:=verkaufen', 'verkaufen'], ['mist:=verschenken', 'verschenken'], ['mist:=entsorgen', 'entsorgen'], ['null', 'Items mit Anzahl 0 (' + ohne + ')']];
+        const zustandWerte = [['leihe:ja', 'Ausgeliehen'], ['mist:=verkaufen', 'verkaufen'], ['mist:=verschenken', 'verschenken'], ['mist:=entsorgen', 'entsorgen'], ['null', 'Nicht mehr im Besitz (' + ohne + ')']];
         const v = zustand();
         if (v && !zustandWerte.some(([w]) => w === v)) {
             zustandWerte.push([v, ZUSTAND_TEXT[v] || (v.startsWith('leihe:an:') ? 'Ausgeliehen an ' + v.slice(9) : ausmistText(v.slice(6)))]);
@@ -644,6 +662,7 @@ export function render(container, ctx) {
             return;
         }
         const wort = klein(suche.value.trim());
+        mitWort = Boolean(wort);
         const leihe = zustand().startsWith('leihe:') ? zustand().slice(6) : '';
         const mist = zustand().startsWith('mist:') ? zustand().slice(5) : '';
         const filterAn = Boolean(wort || ortFilter.value || katFilter.value || zustand());
@@ -663,7 +682,8 @@ export function render(container, ctx) {
             // Dazu die Stück (alle Anzahlen zusammen), z. B. drei gleiche Shirts in einem Eintrag (Wunsch der Person, 4.12.2026)
             const stueck = passende.reduce((n, s) => n + (Number(s.anzahl) || 0), 0);
             // Items und Stück je in einer eigenen Zeile (ab 1.13.36, Wunsch der Person, 12.12.2026)
-            if (treffer) trefferText.append(...zweiZeilen(treffer + ' von ' + sachen.filter(sichtbar).length + ' Items', stueck + ' Stück'));
+            // Items, die nicht mehr im Besitz sind, zählen nicht mit (ab 1.13.37)
+            if (treffer) trefferText.append(...zweiZeilen(passende.filter(zaehlt).length + ' von ' + sachen.filter(zaehlt).length + ' Items', stueck + ' Stück'));
             else trefferText.textContent = 'Keine Treffer.';
         }
         // Hauptsachen mit ihrem Zubehör. Eine Hauptsache steht da, wenn sie selbst oder ihr Zubehör passt.
@@ -677,7 +697,7 @@ export function render(container, ctx) {
         }).filter((e) => e.selbst || e.kinder.length);
         zeigeSortZeile(eintraege.length > 0);
         if (!eintraege.length && !filterAn) {
-            listeBox.append(el('p', { class: 'leise', text: 'Alle Items haben Anzahl 0. Wähle oben bei Ausgeliehen / Ausmisten „Items mit Anzahl 0“, um sie zu sehen.' }));
+            listeBox.append(el('p', { class: 'leise', text: 'Kein Item ist mehr im Besitz. Wähle oben bei Ausgeliehen / Ausmisten „Nicht mehr im Besitz“, um sie zu sehen.' }));
             return;
         }
         // Nach Ort gruppiert, Orte nach Name, Sachen nach der gewählten Spalte
@@ -690,7 +710,7 @@ export function render(container, ctx) {
         // Zahl je Ort: Items und Stück, die dort zu sehen sind, Zubehör eingeschlossen (Stück ab 1.13.6, Wunsch der Person, 4.12.2026).
         // Eine Hauptsache, die nur wegen ihres Zubehörs dasteht, zählt nicht mit.
         const zahlText = (liste) => {
-            const items = liste.flatMap((e) => (e.selbst ? [e.s] : []).concat(e.kinder));
+            const items = liste.flatMap((e) => (e.selbst ? [e.s] : []).concat(e.kinder)).filter(zaehlt);
             const stueck = items.reduce((n, x) => n + (Number(x.anzahl) || 0), 0);
             return zweiZeilen(items.length === 1 ? '1 Item' : items.length + ' Items', stueck + ' Stück');
         };
@@ -738,7 +758,7 @@ export function render(container, ctx) {
             s.anzahl !== 1 ? s.anzahl + '×' : '',
             e.anzahlZubehoer ? '+ ' + e.anzahlZubehoer + ' Zubehör' : '',
             verliehen(s) ? '🤝 ' + leihText(s) : '',
-            s.ausmisten ? '🧹 ' + (s.ausmisten === 'offen' ? 'ausmisten' : ausmistText(s.ausmisten)) : ''
+            istWeg(s) ? '📭 ' + wegText(s) : s.ausmisten ? '🧹 ' + (s.ausmisten === 'offen' ? 'ausmisten' : ausmistText(s.ausmisten)) : ''
         ].filter(Boolean);
         let klasse = 'besitz-galerie-kachel';
         if (!e.selbst) klasse += ' besitz-nur-kontext';
@@ -839,7 +859,8 @@ export function render(container, ctx) {
             eintrag && eintrag.kinder.length ? aufklapper(eintrag) : null,
             s.bild ? el('span', { class: 'besitz-hat-bild', text: '📷', attrs: { title: 'hat ein Bild', role: 'img', 'aria-label': 'hat ein Bild' } }) : null,
             verliehen(s) ? el('span', { class: 'besitz-verliehen', text: '🤝 ' + leihText(s) }) : null,
-            s.ausmisten ? el('span', { class: 'besitz-verliehen besitz-ausmisten', text: '🧹 ' + (s.ausmisten === 'offen' ? 'ausmisten' : ausmistText(s.ausmisten)) }) : null
+            istWeg(s) ? el('span', { class: 'besitz-verliehen besitz-weg', text: '📭 ' + wegText(s) })
+                : s.ausmisten ? el('span', { class: 'besitz-verliehen besitz-ausmisten', text: '🧹 ' + (s.ausmisten === 'offen' ? 'ausmisten' : ausmistText(s.ausmisten)) }) : null
         ].filter(Boolean);
         return el('tr', {
             class: klasse,

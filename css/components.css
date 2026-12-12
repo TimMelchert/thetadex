@@ -1471,6 +1471,8 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 .besitz-zaehlung .besitz-ebene-2 th { padding-left: 40px; }
 .besitz-zaehlung .besitz-ebene-1 .besitz-oeffnen, .besitz-zaehlung .besitz-ebene-2 .besitz-oeffnen { font-weight: 400; }
 .besitz-ausmisten { border-style: dashed; }
+/* Nicht mehr im Besitz (ab 1.13.37): Label leise, gepunktet */
+.besitz-weg { border-style: dotted; color: var(--schrift-leise); }
 @media (max-width: 479px) { .besitz-zahlen { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Besitz: Name und Anzahl in einer Zeile */
@@ -1497,6 +1499,7 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 .besitz-schnell-haken input { width: 20px; height: 20px; margin: 0; accent-color: var(--bereich); }
 .besitz-schnell input[type="text"], .besitz-schnell select { min-height: 40px; padding: 6px 10px; border: 1px solid var(--linie); border-radius: var(--rund); background: var(--hintergrund); color: var(--schrift); font: inherit; width: 100%; }
 .besitz-schnell input:disabled, .besitz-schnell select:disabled { opacity: 0.5; }
+.besitz-schnell-weg { grid-column: 1 / -1; }
 .besitz-schnell-ende { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .besitz-schnell-ende .meldung { margin: 0; }
 
