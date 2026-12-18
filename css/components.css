@@ -543,8 +543,8 @@
 .finanz-formular { max-width: 560px; }
 .finanz-betrag-zeile { display: flex; gap: 10px; }
 .finanz-betrag-zeile input[type="number"] { flex: 1 1 auto; min-width: 0; align-self: flex-start; }
-.finanz-haken { display: flex; flex-direction: column; gap: 6px; }
-.finanz-haken span { white-space: nowrap; }
+.finanz-split-haken { display: flex; flex-direction: column; gap: 6px; }
+.finanz-split-haken span { white-space: nowrap; }
 .formular .finanz-split { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 12px; min-height: 44px; border: 1px solid var(--linie); border-radius: var(--rund); font-weight: 400; font-size: 1rem; cursor: pointer; }
 .formular .finanz-split input { width: 22px; height: 22px; min-height: 0; margin: 0; accent-color: var(--bereich); }
 .finanz-knoepfe { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: var(--abstand); }

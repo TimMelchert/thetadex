@@ -200,7 +200,7 @@ export function render(container, ctx) {
         el('label', { text: 'Betrag (€)', attrs: { for: 'finanz-betrag' } }),
         el('div', { class: 'finanz-betrag-zeile' }, [
             betrag,
-            el('div', { class: 'finanz-haken' }, [
+            el('div', { class: 'finanz-split-haken' }, [
                 el('label', { class: 'finanz-split', attrs: { for: 'finanz-split', title: 'Halb geteilt: zählt zur Hälfte' } }, [split, el('span', { text: 'Split' })]),
                 el('label', { class: 'finanz-split', attrs: { for: 'finanz-ausgelegt', title: 'Ausgelegt: Geld kommt ganz zurück, zählt nicht als deine Ausgabe' } }, [ausgelegt, el('span', { text: 'Ausgelegt' })])
             ])
