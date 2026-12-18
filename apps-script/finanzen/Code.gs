@@ -289,7 +289,8 @@ function getAnalyseData() {
 }
 
 // Summen je Monat und Zweck aus den Blättern Konto, Paypal, Kreditkarte und Portemonnaie (nur lesen).
-// Umbuchungen (Kategorie "Transfer") zählen nicht. Geteilte Ausgaben ("GETEILT") zählen halb, wie im Blatt "Analyse Monate".
+// Umbuchungen (Kategorie "Transfer") zählen nicht. Geteilte Ausgaben ("GETEILT") zählen halb, ausgelegte ("AUSGELEGT") gar nicht,
+// wie im Blatt "Analyse Monate".
 // Daraus entstehen in der Seite die grünen Haken (Rückzahlungen) und die bezahlten Fixkosten.
 // Nur Zwecke aus dem Blatt "Einstellungen": Rückzahlungen (Liste "rueckzahlung") und feste Zwecke (Liste "zweck" mit Betrag).
 // Aufbau: rueckzahlungen { "2026-10": { "<zweck>|<kategorie>": 12.5 } }, ausgaben und einnahmen { "2026-10": { "<zweck>": 30 } }
@@ -313,7 +314,9 @@ function getZweckSummen_() {
       var monatKey = datum.getFullYear() + "-" + (datum.getMonth() + 1);
       var ein = Number(r[4]) || 0;
       var aus = Number(r[5]) || 0;
-      if (String(r[splitSpalte]).trim().toUpperCase() === "GETEILT") aus = aus / 2;
+      var mark = String(r[splitSpalte]).trim().toUpperCase();
+      if (mark === "GETEILT") aus = aus / 2;
+      else if (mark === "AUSGELEGT") aus = 0;
       if (ein > 0 && rueck[zweck + "|" + kat]) {
         var m = out.rueckzahlungen[monatKey] || (out.rueckzahlungen[monatKey] = {});
         m[zweck + "|" + kat] = (m[zweck + "|" + kat] || 0) + ein;
@@ -413,7 +416,7 @@ function datumAus_(z) {
 
 // Buchungen eines Monats oder Jahres aus dem Hilfsblatt "Alle Buchungen" (nur lesen), für "Letzte Buchungen"
 // und "Größte Ausgaben" in der Auswertung. Ohne Umbuchungen (Kategorie "Transfer"). "aus" ist der eigene Anteil
-// (GETEILT halb), wie in "Analyse Monate". Spalten werden über ihre Namen in Zeile 1 gesucht.
+// (GETEILT halb, AUSGELEGT 0), wie in "Analyse Monate". Spalten werden über ihre Namen in Zeile 1 gesucht.
 function buchungenLesen_(data) {
   var jahr = Number(data.jahr);
   if (!(jahr >= 2000 && jahr <= 2100) || Math.floor(jahr) !== jahr) return { error: "eingabe", message: "Jahr ungültig" };
@@ -505,7 +508,8 @@ function pruefeEingabe_(data) {
       datum: datum,
       zweck: bereinigeText_(data.zweck || "Transfer", 100),
       kategorie: bereinigeText_(data.kategorie || "Allgemein", 40),
-      split: data.split === true
+      split: data.split === true,
+      ausgelegt: data.ausgelegt === true && data.split !== true
     }
   };
 }
@@ -567,10 +571,11 @@ function buchungSpeichern_(data) {
       // Grunddaten (A-F)
       targetSheet.getRange(rowN, 1, 1, 6).setValues([[buchungsDatum, monatName, b.zweck, b.kategorie, b.mode === "ein" ? betrag : 0, b.mode === "aus" ? betrag : 0]]);
 
-      // Split-Markierung in die passende Spalte (Portemonnaie: J, sonst: I)
-      if (b.split) {
+      // Split-Markierung in die passende Spalte (Portemonnaie: J, sonst: I).
+      // Ab 1.13.38: "AUSGELEGT" = selbst bezahlt, Geld kommt ganz zurück, zählt nicht als eigene Ausgabe.
+      if (b.split || b.ausgelegt) {
         var targetCol = (vonName === "Portemonnaie") ? 10 : 9;
-        targetSheet.getRange(rowN, targetCol).setValue("GETEILT");
+        targetSheet.getRange(rowN, targetCol).setValue(b.split ? "GETEILT" : "AUSGELEGT");
       }
     }
   }

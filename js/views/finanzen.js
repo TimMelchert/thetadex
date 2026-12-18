@@ -64,6 +64,11 @@ export function render(container, ctx) {
 
     const betrag = el('input', { attrs: { id: 'finanz-betrag', type: 'number', inputmode: 'decimal', step: '0.01', min: '0', placeholder: '0,00' } });
     const split = el('input', { attrs: { id: 'finanz-split', type: 'checkbox' } });
+    // Ab 1.13.38 (Wunsch der Person, 18.12.2026): „Ausgelegt“ = selbst bezahlt, das Geld kommt ganz zurück.
+    // Steht wie „GETEILT“ in der Split-Spalte als „AUSGELEGT“ und zählt nicht als eigene Ausgabe. Nur eins von beiden geht.
+    const ausgelegt = el('input', { attrs: { id: 'finanz-ausgelegt', type: 'checkbox' } });
+    split.addEventListener('change', () => { if (split.checked) ausgelegt.checked = false; });
+    ausgelegt.addEventListener('change', () => { if (ausgelegt.checked) split.checked = false; });
 
     const kategorie = auswahlFeld({ id: 'finanz-kategorie', maxlength: 40, placeholder: 'wählen oder eintippen' });
     // Zweck gewählt: Kategorie und Betrag setzen. Aus der Liste gewählt = überschreiben, getippt = nur leere Felder füllen.
@@ -105,6 +110,7 @@ export function render(container, ctx) {
         kategorie.feld.value = v ? v.kategorie : '';
         if (v) zweckAnwenden(v.zweck, false);
         split.checked = false;
+        ausgelegt.checked = false;
         smsHinweisText.textContent = 'Aus SMS vom ' + eintrag.datum.split('-').reverse().join('.') +
             (v ? ': Vorschlag ' + (v.mode === 'aus' ? 'Ausgabe' : 'Einnahme') + '. Prüfen, dann buchen.' : ': bitte ausfüllen, dann buchen.');
         leeren(smsWahl);
@@ -157,8 +163,10 @@ export function render(container, ctx) {
                 kategorie: kategorie.feld.value.trim() || 'Allgemein',
                 datum: datum.value,
                 split: split.checked,
+                ausgelegt: ausgelegt.checked,
                 ...(smsAktiv ? { sms_id: smsAktiv.id } : {})
             });
+            const ausSms = !!smsAktiv;
             if (smsAktiv) { sms.entfernen(smsAktiv.id); smsLoesen(); datumManuell = false; datum.value = heute(); }
             zeigeStaende(s);
             schreiben('kontostaende', s);
@@ -167,10 +175,13 @@ export function render(container, ctx) {
             kategorie.feld.value = '';
             betrag.value = '';
             split.checked = false;
+            ausgelegt.checked = false;
             const art = mode === 'aus' ? 'Ausgabe' : mode === 'ein' ? 'Einnahme' : 'Umbuchung';
             status.textContent = '';
             zeigeGespeichert('Gespeichert', art + ' ' + euro(wert));
             auswertungAktuell = false;
+            // Ab 1.13.38 (Wunsch der Person): Nach einer Buchung aus einer SMS zurück zu „SMS“, solange noch welche offen sind
+            if (ausSms && sms.anzahl() > 0) zeigeModus('sms');
         } catch (e) {
             status.textContent = 'NICHT gespeichert: ' + e.message;
             if (e.code === 'erledigt') { smsLoesen(); sms.laden(); }
@@ -189,7 +200,10 @@ export function render(container, ctx) {
         el('label', { text: 'Betrag (€)', attrs: { for: 'finanz-betrag' } }),
         el('div', { class: 'finanz-betrag-zeile' }, [
             betrag,
-            el('label', { class: 'finanz-split', attrs: { for: 'finanz-split' } }, [split, el('span', { text: 'Split' })])
+            el('div', { class: 'finanz-split-haken' }, [
+                el('label', { class: 'finanz-split', attrs: { for: 'finanz-split', title: 'Halb geteilt: zählt zur Hälfte' } }, [split, el('span', { text: 'Split' })]),
+                el('label', { class: 'finanz-split', attrs: { for: 'finanz-ausgelegt', title: 'Ausgelegt: Geld kommt ganz zurück, zählt nicht als deine Ausgabe' } }, [ausgelegt, el('span', { text: 'Ausgelegt' })])
+            ])
         ]),
         el('div', { class: 'finanz-knoepfe' }, [knopfAus, knopfEin]),
         status,
