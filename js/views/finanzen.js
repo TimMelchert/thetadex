@@ -268,7 +268,7 @@ export function render(container, ctx) {
         el('span', { class: 'titel-emoji', text: '💶', attrs: { 'aria-hidden': 'true' } }),
         el('span', { text: ctx.bereich.titel })
     ]), el('div', { class: 'finanz-ansichten-zeile' }, [
-        el('div', { class: 'ansichten' }, ansichtKnoepfe.filter(([b]) => b !== zahnrad).map(([b]) => b)), zahnrad
+        el('div', { class: 'ansichten', attrs: { 'data-unterreiter': true } }, ansichtKnoepfe.filter(([b]) => b !== zahnrad).map(([b]) => b)), zahnrad
     ]), buchenBox, auswertungBox, einstBox);
 
     // Zuletzt bekannte Stände sofort zeigen, dann frisch laden

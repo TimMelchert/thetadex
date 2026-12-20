@@ -104,7 +104,7 @@ export function render(container, ctx) {
             el('span', { class: 'titel-emoji', text: '📊', attrs: { 'aria-hidden': 'true' } }),
             el('span', { text: 'Tracking Leben' })
         ]),
-        el('div', { class: 'ansichten' }, ansichtKnoepfe.map(([b]) => b)),
+        el('div', { class: 'ansichten', attrs: { 'data-unterreiter': true } }, ansichtKnoepfe.map(([b]) => b)),
         inhalt, status, uebersicht
     );
 

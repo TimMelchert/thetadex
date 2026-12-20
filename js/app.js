@@ -6,6 +6,7 @@ import { istEingerichtet, lesen } from './store.js';
 import * as start from './views/start.js';
 import * as einstellungen from './views/einstellungen.js';
 import { wendeAussehenAn } from './ui/aussehen.js';
+import { wischenEinrichten } from './ui/wischen.js';
 import * as info from './views/info.js';
 import * as nichtgefunden from './views/nichtgefunden.js';
 import * as doener from './views/doener.js';
@@ -181,6 +182,8 @@ if (imRahmen) {
         new ResizeObserver(() => document.documentElement.style.setProperty('--kopf-hoehe', kopf.offsetHeight + 'px')).observe(kopf);
     }
     window.addEventListener('hashchange', zeigeAnsicht);
+    // Wischen nach links oder rechts wechselt den Unterreiter der ersten Ebene (Wunsch der Person, 20.12.2026)
+    wischenEinrichten(document.getElementById('inhalt'));
     // Nach dem Speichern in den Einstellungen: Reiterleiste gleich anpassen, ohne die Seite neu zu zeichnen
     window.addEventListener('thetadex-skripte', () => baueReiter(sichtbareBereiche()));
     zeigeAnsicht();

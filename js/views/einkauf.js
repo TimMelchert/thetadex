@@ -1467,7 +1467,7 @@ export function render(container, ctx) {
             el('span', { class: 'titel-emoji', text: '🛒', attrs: { 'aria-hidden': 'true' } }),
             el('span', { text: ctx.bereich.titel })
         ]),
-        el('div', { class: 'ansichten' }, teile.map(([, knopf]) => knopf)),
+        el('div', { class: 'ansichten', attrs: { 'data-unterreiter': true } }, teile.map(([, knopf]) => knopf)),
         ladeStatus,
         hakenStatus,
         listeBox,

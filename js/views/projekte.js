@@ -286,7 +286,7 @@ export function render(container, ctx) {
             ]),
             neuKnopf
         ]),
-        el('div', { class: 'ansichten' }, teilKnoepfe.map(([, knopf]) => knopf)),
+        el('div', { class: 'ansichten', attrs: { 'data-unterreiter': true } }, teilKnoepfe.map(([, knopf]) => knopf)),
         ladeStatus,
         projekteTeil,
         bingo.box,
