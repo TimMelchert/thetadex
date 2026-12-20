@@ -312,6 +312,8 @@
 }
 
 .doener-ansicht[aria-pressed="true"], .ansicht[aria-pressed="true"] { background: var(--bereich); color: var(--schrift-auf-farbe); font-weight: 700; }
+/* Wischen wechselt den Unterreiter (js/ui/wischen.js). Springt die Seite zur Leiste hoch, bleibt sie unter der Kopfzeile sichtbar. */
+[data-unterreiter] { scroll-margin-top: calc(var(--kopf-hoehe, 0px) + 8px); }
 /* Aussehen in den Einstellungen: ohne Bereichsfarbe, schwarz-weiß */
 .aussehen-wahl .ansicht[aria-pressed="true"] { background: var(--knopf-grund); color: var(--knopf-schrift); }
 

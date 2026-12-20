@@ -369,7 +369,8 @@ export function render(container, ctx) {
 
     // --- Board ---
     const spaltenWahl = el('div', { class: 'ansichten akt-spalten-wahl', attrs: { role: 'group', 'aria-label': 'Spalte' } });
-    const board = el('div', { class: 'akt-board' });
+    // Eigenes Wischen am Handy (Spalten), darum nicht das allgemeine Wischen für Unterreiter (js/ui/wischen.js)
+    const board = el('div', { class: 'akt-board', attrs: { 'data-eigenes-wischen': true } });
     const unterBoard = el('div', { class: 'akt-unten' });
     function zeigeBoard() {
         zeigeFilter();
@@ -473,7 +474,7 @@ export function render(container, ctx) {
     }
 
     // Unterreiter: zunächst nur „Uploadplan“ (Plan 5; weitere Punkte kommen später)
-    const unterreiter = el('div', { class: 'ansichten', attrs: { role: 'group', 'aria-label': 'Bereiche' } }, [
+    const unterreiter = el('div', { class: 'ansichten', attrs: { role: 'group', 'aria-label': 'Bereiche', 'data-unterreiter': true } }, [
         el('button', { class: 'ansicht', text: 'Uploadplan', attrs: { type: 'button', 'aria-pressed': 'true' } })
     ]);
     const neuKnopf = el('button', { class: 'knopf knopf-bereich', text: '+ Neuer Beitrag', attrs: { type: 'button', hidden: !daten }, on: { click: () => zeigeForm(null) } });

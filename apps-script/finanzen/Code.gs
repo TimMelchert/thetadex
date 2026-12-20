@@ -572,7 +572,7 @@ function buchungSpeichern_(data) {
       targetSheet.getRange(rowN, 1, 1, 6).setValues([[buchungsDatum, monatName, b.zweck, b.kategorie, b.mode === "ein" ? betrag : 0, b.mode === "aus" ? betrag : 0]]);
 
       // Split-Markierung in die passende Spalte (Portemonnaie: J, sonst: I).
-      // Ab 1.13.38: "AUSGELEGT" = selbst bezahlt, Geld kommt ganz zurück, zählt nicht als eigene Ausgabe.
+      // Ab 1.13.40: "AUSGELEGT" = selbst bezahlt, Geld kommt ganz zurück, zählt nicht als eigene Ausgabe.
       if (b.split || b.ausgelegt) {
         var targetCol = (vonName === "Portemonnaie") ? 10 : 9;
         targetSheet.getRange(rowN, targetCol).setValue(b.split ? "GETEILT" : "AUSGELEGT");

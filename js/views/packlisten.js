@@ -422,7 +422,7 @@ export function render(container, ctx) {
 
     // --- Liste ---
     const listeBox = el('div', { class: 'pack-liste' });
-    const listenLeiste = el('div', { class: 'ansichten', attrs: { role: 'group', 'aria-label': 'Listen' } });
+    const listenLeiste = el('div', { class: 'ansichten', attrs: { role: 'group', 'aria-label': 'Listen', 'data-unterreiter': true } });
     function zeigeListen(namen) {
         leeren(listenLeiste);
         listenLeiste.hidden = !namen.length;

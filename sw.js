@@ -1,6 +1,6 @@
 // Thetadex Service Worker
 // VERSION muss exakt gleich sein wie in js/config.js (bei jeder Änderung beide hochzählen).
-const VERSION = '1.13.38';
+const VERSION = '1.13.40';
 const CACHE_NAME = 'thetadex-' + VERSION;
 
 // App-Hülle: alle Dateien, die die App zum Starten braucht. Neue Dateien hier eintragen.
@@ -45,6 +45,7 @@ const HUELLE = [
   './icons/social/signal.svg',
   './js/views/dsa-abenteuer.js',
   './js/ui/kalender.js',
+  './js/ui/wischen.js',
   './js/ui/auswahl.js',
   './js/ui/overlay.js',
   './js/ui/farben.js',

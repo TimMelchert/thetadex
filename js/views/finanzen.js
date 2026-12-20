@@ -64,7 +64,7 @@ export function render(container, ctx) {
 
     const betrag = el('input', { attrs: { id: 'finanz-betrag', type: 'number', inputmode: 'decimal', step: '0.01', min: '0', placeholder: '0,00' } });
     const split = el('input', { attrs: { id: 'finanz-split', type: 'checkbox' } });
-    // Ab 1.13.38 (Wunsch der Person, 18.12.2026): „Ausgelegt“ = selbst bezahlt, das Geld kommt ganz zurück.
+    // Ab 1.13.40 (Wunsch der Person, 18.12.2026): „Ausgelegt“ = selbst bezahlt, das Geld kommt ganz zurück.
     // Steht wie „GETEILT“ in der Split-Spalte als „AUSGELEGT“ und zählt nicht als eigene Ausgabe. Nur eins von beiden geht.
     const ausgelegt = el('input', { attrs: { id: 'finanz-ausgelegt', type: 'checkbox' } });
     split.addEventListener('change', () => { if (split.checked) ausgelegt.checked = false; });
@@ -180,7 +180,7 @@ export function render(container, ctx) {
             status.textContent = '';
             zeigeGespeichert('Gespeichert', art + ' ' + euro(wert));
             auswertungAktuell = false;
-            // Ab 1.13.38 (Wunsch der Person): Nach einer Buchung aus einer SMS zurück zu „SMS“, solange noch welche offen sind
+            // Ab 1.13.40 (Wunsch der Person): Nach einer Buchung aus einer SMS zurück zu „SMS“, solange noch welche offen sind
             if (ausSms && sms.anzahl() > 0) zeigeModus('sms');
         } catch (e) {
             status.textContent = 'NICHT gespeichert: ' + e.message;
@@ -282,7 +282,7 @@ export function render(container, ctx) {
         el('span', { class: 'titel-emoji', text: '💶', attrs: { 'aria-hidden': 'true' } }),
         el('span', { text: ctx.bereich.titel })
     ]), el('div', { class: 'finanz-ansichten-zeile' }, [
-        el('div', { class: 'ansichten' }, ansichtKnoepfe.filter(([b]) => b !== zahnrad).map(([b]) => b)), zahnrad
+        el('div', { class: 'ansichten', attrs: { 'data-unterreiter': true } }, ansichtKnoepfe.filter(([b]) => b !== zahnrad).map(([b]) => b)), zahnrad
     ]), buchenBox, auswertungBox, einstBox);
 
     // Zuletzt bekannte Stände sofort zeigen, dann frisch laden
