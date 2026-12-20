@@ -1024,6 +1024,8 @@ body[data-seite="start"] .kopf-marke { visibility: hidden; }
 .uni-modul-karte { margin: 10px 0; padding: 10px 12px; border-left: 6px solid var(--bereich); border-radius: var(--rund); background: var(--kachel); }
 .uni-modul-karte[data-status="offen"] { border-left-color: var(--linie); }
 .uni-modul-karte[data-status="bestanden"] .uni-modul-stand::before { content: "✓ "; }
+/* Fertige Module leicht grün (Wunsch der Person, 20.12.2026) */
+.uni-modul-karte[data-status="bestanden"] { background: color-mix(in srgb, var(--zelle-gruen) 18%, var(--kachel)); }
 .uni-modul-kopf, .uni-kurs-kopf { display: flex; align-items: flex-start; gap: 12px; }
 .uni-modul-kopf .uni-was, .uni-kurs-kopf .uni-was { flex: 1; }
 .uni-stift { flex: 0 0 auto; min-width: 44px; padding: 0 10px; }

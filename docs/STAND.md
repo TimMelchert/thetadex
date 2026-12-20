@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.13.40** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.13.41** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -626,6 +626,7 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
   Die Farben sind nach Helligkeit gestaffelt, damit sie auch ohne Farbsehen unterscheidbar sind (Wunsch der Person, 31.10.2026):
   Prüfung (Dunkelrot) und Hobby (Dunkelgrün) dunkel mit heller Schrift (`--art-…-schrift`), dann Vorlesung, Zug, Arbeit, Sonstiges, Urlaub immer heller. Kästen haben einen feinen Rand.
   Knöpfe im Reiter Uni mindestens 44 px hoch, Schrift im Raster am Handy mindestens 0,7 rem. Linie „jetzt“ in Schriftfarbe (hell schwarz, dunkel weiß), nicht rot, damit sie auch ohne Farbsehen erkennbar ist (Wunsch der Person, 31.10.2026).
+- **Fertige Module leicht grün** (ab 1.13.41, Wunsch der Person, 20.12.2026): Karten fertiger Module unter Uni → Module haben einen grünen Hauch als Hintergrund (`--zelle-gruen` zu 18 % in `--kachel`, `css/components.css`). Der Haken „✓ Fertig“ bleibt, damit es auch ohne Farbsehen erkennbar ist.
 - **Uni-Daten im Gerät** (Wunsch der Person, 30.10.2026): Die zuletzt geladenen Uni-Daten liegen im Gerät (`thetadex_uni`, ohne Rolle),
   damit Kalender und Module ohne Netz da sind. Dann steht „Stand von …“ da und es gibt keine Knöpfe zum Ändern. Abmelden löscht sie.
   Folge: Wer das entsperrte Handy hat, sieht den Uni-Kalender ohne Passwort (auch bei Partner*in).
@@ -777,3 +778,4 @@ Letzte Versionen:
 - **1.13.36** Besitz: Spalte Größe (mit Extra-Skript zum Übernehmen aus der Notiz), Kaufpreis und Kaufdatum aus der Liste, Items und Stück zweizeilig, Kacheln der Übersicht setzen den Filter.
 - **1.13.39** Überall: Wischen nach links oder rechts wechselt den Unterreiter der ersten Ebene.
 - **1.13.40** Finanzen: nach einer Buchung aus einer SMS zurück zu „SMS“; neuer Haken „Ausgelegt“ (Geld kommt ganz zurück).
+- **1.13.41** Uni: Karten fertiger Module leicht grün.
