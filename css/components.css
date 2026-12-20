@@ -626,8 +626,9 @@ input[type="date"] { cursor: pointer; }
 .finanz-monat-zeile { display: flex; justify-content: center; }
 .finanz-monat-oben { margin-bottom: 12px; }
 .finanz-monat-zeile select { min-height: 44px; padding: 8px 12px; border: 1px solid var(--linie); border-radius: var(--rund); background: var(--hintergrund); color: var(--schrift); font: inherit; }
-.finanz-ringe { display: grid; grid-template-columns: 1fr; gap: 0 12px; }
-.finanz-ring { margin: var(--abstand) 0 0; }
+.finanz-ringe { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 12px; }
+/* min-width 0: lange Zwecke (zum Beispiel aus SMS) werden gekürzt, statt die Karte breiter als den Bildschirm zu machen */
+.finanz-ring { margin: var(--abstand) 0 0; min-width: 0; }
 .finanz-ring figcaption { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--schrift-leise); margin-bottom: 6px; }
 .finanz-diagramm { position: relative; height: 280px; }
 .finanz-diagramm-breit { height: 260px; }
@@ -677,7 +678,7 @@ input[type="date"] { cursor: pointer; }
 .finanz-aufklapp[open] > summary { margin-bottom: 8px; }
 
 @media (min-width: 768px) {
-    .finanz-ringe { grid-template-columns: 1fr 1fr; }
+    .finanz-ringe { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .finanz-netto { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
