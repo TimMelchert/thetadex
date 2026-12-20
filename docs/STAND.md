@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.13.41** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.13.42** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -779,3 +779,4 @@ Letzte Versionen:
 - **1.13.39** Überall: Wischen nach links oder rechts wechselt den Unterreiter der ersten Ebene.
 - **1.13.40** Finanzen: nach einer Buchung aus einer SMS zurück zu „SMS“; neuer Haken „Ausgelegt“ (Geld kommt ganz zurück).
 - **1.13.41** Uni: Karten fertiger Module leicht grün.
+- **1.13.42** Finanzen-Auswertung: lange Zwecke in „Größte Ausgaben“ und „Letzte Buchungen“ werden gekürzt, statt die Seite am Handy breiter als den Bildschirm zu machen.
