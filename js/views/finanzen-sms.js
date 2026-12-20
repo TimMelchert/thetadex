@@ -40,7 +40,7 @@ export function smsVorschlag(text, woerter = []) {
 }
 
 // Baut die Karte „Noch zuordnen“. beiAnzahl(n) meldet die Zahl offener SMS, uebernehmen(sms, vorschlag) füllt das Buchungsformular.
-// Liefert { box, laden(woerter), entfernen(id) }.
+// Liefert { box, laden(woerter), entfernen(id), anzahl() }.
 export function smsBereich(beiAnzahl, uebernehmen) {
     const liste = el('ul', { class: 'sms-liste' });
     const titel = el('h2', { class: 'sms-titel', text: 'Noch zuordnen' });
@@ -106,5 +106,5 @@ export function smsBereich(beiAnzahl, uebernehmen) {
         zeigen();
     }
 
-    return { box, laden, entfernen };
+    return { box, laden, entfernen, anzahl: () => offen.length };
 }
