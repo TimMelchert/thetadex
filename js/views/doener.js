@@ -526,7 +526,7 @@ export function render(container, ctx) {
         el('div', { class: 'doener-aktionen' }, [bewertenKnopf]),
         formBox,
         status,
-        el('div', { class: 'doener-ansichten' }, ansichtKnoepfe.map(([b]) => b)),
+        el('div', { class: 'doener-ansichten', attrs: { 'data-unterreiter': true } }, ansichtKnoepfe.map(([b]) => b)),
         listeBox,
         vergleichBox
     );

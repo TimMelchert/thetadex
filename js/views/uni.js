@@ -878,7 +878,7 @@ export function render(container, ctx) {
             el('span', { text: ctx.bereich.titel })
         ]),
         semesterLeiste,
-        el('div', { class: 'ansichten' }, teile.map(([, knopf]) => knopf)),
+        el('div', { class: 'ansichten', attrs: { 'data-unterreiter': true } }, teile.map(([, knopf]) => knopf)),
         ladeStatus,
         kalenderBox,
         moduleBox,

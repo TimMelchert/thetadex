@@ -279,7 +279,7 @@ export function render(container, ctx) {
 
     // --- Liste: offen oben, „Erreicht“ unten ---
     const listeBox = el('div', { class: 'bucket-liste' });
-    const listenLeiste = el('div', { class: 'ansichten', attrs: { role: 'group', 'aria-label': 'Listen', hidden: true } });
+    const listenLeiste = el('div', { class: 'ansichten', attrs: { role: 'group', 'aria-label': 'Listen', hidden: true, 'data-unterreiter': true } });
     function zeigeListen() {
         leeren(listenLeiste);
         const namen = listenNamen();

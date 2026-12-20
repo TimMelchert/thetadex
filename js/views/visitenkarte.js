@@ -72,7 +72,7 @@ export function render(container) {
 
     container.append(
         el('h1', { class: 'bereich-titel', text: 'Visitenkarte' }),
-        el('div', { class: 'ansichten', attrs: { role: 'group', 'aria-label': 'Karte' } }, knoepfe),
+        el('div', { class: 'ansichten', attrs: { role: 'group', 'aria-label': 'Karte', 'data-unterreiter': true } }, knoepfe),
         ladeStatus,
         // Schmal: Link-Kasten über der Vorschau. Breit (PC): Link-Kasten rechts in einer eigenen Spalte (Wunsch der Person, 4.11.2026).
         el('div', { class: 'vk-seite' }, [
