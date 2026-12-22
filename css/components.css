@@ -648,13 +648,20 @@ input[type="date"] { cursor: pointer; }
 .finanz-netto { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: var(--abstand); }
 .finanz-kachel { padding: 10px; border-radius: var(--rund); background: var(--kachel); border-top: 4px solid var(--linie); }
 .finanz-kachel.erledigt { border-top-color: var(--knopf-gruen); }
+.finanz-kachel.mehr { border-top-color: var(--knopf-rot); }
+.finanz-kachel-text { margin: 2px 0 0; }
+/* Ausgaben und Einnahmen: Name, Betrag und Anteil, darunter ein Balken */
+.finanz-anteile { list-style: none; margin: 0; padding: 0; font-size: 0.9rem; }
+.finanz-anteile li { display: grid; grid-template-columns: minmax(0, 1fr) auto 3.2em; gap: 3px 8px; padding: 5px 0; }
+.finanz-anteil-zahl { text-align: right; font-variant-numeric: tabular-nums; }
+.finanz-anteil-balken { grid-column: 1 / -1; height: 8px; min-width: 3px; border-radius: 4px; }
 .finanz-kachel-name { margin: 0; font-size: 0.8rem; color: var(--schrift-leise); }
 .finanz-kachel-wert { margin: 0; font-weight: 700; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
 .finanz-haken { list-style: none; padding: 0; margin: 6px 0 0; font-size: 0.85rem; }
 .finanz-haken li { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
 .finanz-haken-box { flex: 0 0 18px; height: 18px; border: 1px solid var(--schrift-leise); border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; }
 .finanz-haken li.ok .finanz-haken-box { background: var(--knopf-gruen); border-color: var(--knopf-gruen); color: #FFFFFF; }
-.finanz-haken-betrag { margin-left: auto; font-variant-numeric: tabular-nums; }
+.finanz-haken-betrag { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .finanz-tabelle-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .finanz-tabelle-kopf select { min-height: 44px; padding: 8px 12px; border: 1px solid var(--linie); border-radius: var(--rund); background: var(--hintergrund); color: var(--schrift); font: inherit; }
 .finanz-tabelle-box { overflow-x: auto; }
@@ -699,11 +706,12 @@ input[type="date"] { cursor: pointer; }
 @media (min-width: 768px) {
     .finanz-ringe { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .finanz-fazit-tabellen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .finanz-netto { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .finanz-netto-vier { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* Bafög: drei gleich breite Kacheln über die ganze Breite */
 .finanz-konten.finanz-bafoeg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.finanz-netto[hidden] { display: none; }
 .finanz-bafoeg + div { margin-top: 8px; }
 .finanz-bafoeg + div > .finanz-aufklapp { margin-top: 0; border-top: 1px solid var(--linie); }
 .finanz-bafoeg + div > .finanz-aufklapp > summary { margin: 0; font-size: 0.95rem; }

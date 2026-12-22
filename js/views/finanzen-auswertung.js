@@ -1,5 +1,6 @@
-// Finanzen → Auswertung: Monats- oder Jahresbilanz mit Einnahmen und Ausgaben, Fazit (finanzen-fazit.js), Vergleich (Vormonat, Durchschnitt, Vorjahr), Ringe für Ausgaben und Einnahmen,
-// Säulen nach Rückzahlungen, Kategorien gegen Vorjahr, Budget-Balken mit festen Ausgaben und Einnahmen, Netto-Kacheln,
+// Finanzen → Auswertung: Monats- oder Jahresbilanz mit Einnahmen und Ausgaben, Budget-Balken mit festen Ausgaben und Einnahmen,
+// Kacheln mit Rückzahlungen, Vergleich (Vormonat, Durchschnitt, Vorjahr), Fazit (finanzen-fazit.js), Listen mit Balken für Ausgaben
+// und Einnahmen, Säulen nach Rückzahlungen, Kategorien gegen Vorjahr, Kacheln der größten Kategorien,
 // größte Ausgaben und letzte Buchungen (Aktion „buchungen“, nur bei Bedarf geladen), Vermögensverlauf, mit Haken für Rückzahlungen,
 // Jahresverlauf (Säulen und Linie), Jahrestabelle mit Summe, Durchschnitt, Budget und Sparquote, Bafög (aufgeklappt, zum Zuklappen).
 // Die Kategorien kommen allgemein vom Skript (Aktion „analyse“, Feld „kategorien“), keine Namen im Code.
@@ -7,7 +8,7 @@
 
 import { el, leeren, euro, MONATE } from '../ui/dom.js';
 import { api } from '../api.js';
-import { zeigeFazit, festePosten, zuschussGebucht, fixGebucht, budgetTeile } from './finanzen-fazit.js';
+import { zeigeFazit, festePosten, zuschussGebucht, fixGebucht, budgetTeile, verrechne } from './finanzen-fazit.js';
 
 // Farben der Diagramme, in Hell und Dunkel gut zu unterscheiden
 const FARBEN = ['#E07A5F', '#8DB580', '#E2A23B', '#B5838D', '#7FA7A0', '#C9784A', '#D4B483', '#6D9DC5', '#A5668B',
@@ -97,8 +98,8 @@ export function auswertung(box, einstellungen) {
     const kopfAus = el('dd');
     const fazitBox = el('div', { class: 'finanz-fazit' });
     const fixBox = el('div');  // feste Ausgaben und feste Einnahmen, je zum Aufklappen
-    const ringAus = el('canvas', { attrs: { 'aria-label': 'Ausgaben nach Kategorie', role: 'img' } });
-    const ringEin = el('canvas', { attrs: { 'aria-label': 'Einnahmen nach Kategorie', role: 'img' } });
+    const listeAus = el('ul', { class: 'finanz-anteile' });
+    const listeEin = el('ul', { class: 'finanz-anteile' });
     const saeulen = el('canvas', { attrs: { 'aria-label': 'Ausgaben nach Rückzahlungen je Kategorie', role: 'img' } });
     const saeulenHinweis = el('p', { class: 'leise klein' });
     const budgetText = el('span');
@@ -106,7 +107,8 @@ export function auswertung(box, einstellungen) {
     const budgetBalken = el('div', { class: 'finanz-budget', attrs: { 'aria-hidden': 'true' } });
     const budgetLegende = el('ul', { class: 'finanz-budget-legende' });
     const budgetRest = el('p', { class: 'leise klein finanz-budget-rest' });
-    const kacheln = el('div', { class: 'finanz-netto' });
+    const kacheln = el('div', { class: 'finanz-netto' });         // Kategorien mit Rückzahlungen
+    const katKacheln = el('div', { class: 'finanz-netto finanz-netto-vier' });  // größte Kategorien mit Durchschnitt
     const groessteTitel = el('figcaption', { text: 'Größte Ausgaben' });
     const groessteListe = el('ul', { class: 'finanz-buchliste' });
     const buchHinweis = el('p', { class: 'leise klein' });
@@ -147,16 +149,6 @@ export function auswertung(box, einstellungen) {
                 el('div', {}, [el('dt', { text: 'Ausgegeben' }), kopfAus])
             ])
         ]),
-        el('section', { class: 'karte finanz-fazit-karte' }, [el('h2', { text: 'Fazit' }), fazitBox]),
-        el('figure', { class: 'karte finanz-ring' }, [vergleichTitel, vergleichBox]),
-        el('div', { class: 'finanz-ringe' }, [
-            el('figure', { class: 'karte finanz-ring' }, [el('figcaption', { text: 'Ausgaben' }), el('div', { class: 'finanz-diagramm' }, [ringAus])]),
-            el('figure', { class: 'karte finanz-ring' }, [el('figcaption', { text: 'Einnahmen' }), el('div', { class: 'finanz-diagramm' }, [ringEin])])
-        ]),
-        el('figure', { class: 'karte finanz-ring' }, [
-            el('figcaption', { text: 'Ausgaben netto' }), el('div', { class: 'finanz-diagramm finanz-diagramm-breit' }, [saeulen]), saeulenHinweis
-        ]),
-        vorjahrFigur,
         el('div', { class: 'karte' }, [
             el('p', { class: 'finanz-budget-kopf' }, [budgetTitel, budgetText]),
             budgetBalken,
@@ -165,6 +157,17 @@ export function auswertung(box, einstellungen) {
             fixBox
         ]),
         kacheln,
+        el('figure', { class: 'karte finanz-ring' }, [vergleichTitel, vergleichBox]),
+        el('section', { class: 'karte finanz-fazit-karte' }, [el('h2', { text: 'Fazit' }), fazitBox]),
+        el('div', { class: 'finanz-ringe' }, [
+            el('figure', { class: 'karte finanz-ring' }, [el('figcaption', { text: 'Ausgaben' }), listeAus]),
+            el('figure', { class: 'karte finanz-ring' }, [el('figcaption', { text: 'Einnahmen' }), listeEin])
+        ]),
+        el('figure', { class: 'karte finanz-ring' }, [
+            el('figcaption', { text: 'Ausgaben netto' }), el('div', { class: 'finanz-diagramm finanz-diagramm-breit' }, [saeulen]), saeulenHinweis
+        ]),
+        vorjahrFigur,
+        katKacheln,
         el('div', { class: 'finanz-ringe' }, [el('figure', { class: 'karte finanz-ring' }, [groessteTitel, groessteListe, buchHinweis]), letzteFigur]),
         el('div', { class: 'finanz-tabelle-kopf' }, [el('h2', { text: 'Jahresübersicht' }), jahrWahl]),
         jahrFigur,
@@ -283,7 +286,7 @@ export function auswertung(box, einstellungen) {
             }
         });
         jahrHinweis.textContent = liste.length
-            ? 'Linie = Bilanz seit Januar: ' + euro(kumuliert[kumuliert.length - 1]) + ' (Ende ' + liste[liste.length - 1].monat + ').'
+            ? 'So liest du es: Grün ist, was im Monat reinkam, rot, was rausging. Die Linie zählt seit Januar zusammen, was übrig blieb. Steigt sie, war der Monat im Plus, fällt sie, im Minus. Stand: ' + euro(kumuliert[kumuliert.length - 1]) + ' (Ende ' + liste[liste.length - 1].monat + ').'
             : 'Für dieses Jahr gibt es noch keine Buchungen.';
     }
 
@@ -515,51 +518,98 @@ export function auswertung(box, einstellungen) {
         alleKnopf.textContent = 'Alle ' + neueste.length + ' zeigen';
     }
 
-    // Netto-Kacheln. Für Kategorien mit Rückzahlungen (Blatt „Einstellungen“): Haken je Person und Rest.
+    const kachel = (name, betrag, inhalt, klasse) => el('div', { class: 'finanz-kachel' + (klasse ? ' ' + klasse : '') }, [
+        el('p', { class: 'finanz-kachel-name', text: name }), el('p', { class: 'finanz-kachel-wert', text: euro(betrag) }), ...inhalt
+    ]);
+
+    // Kategorien mit Rückzahlungen (Blatt „Einstellungen“): Haken je Person und Rest.
+    // Wer keinen Soll-Betrag hat, erscheint nur, wenn im Monat etwas gekommen ist.
     function zeigeKacheln(w) {
         leeren(kacheln);
         const e = einstellungen() || {};
         const rueck = Array.isArray(e.rueckzahlungen) ? e.rueckzahlungen : [];
-        const eigen = e.eigenanteile || {};
+        const monatsDaten = (daten.rueckzahlungen || {})[w.jahr + '-' + monatNr(w.monat)] || {};
         for (const [name, netto] of Object.entries((w.kategorien || {}).netto || {})) {
-            const personen = rueck.filter((r) => norm(r.kategorie) === norm(name));
-            const kachel = el('div', { class: 'finanz-kachel' }, [el('p', { class: 'finanz-kachel-name', text: name })]);
-            const wert = el('p', { class: 'finanz-kachel-wert' });
-            kachel.append(wert);
-            if (!personen.length || w.istJahr) {
-                wert.textContent = euro(netto);
-            } else {
-                const monatsDaten = (daten.rueckzahlungen || {})[w.jahr + '-' + monatNr(w.monat)] || {};
-                const eigenAnteil = Number(Object.entries(eigen).find(([k]) => norm(k) === norm(name))?.[1]) || 0;
-                let rest = Math.round(Math.max(0, Math.abs(netto) - eigenAnteil) * 100) / 100;
-                if (netto < 0) rest = -rest;
-                wert.textContent = euro(rest);
-                const liste = el('ul', { class: 'finanz-haken' });
-                let alle = true;
-                for (const p of personen) {
-                    const betrag = monatsDaten[norm(p.zweck) + '|' + norm(name)] || 0;
-                    if (!(betrag > 0)) alle = false;
-                    liste.append(el('li', { class: betrag > 0 ? 'ok' : '' }, [
-                        el('span', { class: 'finanz-haken-box', text: betrag > 0 ? '✓' : '', attrs: { 'aria-hidden': 'true' } }),
-                        // Zahlt dieselbe Person in der Kategorie für mehrere Zwecke (ab 1.13.28), steht der Zweck statt des Namens da
-                        el('span', { text: (personen.filter((x) => norm(x.name) === norm(p.name)).length > 1 ? p.zweck : p.name) + (betrag > 0 ? '' : ' (offen)') }),
-                        el('span', { class: 'finanz-haken-betrag', text: betrag > 0 ? euro(betrag) : '' })
-                    ]));
-                }
-                if (eigenAnteil > 0) {
-                    liste.append(el('li', { class: 'ok' }, [
-                        el('span', { class: 'finanz-haken-box', text: '✓', attrs: { 'aria-hidden': 'true' } }),
-                        el('span', { text: 'Ich' }), el('span', { class: 'finanz-haken-betrag', text: euro(eigenAnteil) })
-                    ]));
-                }
-                kachel.append(liste);
-                if (rest === 0 && alle) kachel.classList.add('erledigt');
+            const alleHier = rueck.filter((p) => norm(p.kategorie) === norm(name));
+            if (!alleHier.length) continue;
+            if (w.istJahr) {
+                kacheln.append(kachel(name, netto, []));
+                continue;
             }
-            kacheln.append(kachel);
+            const gezahlt = (p) => monatsDaten[norm(p.zweck) + '|' + norm(name)] || 0;
+            const personen = alleHier.filter((p) => Number(p.betrag) > 0 || gezahlt(p) > 0);
+            const eigenAnteil = Number(Object.entries(e.eigenanteile || {}).find(([k]) => norm(k) === norm(name))?.[1]) || 0;
+            let rest = Math.round(Math.max(0, Math.abs(netto) - eigenAnteil) * 100) / 100;
+            if (netto < 0) rest = -rest;
+            const zeile = (ok, text, betrag) => el('li', { class: ok ? 'ok' : '' }, [
+                el('span', { class: 'finanz-haken-box', text: ok ? '✓' : '', attrs: { 'aria-hidden': 'true' } }),
+                el('span', { text }), el('span', { class: 'finanz-haken-betrag', text: betrag })
+            ]);
+            // Zahlt dieselbe Person in der Kategorie für mehrere Zwecke (ab 1.13.28), steht der Zweck statt des Namens da
+            const liste = el('ul', { class: 'finanz-haken' }, personen.map((p) => zeile(gezahlt(p) > 0,
+                (personen.filter((x) => norm(x.name) === norm(p.name)).length > 1 ? p.zweck : p.name) + (gezahlt(p) > 0 ? '' : ' (offen)'),
+                gezahlt(p) > 0 ? euro(gezahlt(p)) : '')));
+            if (eigenAnteil > 0) liste.append(zeile(true, 'Ich', euro(eigenAnteil)));
+            kacheln.append(kachel(name, rest, [liste], rest === 0 && personen.every((p) => gezahlt(p) > 0) ? 'erledigt' : ''));
         }
+        kacheln.hidden = !kacheln.childElementCount;
+    }
+
+    // Die vier Kategorien, für die im Schnitt am meisten ausgegeben wird (ohne die mit Rückzahlungen oben), gegen den Durchschnitt.
+    // Monat: die 12 Monate davor. Jahr: Summe und Schnitt im Monat.
+    function zeigeKategorieKacheln(w, info) {
+        leeren(katKacheln);
+        const rueck = (einstellungen() || {}).rueckzahlungen || [];
+        const oben = new Set(Object.keys((w.kategorien || {}).netto || {}).map(norm).filter((n) => rueck.some((p) => norm(p.kategorie) === n)));
+        const jetzt = new Map(verrechne(w.kategorien).aus);
+        const eigene = (daten.monate || []).filter((m) => m.jahr === w.jahr && hatDaten(m)).length || 1;
+        const basis = w.istJahr ? { w, anzahl: eigene } : info.davor && info.davor.anzahl ? info.davor : null;
+        const schnitt = basis ? verrechne(basis.w.kategorien).aus.map(([n, v]) => [n, v / basis.anzahl]) : [...jetzt].map(([n]) => [n, null]);
+        for (const [name, mittel] of schnitt.filter(([n]) => !oben.has(norm(n))).slice(0, 4)) {
+            const betrag = jetzt.get(name) || 0;
+            const ganz = (v) => Math.round(v).toLocaleString('de-DE') + '\u00A0€';
+            const zeilen = [];
+            let klasse = '';
+            if (mittel !== null) zeilen.push('Ø im Monat ' + ganz(mittel));
+            if (mittel !== null && !w.istJahr) {
+                const mehr = Math.round(betrag - mittel);
+                klasse = mehr > 0 ? 'mehr' : 'erledigt';
+                zeilen.push(mehr > 0 ? ganz(mehr) + ' mehr als sonst' : info.aktuell ? 'noch ' + ganz(-mehr) + ' bis zum Schnitt' : ganz(-mehr) + ' weniger als sonst');
+            }
+            katKacheln.append(kachel(name, betrag, zeilen.map((t) => el('p', { class: 'leise klein finanz-kachel-text', text: t })), klasse));
+        }
+        katKacheln.hidden = !katKacheln.childElementCount;
+    }
+
+    // Anteile als Liste mit Balken, größter Betrag zuerst: Name, Betrag, Anteil in Prozent
+    function zeigeAnteile(ul, liste) {
+        leeren(ul);
+        const sortiert = liste.slice().sort((a, b) => b[1] - a[1]);
+        const gesamt = sortiert.reduce((s, x) => s + x[1], 0);
+        for (const [name, betrag, farbe] of sortiert) {
+            const balken = el('span', { class: 'finanz-anteil-balken', attrs: { 'aria-hidden': 'true' } });
+            balken.style.width = (betrag / sortiert[0][1]) * 100 + '%';
+            balken.style.background = farbe;
+            ul.append(el('li', {}, [
+                el('span', { text: name }),
+                el('span', { class: 'finanz-anteil-zahl', text: euro(betrag) }),
+                el('span', { class: 'finanz-anteil-zahl leise', text: Math.round((betrag / gesamt) * 100) + ' %' }),
+                balken
+            ]));
+        }
+        if (!sortiert.length) ul.append(el('li', { class: 'leise', text: 'Keine Buchungen.' }));
     }
 
     async function zeigeDiagramme(w) {
+        const kat = w.kategorien || { aus: {}, ein: {}, netto: {} };
+        // Farbe je Kategorie fest nach ihrer Stelle in der Ausgaben-Liste, damit Liste und Säulen gleich aussehen
+        const ausNamen = Object.keys(kat.aus || {});
+        const farbe = (name, i) => FARBEN[(ausNamen.includes(name) ? ausNamen.indexOf(name) : i) % FARBEN.length];
+        const anteile = (obj, farbeVon) => Object.entries(obj || {}).filter(([, v]) => Math.abs(v) > 0.1).map(([n, v], i) => [n, Math.abs(v), farbeVon(n, i)]);
+        zeigeAnteile(listeAus, anteile(kat.aus, farbe));
+        // Einnahmen: eigene Farbreihe ab der Mitte, damit sie sich von den Ausgaben abheben
+        zeigeAnteile(listeEin, anteile(kat.ein, (n, i) => FARBEN[(i + 7) % FARBEN.length]));
+
         let Chart;
         try {
             ({ Chart } = await chartBereit());
@@ -567,27 +617,6 @@ export function auswertung(box, einstellungen) {
             status.textContent = e.message;
             return;
         }
-
-        const kat = w.kategorien || { aus: {}, ein: {}, netto: {} };
-        // Farbe je Kategorie fest nach ihrer Stelle in der Ausgaben-Liste, damit Ring und Säulen gleich aussehen
-        const ausNamen = Object.keys(kat.aus || {});
-        const farbe = (name, i) => FARBEN[(ausNamen.includes(name) ? ausNamen.indexOf(name) : i) % FARBEN.length];
-        const ohneNull = (obj) => Object.entries(obj || {}).filter(([, v]) => Math.abs(v) > 0.1).map(([n, v], i) => [n, Math.abs(v), farbe(n, i)]);
-
-        const ring = (canvas, alt, liste) => {
-            if (alt) alt.destroy();
-            return new Chart(canvas, {
-                type: 'doughnut',
-                data: { labels: liste.map((x) => x[0]), datasets: [{ data: liste.map((x) => x[1]), backgroundColor: liste.map((x) => x[2]), borderWidth: 1 }] },
-                options: {
-                    responsive: true, maintainAspectRatio: false, cutout: '65%',
-                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 }, padding: 8 } } }
-                }
-            });
-        };
-        charts.aus = ring(ringAus, charts.aus, ohneNull(kat.aus));
-        // Einnahmen: eigene Farbreihe ab der Mitte, damit sie sich von den Ausgaben abheben
-        charts.ein = ring(ringEin, charts.ein, Object.entries(kat.ein || {}).filter(([, v]) => Math.abs(v) > 0.1).map(([n, v], i) => [n, Math.abs(v), FARBEN[(i + 7) % FARBEN.length]]));
 
         // Säulen: netto, wo es eine Netto-Spalte gibt, sonst brutto
         const ausgaben = ausgabenJeKategorie(kat);
@@ -673,6 +702,7 @@ export function auswertung(box, einstellungen) {
         }
         zeigeFixkosten(w);
         zeigeFazit(fazitBox, w, info, einstellungen(), daten);
+        zeigeKategorieKacheln(w, info);
     }
 
     // Alle ausgezahlten Monate, je Jahr zum Aufklappen, das neueste Jahr oben und offen
@@ -682,6 +712,7 @@ export function auswertung(box, einstellungen) {
             bafoegMonate.append(el('p', { class: 'leise klein', text: 'Für die einzelnen Monate bitte die neue Code.gs im Finanz-Skript bereitstellen (Neue Version).' }));
             return;
         }
+        if (liste.length) bafoegMonate.append(el('p', { class: 'leise klein', text: 'Der Monat ist der, für den das Bafög gilt. Das Geld kommt jeweils Ende des Monats davor.' }));
         const jahre = [...new Set(liste.map((m) => m.jahr))].sort((a, b) => b - a);
         jahre.forEach((jahr, i) => {
             const monate = liste.filter((m) => m.jahr === jahr).sort((a, b) => monatNr(b.monat) - monatNr(a.monat));
