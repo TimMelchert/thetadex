@@ -1383,6 +1383,8 @@ button.dsa-zaehler-kachel:focus-visible { outline: 3px solid var(--bereich); out
 .finanz-einst-zeile.hat-hinweis { border-left: 4px solid var(--minus-schrift); }
 .finanz-einst-name { font-weight: 600; overflow-wrap: anywhere; }
 .finanz-einst-personen { display: grid; gap: 8px; }
+.finanz-einst-gilt { margin-top: 12px; }
+.finanz-einst-gilt select { width: 100%; }
 .finanz-einst-personen[hidden] { display: none; }
 .finanz-einst-personen-liste { display: grid; gap: 10px; }
 .finanz-einst-person { display: grid; grid-template-columns: minmax(0, 1fr) 90px 48px; gap: 6px; padding: 8px; border: 1px solid var(--linie); border-radius: var(--rund); }

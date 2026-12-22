@@ -9,6 +9,7 @@
 import { el, leeren, euro, MONATE } from '../ui/dom.js';
 import { api } from '../api.js';
 import { zeigeFazit, festePosten, zuschussGebucht, fixGebucht, budgetTeile, verrechne } from './finanzen-fazit.js';
+import { zumMonat } from './finanzen-preise.js';
 import { abosDialog, abosVon } from './finanzen-abos.js';
 
 // Farben der Diagramme, in Hell und Dunkel gut zu unterscheiden
@@ -140,6 +141,9 @@ export function auswertung(box, einstellungen) {
         el('figcaption', { text: 'Verlauf im Jahr' }), el('div', { class: 'finanz-diagramm finanz-diagramm-breit' }, [jahrCanvas]), jahrHinweis
     ]);
 
+    // Einstellungen mit den Beträgen, die im gewählten Monat galten; beim Jahr die von heute
+    const einstVon = (w) => zumMonat(einstellungen(), zeitIndex(w.istJahr ? daten : w));
+
     // Overlay „Abos: wer schuldet was?“: öffnet sich über die Kacheln mit Rückzahlungen
     const abos = abosDialog(async (jahr) => {
         const key = 'J|' + jahr;
@@ -149,7 +153,7 @@ export function auswertung(box, einstellungen) {
         }
         return buchCache[key];
     });
-    const oeffneAbos = () => abos.oeffne(festePosten(einstellungen(), daten), Number(daten.jahr), monatNr(daten.monat));
+    const oeffneAbos = () => abos.oeffne(festePosten(einstVon(daten), daten), Number(daten.jahr), monatNr(daten.monat));
 
     leeren(box);
     box.append(
@@ -431,7 +435,14 @@ export function auswertung(box, einstellungen) {
     // Bezahlt bzw. eingegangen = im Monat gibt es eine Buchung mit diesem Zweck.
     function zeigeFixkosten(w) {
         leeren(fixBox);
-        const fest = festePosten(einstellungen(), daten);
+        // Beim Jahr zählt in jedem Monat der Betrag, der dort galt
+        const monate = w.istJahr ? (daten.monate || []).filter((m) => m.jahr === w.jahr && (hatDaten(m) || istAktuell(m))) : [w];
+        const jeMonat = monate.map((m) => festePosten(einstVon(m), daten)
+            // Spalte „monate“: nur in diesen Monaten fällig (zum Beispiel einmal im Jahr im September). Leer = jeden Monat.
+            .filter((z) => !Array.isArray(z.monate) || !z.monate.length || z.monate.includes(monatNr(m.monat))));
+        const soll = new Map();
+        jeMonat.flat().forEach((z) => soll.set(norm(z.zweck), (soll.get(norm(z.zweck)) || 0) + z.betrag));
+        const fest = [...new Map(jeMonat.flat().map((z) => [norm(z.zweck), z])).values()];
         fixBox.hidden = !fest.length;
         if (!fest.length) return;
         if (!daten.zweckAusgaben || !daten.zweckEinnahmen) {
@@ -439,15 +450,11 @@ export function auswertung(box, einstellungen) {
                 el('p', { class: 'leise klein', text: 'Dafür bitte die neue Code.gs im Finanz-Skript bereitstellen (Neue Version).' })]));
             return;
         }
-        const monate = w.istJahr ? (daten.monate || []).filter((m) => m.jahr === w.jahr && (hatDaten(m) || istAktuell(m))) : [w];
         const summe = (quelle, name) => monate.reduce((s, m) => s + (Number((quelle[m.jahr + '-' + monatNr(m.monat)] || {})[norm(name)]) || 0), 0);
 
-        // Spalte „monate“: nur in diesen Monaten fällig (zum Beispiel einmal im Jahr im September). Leer = jeden Monat.
-        const faellig = (z) => monate.filter((m) => !Array.isArray(z.monate) || !z.monate.length || z.monate.includes(monatNr(m.monat))).length;
-        const gruppe = (titel, wort, alle, quelle) => {
-            const liste = alle.filter((z) => faellig(z) > 0);
+        const gruppe = (titel, wort, liste, quelle) => {
             if (!liste.length) return;
-            const zeilen = liste.map((z) => ({ name: z.name, soll: Number(z.betrag) * faellig(z), ist: (!w.istJahr && !z.einnahme
+            const zeilen = liste.map((z) => ({ name: z.name, soll: soll.get(norm(z.zweck)), ist: (!w.istJahr && !z.einnahme
                 ? fixGebucht(z, daten, w.jahr + '-' + monatNr(w.monat), buchCache['M|' + w.jahr + '|' + MONATE[monatNr(w.monat) - 1]]) : summe(quelle, z.zweck))
                 + (z.zuschuss ? monate.reduce((s, m) => s + zuschussGebucht(z, daten, m.jahr + '-' + monatNr(m.monat)), 0) : 0) }));
             const summeIst = zeilen.reduce((s, z) => s + z.ist, 0);
@@ -539,7 +546,7 @@ export function auswertung(box, einstellungen) {
     // Wer keinen Soll-Betrag hat, erscheint nur, wenn im Monat etwas gekommen ist.
     function zeigeKacheln(w) {
         leeren(kacheln);
-        const e = einstellungen() || {};
+        const e = einstVon(w);
         const rueck = Array.isArray(e.rueckzahlungen) ? e.rueckzahlungen : [];
         const monatsDaten = (daten.rueckzahlungen || {})[w.jahr + '-' + monatNr(w.monat)] || {};
         const mitAbo = new Set(abosVon(festePosten(e, daten)).map((p) => p.kategorie));
@@ -581,7 +588,7 @@ export function auswertung(box, einstellungen) {
     // Monat: die 12 Monate davor. Jahr: Summe und Schnitt im Monat.
     function zeigeKategorieKacheln(w, info) {
         leeren(katKacheln);
-        const rueck = (einstellungen() || {}).rueckzahlungen || [];
+        const rueck = einstVon(w).rueckzahlungen;
         const oben = new Set(Object.keys((w.kategorien || {}).netto || {}).map(norm).filter((n) => rueck.some((p) => norm(p.kategorie) === n)));
         const jetzt = new Map(verrechne(w.kategorien).aus);
         const eigene = (daten.monate || []).filter((m) => m.jahr === w.jahr && hatDaten(m)).length || 1;
@@ -704,7 +711,7 @@ export function auswertung(box, einstellungen) {
                 ? (budget >= netto ? euro(budget - netto) + ' übrig' : euro(netto - budget) + ' über dem Budget')
                 : 'Kein Budget eingetragen (Spalte „Budget-Monat“).';
         } else {
-            const t = budgetTeile(w, festePosten(einstellungen(), daten), daten, info.schluessel, buchCache['M|' + w.jahr + '|' + MONATE[monatNr(w.monat) - 1]], info.aktuell);
+            const t = budgetTeile(w, festePosten(einstVon(w), daten), daten, info.schluessel, buchCache['M|' + w.jahr + '|' + MONATE[monatNr(w.monat) - 1]], info.aktuell);
             info.budget = t;
             const drueber = budget > 0 ? Math.max(0, -t.frei) : 0;
             const fix = t.bezahlt + t.offen;
@@ -723,7 +730,7 @@ export function auswertung(box, einstellungen) {
                 ])));
         }
         zeigeFixkosten(w);
-        zeigeFazit(fazitBox, w, info, einstellungen(), daten);
+        zeigeFazit(fazitBox, w, info, einstVon(w), daten);
         zeigeKategorieKacheln(w, info);
     }
 

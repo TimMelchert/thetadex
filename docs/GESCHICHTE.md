@@ -456,3 +456,4 @@ Prüfung gegen die Grundsätze (1.2):
 - **1.13.47** Finanzen (Wunsch der Person, 22.12.2026): Das Monatsbudget steht direkt unter der Bilanz, darunter die Kacheln mit Rückzahlungen. Listen mit Balken ersetzen die Ringe, vier Kacheln zeigen die größten Kategorien gegen den Durchschnitt, der Jahresverlauf hat eine Lesehilfe.
 - **1.13.48** Finanzen: Das Skript zählt schon eingetragene Bafög-Beträge für spätere Monate noch nicht als erhalten.
 - **1.13.49** Finanzen (Wunsch der Person, 22.12.2026): Tippen auf eine Kachel mit Rückzahlungen öffnet ein Overlay, das je Abo Anteil, gezahlt und offen je Person zeigt.
+- **1.13.50** Finanzen (Wunsch der Person, 22.12.2026): Beträge unter dem Zahnrad gelten ab einem gewählten Monat. Der alte Betrag bleibt für die Monate davor, auch im Overlay der Abos.

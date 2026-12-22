@@ -7,6 +7,7 @@ import { auswahlFeld } from '../ui/auswahl.js';
 import { lesen, schreiben } from '../store.js';
 import { api } from '../api.js';
 import { zeigeGespeichert } from '../ui/overlay.js';
+import { zumMonat } from './finanzen-preise.js';
 import { auswertung } from './finanzen-auswertung.js';
 import { smsBereich } from './finanzen-sms.js';
 import { einstellungenBereich } from './finanzen-einstellungen.js';
@@ -294,7 +295,8 @@ export function render(container, ctx) {
             zeigeStaende(s);
             schreiben('kontostaende', s);
             einstellungen = e;
-            zwecke = Array.isArray(e.zwecke) ? e.zwecke : [];
+            const jetzt = new Date();
+            zwecke = zumMonat(e, jetzt.getFullYear() * 12 + jetzt.getMonth()).zwecke;
             zweck.setzeEintraege(zwecke.map((z) => z.name));
             kategorie.setzeEintraege(Array.isArray(e.kategorien) ? e.kategorien : []);
             sms.laden(Array.isArray(e.smsWoerter) ? e.smsWoerter : []);

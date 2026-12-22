@@ -1,10 +1,11 @@
 // Overlay „Abos: wer schuldet was?“ in der Finanz-Auswertung (Wunsch der Person, 22.12.2026).
 // Abos sind feste Ausgaben aus dem Blatt „Einstellungen“, bei denen Personen einen Soll-Betrag haben (auch in anderen Kategorien).
-// Soll: Betrag je Monat, ab dem ersten Monat, in dem jemand für das Abo gezahlt hat, bis zum aktuellen Monat.
+// Soll: der Betrag, der in jedem Monat galt (finanzen-preise.js), ab dem ersten Monat, in dem jemand für das Abo gezahlt hat, bis zum aktuellen Monat.
 // Gezahlt: Einnahmen derselben Kategorie, in deren Zweck das Abo (erstes Wort des Postens) und der Name stehen.
 // Das ist die einzige Stelle, an der die App Schulden aus einzelnen Buchungen rechnet (docs/STAND.md, Abschnitt 4). Nur lesen.
 
 import { el, leeren, euro, MONATE } from '../ui/dom.js';
+import { betragAm, hatBetrag } from './finanzen-preise.js';
 
 const norm = (t) => String(t == null ? '' : t).trim().toLowerCase();
 const rund = (v) => Math.round((Number(v) || 0) * 100) / 100;
@@ -20,26 +21,26 @@ function monatVon(datum) {
 }
 
 // Die festen Ausgaben, an denen sich andere beteiligen (posten aus festePosten)
-export const abosVon = (posten) => posten.filter((p) => !p.einnahme && p.personen.some((x) => Number(x.betrag) > 0));
+export const abosVon = (posten) => posten.filter((p) => !p.einnahme && p.personen.some(hatBetrag));
 
 // Stand je Abo: { name, betrag, eigen, seit, personen: [{ name, soll, faellig, gezahlt, offen }] }. offen < 0 = zu viel gezahlt.
 export function abosRechnen(posten, buchungen, bis) {
     return abosVon(posten).map((p) => {
         const abo = woerter(p.zweck)[0];
-        const beteiligt = p.personen.filter((x) => Number(x.betrag) > 0);
+        const beteiligt = p.personen.filter(hatBetrag);
         const zahlungen = buchungen.filter((b) => Number(b.ein) > 0 && norm(b.kategorie) === p.kategorie)
             .map((b) => ({ ein: Number(b.ein), monat: monatVon(b.datum), worte: woerter(b.zweck) }))
             .filter((b) => b.monat !== null && b.monat <= bis && b.worte.includes(abo));
         const von = beteiligt.map((x) => zahlungen.filter((b) => woerter(x.name).every((t) => b.worte.includes(t))));
         const seit = Math.min(bis, ...von.flat().map((b) => b.monat));
-        let monate = 0;
-        for (let m = seit; m <= bis; m++) if (!Array.isArray(p.monate) || !p.monate.length || p.monate.includes((m % 12) + 1)) monate++;
+        const monate = [];
+        for (let m = seit; m <= bis; m++) if (!Array.isArray(p.monate) || !p.monate.length || p.monate.includes((m % 12) + 1)) monate.push(m);
         return {
             name: p.name, betrag: p.betrag, eigen: rund(Math.max(0, p.betrag - p.zurueck)), seit,
             personen: beteiligt.map((x, i) => {
-                const faellig = rund(Number(x.betrag) * monate);
+                const faellig = rund(monate.reduce((s, m) => s + (Number(betragAm(x, m)) || 0), 0));
                 const gezahlt = rund(von[i].reduce((s, b) => s + b.ein, 0));
-                return { name: x.name, soll: Number(x.betrag), faellig, gezahlt, offen: rund(faellig - gezahlt) };
+                return { name: x.name, soll: Number(betragAm(x, bis)) || 0, faellig, gezahlt, offen: rund(faellig - gezahlt) };
             })
         };
     });
@@ -89,7 +90,7 @@ export function abosDialog(laden) {
                 ])))
             );
         }
-        inhalt.append(el('p', { class: 'leise klein', text: 'Der aktuelle Monat zählt schon mit. Gerechnet wird mit den Beträgen, die heute in den Einstellungen stehen, ab der ersten Zahlung für das Abo. Zahlungen ohne Namen oder ohne das Abo im Zweck fehlen hier.' }));
+        inhalt.append(el('p', { class: 'leise klein', text: 'Der aktuelle Monat zählt schon mit. Gerechnet wird ab der ersten Zahlung für das Abo, mit dem Betrag, der im jeweiligen Monat galt (Einstellungen, „gilt ab“). Zahlungen ohne Namen oder ohne das Abo im Zweck fehlen hier.' }));
     }
 
     async function oeffne(posten, jahr, monat) {
