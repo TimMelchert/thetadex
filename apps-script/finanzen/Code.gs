@@ -262,15 +262,23 @@ function getAnalyseData() {
     .filter(m => m.jahr === tabellenJahr)
     .map(m => ({ monat: m.monat, ausgaben: m.ausgabenGesamt, einnahmen: m.einnahmenGesamt, bilanz: m.bilanz }));
 
-  // Bafög-Daten (Zellen I4, J4, K4)
-  let bafoegData = { zahlung: 0, darlehen: 0, rueckzahlung: 0 };
+  // Bafög-Daten (Zellen I4, J4, K4) und die Zahlungen je Monat (B=Jahr, C=Monat, D=Gesamt, ab Zeile 5, nur mit Betrag)
+  let bafoegData = { zahlung: 0, darlehen: 0, rueckzahlung: 0, monate: [] };
   if (bafoegSheet) {
     const bValues = bafoegSheet.getRange("I4:K4").getValues()[0];
     bafoegData = {
       zahlung: Number(bValues[0]) || 0,
       darlehen: Number(bValues[1]) || 0,
-      rueckzahlung: Number(bValues[2]) || 0
+      rueckzahlung: Number(bValues[2]) || 0,
+      monate: []
     };
+    const bLetzte = bafoegSheet.getLastRow();
+    if (bLetzte >= 5) {
+      bafoegSheet.getRange(5, 2, bLetzte - 4, 3).getValues().forEach(r => {
+        const jahr = Number(r[0]) || 0, monat = String(r[1]).trim(), betrag = Number(r[2]) || 0;
+        if (jahr && monat && betrag > 0) bafoegData.monate.push({ jahr: jahr, monat: monat, betrag: betrag });
+      });
+    }
   }
 
   // Oberste Ebene = aktueller Monat (wie bisher), dazu alle Monate, Rückzahlungen und bezahlte Zwecke (Fixkosten)

@@ -704,6 +704,10 @@ input[type="date"] { cursor: pointer; }
 
 /* Bafög: drei gleich breite Kacheln über die ganze Breite */
 .finanz-konten.finanz-bafoeg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.finanz-bafoeg + div { margin-top: 8px; }
+.finanz-bafoeg + div > .finanz-aufklapp { margin-top: 0; border-top: 1px solid var(--linie); }
+.finanz-bafoeg + div > .finanz-aufklapp > summary { margin: 0; font-size: 0.95rem; }
+.finanz-bafoeg + div .finanz-haken { margin: 0 0 10px; }
 
 /* Knopf in der Bereichsfarbe (Tracking „Speichern“) */
 .knopf.knopf-bereich { background: var(--bereich); color: var(--schrift-auf-farbe); }

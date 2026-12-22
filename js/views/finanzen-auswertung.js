@@ -117,6 +117,7 @@ export function auswertung(box, einstellungen) {
     const tabelle = el('tbody');
     const tabelleFuss = el('tfoot');
     const bafoeg = el('dl', { class: 'finanz-konten finanz-bafoeg' });
+    const bafoegMonate = el('div');
     const vergleichTitel = el('figcaption', { text: 'Vergleich' });
     const vergleichBox = el('div', { class: 'finanz-tabelle-box' });
     const vorjahrCanvas = el('canvas', { attrs: { 'aria-label': 'Ausgaben je Kategorie gegen Vorjahr', role: 'img' } });
@@ -173,7 +174,7 @@ export function auswertung(box, einstellungen) {
             tabelle,
             tabelleFuss
         ])]),
-        el('details', { class: 'karte finanz-aufklapp', attrs: { open: true } }, [el('summary', { text: 'Bafög' }), bafoeg]),
+        el('details', { class: 'karte finanz-aufklapp', attrs: { open: true } }, [el('summary', { text: 'Bafög' }), bafoeg, bafoegMonate]),
         el('button', { class: 'knopf knopf-zweit finanz-neu', text: 'Neu laden', attrs: { type: 'button' }, on: { click: () => laden(true) } }),
         status
     );
@@ -674,6 +675,25 @@ export function auswertung(box, einstellungen) {
         zeigeFazit(fazitBox, w, info, einstellungen(), daten);
     }
 
+    // Alle ausgezahlten Monate, je Jahr zum Aufklappen, das neueste Jahr oben und offen
+    function zeigeBafoegMonate(liste) {
+        leeren(bafoegMonate);
+        if (!Array.isArray(liste)) {
+            bafoegMonate.append(el('p', { class: 'leise klein', text: 'Für die einzelnen Monate bitte die neue Code.gs im Finanz-Skript bereitstellen (Neue Version).' }));
+            return;
+        }
+        const jahre = [...new Set(liste.map((m) => m.jahr))].sort((a, b) => b - a);
+        jahre.forEach((jahr, i) => {
+            const monate = liste.filter((m) => m.jahr === jahr).sort((a, b) => monatNr(b.monat) - monatNr(a.monat));
+            bafoegMonate.append(el('details', { class: 'finanz-aufklapp', attrs: i === 0 ? { open: true } : {} }, [
+                el('summary', { text: jahr + ': ' + euro(monate.reduce((s, m) => s + m.betrag, 0)) }),
+                el('ul', { class: 'finanz-haken' }, monate.map((m) => el('li', {}, [
+                    el('span', { text: m.monat }), el('span', { class: 'finanz-haken-betrag', text: euro(m.betrag) })
+                ])))
+            ]));
+        });
+    }
+
     function zeige() {
         const w = werte();
         bilanzTitel.textContent = w.istJahr ? 'Jahresbilanz' : 'Monatsbilanz';
@@ -697,6 +717,7 @@ export function auswertung(box, einstellungen) {
         [['Gesamt erhalten', b.zahlung], ['Darlehen', b.darlehen], ['Rückzahlung', b.rueckzahlung]].forEach(([t, v]) => {
             bafoeg.append(el('div', {}, [el('dt', { text: t }), el('dd', { text: euro(v) })]));
         });
+        zeigeBafoegMonate(b.monate);
 
         status.textContent = (daten.fehlendeSpalten && daten.fehlendeSpalten.length)
             ? 'Hinweis: Diese Spalten fehlen in „Analyse Monate“, Zeile 7: ' + daten.fehlendeSpalten.join(', ')
