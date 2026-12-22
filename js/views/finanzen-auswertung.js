@@ -1,4 +1,4 @@
-// Finanzen → Auswertung: Monats- oder Jahresbilanz mit Einnahmen und Ausgaben, Vergleich (Vormonat, Durchschnitt, Vorjahr), Ringe für Ausgaben und Einnahmen,
+// Finanzen → Auswertung: Monats- oder Jahresbilanz mit Fazit (finanzen-fazit.js), Vergleich (Vormonat, Durchschnitt, Vorjahr), Ringe für Ausgaben und Einnahmen,
 // Säulen nach Rückzahlungen, Kategorien gegen Vorjahr, Budget-Balken mit festen Ausgaben und Einnahmen, Netto-Kacheln,
 // größte Ausgaben und letzte Buchungen (Aktion „buchungen“, nur bei Bedarf geladen), Vermögensverlauf, mit Haken für Rückzahlungen,
 // Jahresverlauf (Säulen und Linie), Jahrestabelle mit Summe, Durchschnitt, Budget und Sparquote, Bafög (aufgeklappt, zum Zuklappen).
@@ -7,6 +7,7 @@
 
 import { el, leeren, euro, MONATE } from '../ui/dom.js';
 import { api } from '../api.js';
+import { zeigeFazit } from './finanzen-fazit.js';
 
 // Farben der Diagramme, in Hell und Dunkel gut zu unterscheiden
 const FARBEN = ['#E07A5F', '#8DB580', '#E2A23B', '#B5838D', '#7FA7A0', '#C9784A', '#D4B483', '#6D9DC5', '#A5668B',
@@ -92,8 +93,7 @@ export function auswertung(box, einstellungen) {
     const monatWahl = el('select', { attrs: { id: 'finanz-monat', 'aria-label': 'Monat wählen' }, on: { change: () => { wahl = monatWahl.value; zeige(); } } });
     const bilanzTitel = el('span', { class: 'leise' });
     const bilanzWert = el('span', { class: 'finanz-gesamt-wert' });
-    const kopfEin = el('dd');
-    const kopfAus = el('dd');
+    const fazitBox = el('div', { class: 'finanz-fazit' });
     const fixBox = el('div');  // feste Ausgaben und feste Einnahmen, je zum Aufklappen
     const ringAus = el('canvas', { attrs: { 'aria-label': 'Ausgaben nach Kategorie', role: 'img' } });
     const ringEin = el('canvas', { attrs: { 'aria-label': 'Einnahmen nach Kategorie', role: 'img' } });
@@ -138,10 +138,7 @@ export function auswertung(box, einstellungen) {
         el('div', { class: 'karte finanz-staende' }, [
             el('div', { class: 'finanz-monat-zeile finanz-monat-oben' }, [monatWahl]),
             el('p', { class: 'finanz-gesamt' }, [bilanzWert, bilanzTitel]),
-            el('dl', { class: 'finanz-konten finanz-kopfzahlen' }, [
-                el('div', {}, [el('dt', { text: 'Eingenommen' }), kopfEin]),
-                el('div', {}, [el('dt', { text: 'Ausgegeben' }), kopfAus])
-            ])
+            fazitBox
         ]),
         el('figure', { class: 'karte finanz-ring' }, [vergleichTitel, vergleichBox]),
         el('div', { class: 'finanz-ringe' }, [
@@ -604,14 +601,32 @@ export function auswertung(box, einstellungen) {
         saeulenHinweis.textContent = 'Ausgaben nach Rückzahlungen. Zusammen ergeben sie „verbraucht“ beim Budget.';
     }
 
+    // Was das Fazit außer den Summen braucht: Stand, Monate davor, letzte volle Monate
+    function fazitInfo(w) {
+        const monate = (daten.monate || []).filter(hatDaten);
+        const jetzt = (daten.monate || []).find(istAktuell);
+        const jetztIndex = jetzt ? zeitIndex(jetzt) : Infinity;
+        const buendel = (liste) => (liste.length ? { w: jahresSumme(liste, 0), anzahl: liste.length } : null);
+        const aktuell = w.istJahr ? Number(w.jahr) === Number(daten.jahr) : istAktuell(w);
+        const verlauf = (daten.vermoegen && Array.isArray(daten.vermoegen.verlauf) ? daten.vermoegen.verlauf : [])
+            .filter((p) => p.jahr === Number(w.jahr) && (w.istJahr || p.monat === monatNr(w.monat)));
+        return {
+            zeit: w.istJahr ? String(w.jahr) : w.monat + ' ' + w.jahr,
+            aktuell,
+            stand: verlauf.length ? verlauf[verlauf.length - 1].wert : null,
+            davor: w.istJahr ? null : buendel(monate.filter((m) => zeitIndex(m) < zeitIndex(w) && zeitIndex(m) >= zeitIndex(w) - 12)),
+            letzte: buendel(monate.filter((m) => zeitIndex(m) < jetztIndex && zeitIndex(m) >= jetztIndex - 3)),
+            monate: monate.filter((m) => m.jahr === Number(w.jahr))
+        };
+    }
+
     function zeige() {
         const w = werte();
         bilanzTitel.textContent = w.istJahr ? 'Jahresbilanz' : 'Monatsbilanz';
         bilanzWert.textContent = euro(w.bilanz);
         bilanzWert.classList.toggle('finanz-plus', plusMinus(Number(w.bilanz)) === 'finanz-plus');
         bilanzWert.classList.toggle('finanz-minus', plusMinus(Number(w.bilanz)) === 'finanz-minus');
-        kopfEin.textContent = euro(w.einnahmenGesamt);
-        kopfAus.textContent = euro(Math.abs(Number(w.ausgabenGesamt) || 0));
+        zeigeFazit(fazitBox, w, fazitInfo(w));
 
         // Budget: verbraucht = Ausgaben nach Rückzahlungen (Spalte „Monatsnetto“), nicht Einnahmen minus Ausgaben
         const netto = Number(w.nettoGesamt) || 0;

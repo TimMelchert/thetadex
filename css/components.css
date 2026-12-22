@@ -662,7 +662,12 @@ input[type="date"] { cursor: pointer; }
 .finanz-tabelle tfoot tr:first-child th, .finanz-tabelle tfoot tr:first-child td { border-top: 2px solid var(--schrift-leise); }
 .finanz-aufklapp { margin-top: var(--abstand); }
 .finanz-vergleich th, .finanz-vergleich td { padding: 8px 3px; }
-.finanz-konten.finanz-kopfzahlen { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
+.finanz-fazit-satz { margin: 0 0 12px; font-size: 1.05rem; font-weight: 600; }
+.finanz-fazit-tabellen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.finanz-fazit-tabelle th:first-child { white-space: normal; overflow-wrap: anywhere; }
+.finanz-fazit-titel { margin: 16px 0 6px; font-size: 1rem; }
+.finanz-fazit-punkte { margin: 0 0 12px; padding-left: 1.2em; }
+.finanz-fazit-punkte li { margin: 4px 0; }
 .finanz-budget-rest { margin: 6px 0 0; }
 .finanz-fix { margin-top: 8px; }
 .finanz-fix > summary { font-size: 0.95rem; font-weight: 600; }
@@ -679,6 +684,7 @@ input[type="date"] { cursor: pointer; }
 
 @media (min-width: 768px) {
     .finanz-ringe { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .finanz-fazit-tabellen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .finanz-netto { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
