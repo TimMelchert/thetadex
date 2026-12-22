@@ -633,9 +633,18 @@ input[type="date"] { cursor: pointer; }
 .finanz-diagramm { position: relative; height: 280px; }
 .finanz-diagramm-breit { height: 260px; }
 .finanz-budget-kopf { display: flex; justify-content: space-between; font-weight: 600; margin: 0 0 6px; }
-.finanz-budget { height: 14px; border-radius: 7px; background: var(--hintergrund); overflow: hidden; }
-.finanz-budget-fuell { height: 100%; width: 0; background: var(--knopf-gruen); }
-.finanz-budget-fuell.warnung { background: var(--knopf-rot); }
+/* Monatsbudget: Fixkosten blau (offen blass, bezahlt kräftig), übrige Ausgaben grün, über dem Budget rot */
+.finanz-budget { display: flex; height: 18px; border-radius: 9px; background: var(--hintergrund); overflow: hidden; }
+.finanz-budget-teil { flex: 0 0 auto; height: 100%; }
+.finanz-budget-teil.fix, .finanz-budget-punkt.fix { background: var(--zelle-blau); }
+.finanz-budget-teil.fix-offen, .finanz-budget-punkt.fix-offen { background: var(--zelle-blau); opacity: 0.35; }
+.finanz-budget-teil.uebrige, .finanz-budget-punkt.uebrige { background: var(--zelle-gruen); }
+.finanz-budget-teil.drueber { background: var(--knopf-rot); }
+.finanz-budget-frei { font-size: 1.05rem; font-weight: 600; color: var(--schrift); }
+.finanz-budget-legende { list-style: none; margin: 8px 0 0; padding: 0; font-size: 0.85rem; }
+.finanz-budget-legende:empty { display: none; }
+.finanz-budget-legende li { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.finanz-budget-punkt { flex: 0 0 14px; height: 14px; border-radius: 4px; }
 .finanz-netto { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: var(--abstand); }
 .finanz-kachel { padding: 10px; border-radius: var(--rund); background: var(--kachel); border-top: 4px solid var(--linie); }
 .finanz-kachel.erledigt { border-top-color: var(--knopf-gruen); }

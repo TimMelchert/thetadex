@@ -65,7 +65,7 @@ export function festePosten(e, daten) {
         const zuschuss = !nurEin && nieAus && zurueck >= Number(z.betrag);
         return {
             name: zuschuss && personen.length === 1 ? personen[0].zweck : z.name,
-            zweck: z.name, kategorie: kat, betrag: Number(z.betrag), monate: z.monate, einnahme: nurEin || zuschuss, zuschuss, personen,
+            zweck: z.name, kategorie: kat, betrag: Number(z.betrag), monate: z.monate, einnahme: nurEin || zuschuss, zuschuss, personen, zurueck,
             // Im Schnitt pro Monat, bei Fixkosten nur der eigene Anteil
             proMonat: (nurEin || zuschuss ? Number(z.betrag) : Math.max(0, Number(z.betrag) - zurueck))
                 * (Array.isArray(z.monate) && z.monate.length ? z.monate.length / 12 : 1)
@@ -96,6 +96,42 @@ function freieAusgaben(buendel, posten, daten) {
     }).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
 }
 
+// Was für eine Fixkosten-Position im Monat abgegangen ist. Mit den Buchungen des Monats zählt auch „<Posten> …“
+// (zum Beispiel „<Posten> (PayPal)“), ohne sie nur der genau gleiche Zweck aus dem Skript.
+export function fixGebucht(p, daten, schluessel, buchungen) {
+    if (!buchungen) return Number(((daten.zweckAusgaben || {})[schluessel] || {})[norm(p.zweck)]) || 0;
+    const name = norm(p.zweck);
+    return rund(buchungen.filter((b) => norm(b.kategorie) === p.kategorie && (norm(b.zweck) === name || norm(b.zweck).startsWith(name + ' ')))
+        .reduce((s, b) => s + (Number(b.aus) || 0), 0));
+}
+
+// Das Monatsbudget in Teilen: Fixkosten bezahlt und offen (eigener Anteil), übrige Ausgaben, was noch frei ist.
+// Offene Fixkosten gibt es nur im aktuellen Monat, weil die Posten den heutigen Stand zeigen.
+export function budgetTeile(w, posten, daten, schluessel, buchungen, aktuell) {
+    const monatNr = Number(schluessel.split('-')[1]);
+    const abzug = new Map();  // Kategorie -> Anteil der bezahlten Fixkosten, minus gebuchter Zuschuss
+    let bezahlt = 0, offen = 0;
+    for (const p of posten) {
+        if (p.zuschuss) abzug.set(p.kategorie, (abzug.get(p.kategorie) || 0) - zuschussGebucht(p, daten, schluessel));
+        if (p.einnahme) continue;
+        const ist = fixGebucht(p, daten, schluessel, buchungen);
+        const anteil = Math.max(0, (ist > 0 ? ist : p.betrag) - p.zurueck);
+        if (ist > 0) {
+            bezahlt += anteil;
+            abzug.set(p.kategorie, (abzug.get(p.kategorie) || 0) + anteil);
+        } else if (aktuell && (!Array.isArray(p.monate) || !p.monate.length || p.monate.includes(monatNr))) offen += anteil;
+    }
+    const k = w.kategorien || {};
+    const namen = new Set([...Object.keys(k.aus || {}), ...Object.keys(k.ein || {})]);
+    const uebrige = [...namen].reduce((s, n) => s + Math.max(0,
+        (Number((k.aus || {})[n]) || 0) - (Number((k.ein || {})[n]) || 0) - (abzug.get(norm(n)) || 0)), 0);
+    const budget = Number(w.budgetMonat) || 0;
+    const teile = { bezahlt: rund(bezahlt), offen: rund(offen), uebrige: rund(uebrige), budget };
+    teile.zusammen = rund(teile.bezahlt + teile.offen + teile.uebrige);
+    teile.frei = rund(budget - teile.zusammen);
+    return teile;
+}
+
 const liste = (punkte) => el('ul', { class: 'finanz-fazit-punkte' }, punkte.map((t) => el('li', { text: t })));
 const titel = (text) => el('h3', { class: 'finanz-fazit-titel', text });
 
@@ -118,10 +154,13 @@ function zeigePlan(box, w, info, posten, daten) {
             ? 'In einem normalen Monat bleiben dir etwa ' + ganz(uebrig) + ' übrig.'
             : 'In einem normalen Monat fehlen dir etwa ' + ganz(-uebrig) + '.' }));
     } else {
-        const offen = rund(leben - summe(freieAusgaben({ w, anzahl: 1, schluessel: [info.schluessel] }, posten, daten)));
+        // Mit einem Budget, das mindestens die Fixkosten deckt, zählt das Budget (gleiche Zahl wie am Balken), sonst die festen Einnahmen
+        const t = info.budget;
+        const mitBudget = t.budget > t.bezahlt + t.offen;
+        const offen = mitBudget ? t.frei : rund(ein - t.zusammen);
         box.append(el('p', { class: 'finanz-fazit-satz', text: offen >= 0
-            ? 'Im ' + w.monat + ' kannst du noch ' + ganz(offen) + ' ausgeben, ohne ins Minus zu kommen.'
-            : 'Im ' + w.monat + ' hast du ' + ganz(-offen) + ' mehr ausgegeben, als nach den Fixkosten übrig ist.' }));
+            ? 'Im ' + w.monat + ' kannst du noch ' + ganz(offen) + ' ausgeben' + (mitBudget ? ', dann bleibst du in deinem Budget von ' + ganz(t.budget) + '.' : ', ohne ins Minus zu kommen.')
+            : 'Im ' + w.monat + ' hast du ' + ganz(-offen) + ' mehr ausgegeben, als ' + (mitBudget ? 'dein Budget von ' + ganz(t.budget) + ' erlaubt.' : 'nach den Fixkosten übrig ist.') }));
     }
 
     const wort = info.letzte.anzahl > 1 ? 'Ø letzte ' + info.letzte.anzahl + ' volle Monate' : 'letzter voller Monat';
@@ -153,7 +192,7 @@ function zeigePlan(box, w, info, posten, daten) {
 // info: { aktuell, schluessel, stand, davor, letzte, vorher, monate }
 //   aktuell: aktueller Monat oder aktuelles Jahr (läuft noch); schluessel: „2026-12“ beim Monat; stand: Vermögen heute, null = unbekannt
 //   davor: Monate vor dem gewählten; letzte: letzte volle Monate; vorher: die Monate vor diesen (je { w, anzahl, schluessel })
-//   monate: Monate des gewählten Jahres
+//   monate: Monate des gewählten Jahres; budget: Ergebnis von budgetTeile (nur beim Monat)
 export function zeigeFazit(box, w, info, einst, daten) {
     leeren(box);
     const v = verrechne(w.kategorien);

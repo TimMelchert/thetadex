@@ -7,7 +7,7 @@
 
 import { el, leeren, euro, MONATE } from '../ui/dom.js';
 import { api } from '../api.js';
-import { zeigeFazit, festePosten, zuschussGebucht } from './finanzen-fazit.js';
+import { zeigeFazit, festePosten, zuschussGebucht, fixGebucht, budgetTeile } from './finanzen-fazit.js';
 
 // Farben der Diagramme, in Hell und Dunkel gut zu unterscheiden
 const FARBEN = ['#E07A5F', '#8DB580', '#E2A23B', '#B5838D', '#7FA7A0', '#C9784A', '#D4B483', '#6D9DC5', '#A5668B',
@@ -103,7 +103,8 @@ export function auswertung(box, einstellungen) {
     const saeulenHinweis = el('p', { class: 'leise klein' });
     const budgetText = el('span');
     const budgetTitel = el('span');
-    const budgetFuell = el('div', { class: 'finanz-budget-fuell' });
+    const budgetBalken = el('div', { class: 'finanz-budget', attrs: { 'aria-hidden': 'true' } });
+    const budgetLegende = el('ul', { class: 'finanz-budget-legende' });
     const budgetRest = el('p', { class: 'leise klein finanz-budget-rest' });
     const kacheln = el('div', { class: 'finanz-netto' });
     const groessteTitel = el('figcaption', { text: 'Größte Ausgaben' });
@@ -157,8 +158,9 @@ export function auswertung(box, einstellungen) {
         vorjahrFigur,
         el('div', { class: 'karte' }, [
             el('p', { class: 'finanz-budget-kopf' }, [budgetTitel, budgetText]),
-            el('div', { class: 'finanz-budget' }, [budgetFuell]),
+            budgetBalken,
             budgetRest,
+            budgetLegende,
             fixBox
         ]),
         kacheln,
@@ -428,7 +430,8 @@ export function auswertung(box, einstellungen) {
         const gruppe = (titel, wort, alle, quelle) => {
             const liste = alle.filter((z) => faellig(z) > 0);
             if (!liste.length) return;
-            const zeilen = liste.map((z) => ({ name: z.name, soll: Number(z.betrag) * faellig(z), ist: summe(quelle, z.zweck)
+            const zeilen = liste.map((z) => ({ name: z.name, soll: Number(z.betrag) * faellig(z), ist: (!w.istJahr && !z.einnahme
+                ? fixGebucht(z, daten, w.jahr + '-' + monatNr(w.monat), buchCache['M|' + w.jahr + '|' + MONATE[monatNr(w.monat) - 1]]) : summe(quelle, z.zweck))
                 + (z.zuschuss ? monate.reduce((s, m) => s + zuschussGebucht(z, daten, m.jahr + '-' + monatNr(m.monat)), 0) : 0) }));
             const summeIst = zeilen.reduce((s, z) => s + z.ist, 0);
             const summeSoll = zeilen.reduce((s, z) => s + z.soll, 0);
@@ -461,7 +464,8 @@ export function auswertung(box, einstellungen) {
         alleZeigen = false;
         letzteFigur.hidden = buchIstJahr;
         groessteTitel.textContent = buchIstJahr ? 'Größte Ausgaben im Jahr' : 'Größte Ausgaben im Monat';
-        if (!buchCache[key]) {
+        const neu = !buchCache[key];
+        if (neu) {
             leeren(groessteListe);
             leeren(letzteListe);
             alleKnopf.hidden = true;
@@ -480,6 +484,7 @@ export function auswertung(box, einstellungen) {
         }
         if (buchSchluessel !== key) return;
         buchListe = buchCache[key];
+        if (neu && !buchIstJahr) zeigeBudget(w);  // mit den Buchungen stimmt „bezahlt“ genauer
         zeigeBuchungenListe();
     }
 
@@ -596,7 +601,7 @@ export function auswertung(box, einstellungen) {
                 scales: { x: { ticks: { font: { size: 10 }, maxRotation: 60 }, grid: { display: false } }, y: { beginAtZero: true } }
             }
         });
-        saeulenHinweis.textContent = 'Ausgaben nach Rückzahlungen. Zusammen ergeben sie „verbraucht“ beim Budget.';
+        saeulenHinweis.textContent = 'Ausgaben nach Rückzahlungen.';
     }
 
     // Was das Fazit außer den Summen braucht: Stand, Monate davor, letzte volle Monate
@@ -620,6 +625,55 @@ export function auswertung(box, einstellungen) {
         };
     }
 
+    // Balken aus Teilen: [Klasse, Betrag]. Die Breite richtet sich nach dem Budget oder, wenn mehr ausgegeben ist, nach allem zusammen.
+    function zeigeBalken(teile, breite) {
+        leeren(budgetBalken);
+        for (const [klasse, betrag] of teile) {
+            if (!(betrag > 0) || !(breite > 0)) continue;
+            const teil = el('div', { class: 'finanz-budget-teil ' + klasse });
+            teil.style.width = Math.min(100, (betrag / breite) * 100) + '%';
+            budgetBalken.append(teil);
+        }
+    }
+
+    // Budget, Fixkosten und Fazit hängen an denselben Teilen. Sind die Buchungen des Monats geladen, wird alles noch einmal gezeigt.
+    function zeigeBudget(w) {
+        const budget = Number(w.budgetMonat) || 0;
+        const info = fazitInfo(w);
+        leeren(budgetLegende);
+        budgetRest.classList.remove('finanz-budget-frei');
+        budgetTitel.textContent = w.istJahr ? 'Budget (Summe Jahr)' : 'Monatsbudget';
+        if (w.istJahr) {
+            // Jahr: verbraucht = Ausgaben nach Rückzahlungen (Spalte „Monatsnetto“), nicht Einnahmen minus Ausgaben
+            const netto = Number(w.nettoGesamt) || 0;
+            zeigeBalken([['uebrige', Math.min(netto, budget)], ['drueber', netto - budget]], Math.max(budget, netto));
+            budgetText.textContent = budget > 0 ? euro(netto) + ' von ' + euro(budget) : euro(netto) + ' verbraucht';
+            budgetRest.textContent = budget > 0
+                ? (budget >= netto ? euro(budget - netto) + ' übrig' : euro(netto - budget) + ' über dem Budget')
+                : 'Kein Budget eingetragen (Spalte „Budget-Monat“).';
+        } else {
+            const t = budgetTeile(w, festePosten(einstellungen(), daten), daten, info.schluessel, buchCache['M|' + w.jahr + '|' + MONATE[monatNr(w.monat) - 1]], info.aktuell);
+            info.budget = t;
+            const drueber = budget > 0 ? Math.max(0, -t.frei) : 0;
+            const fix = t.bezahlt + t.offen;
+            zeigeBalken([['fix', t.bezahlt], ['fix-offen', t.offen], ['uebrige', Math.max(0, t.uebrige - drueber)], ['drueber', Math.min(drueber, t.uebrige)]],
+                Math.max(budget, t.zusammen));
+            budgetText.textContent = budget > 0 ? euro(t.zusammen) + ' von ' + euro(budget) : euro(t.zusammen) + ' verbraucht';
+            budgetRest.classList.add('finanz-budget-frei');
+            budgetRest.textContent = !(budget > 0) ? 'Kein Budget eingetragen (Spalte „Budget-Monat“).'
+                : t.frei < 0 ? euro(-t.frei) + ' über dem Budget' + (budget < fix ? ' (schon die Fixkosten sind höher als das Budget)' : '')
+                    : info.aktuell ? 'Noch ' + euro(t.frei) + ' frei für Essen und Co.' : euro(t.frei) + ' übrig geblieben';
+            [['fix', 'Fixkosten bezahlt (dein Anteil)', t.bezahlt], ['fix-offen', 'Fixkosten noch offen (dein Anteil)', t.offen], ['uebrige', 'Übrige Ausgaben (Essen und Co.)', t.uebrige]]
+                .filter(([k, , v]) => v > 0 || k === 'uebrige')
+                .forEach(([k, name, v]) => budgetLegende.append(el('li', {}, [
+                    el('span', { class: 'finanz-budget-punkt ' + k, attrs: { 'aria-hidden': 'true' } }), el('span', { text: name }),
+                    el('span', { class: 'finanz-haken-betrag', text: euro(v) })
+                ])));
+        }
+        zeigeFixkosten(w);
+        zeigeFazit(fazitBox, w, info, einstellungen(), daten);
+    }
+
     function zeige() {
         const w = werte();
         bilanzTitel.textContent = w.istJahr ? 'Jahresbilanz' : 'Monatsbilanz';
@@ -628,24 +682,8 @@ export function auswertung(box, einstellungen) {
         bilanzWert.classList.toggle('finanz-minus', plusMinus(Number(w.bilanz)) === 'finanz-minus');
         kopfEin.textContent = euro(w.einnahmenGesamt);
         kopfAus.textContent = euro(Math.abs(Number(w.ausgabenGesamt) || 0));
-        zeigeFazit(fazitBox, w, fazitInfo(w), einstellungen(), daten);
 
-        // Budget: verbraucht = Ausgaben nach Rückzahlungen (Spalte „Monatsnetto“), nicht Einnahmen minus Ausgaben
-        const netto = Number(w.nettoGesamt) || 0;
-        const budget = Number(w.budgetMonat) || 0;
-        const prozent = budget > 0 ? Math.min((netto / budget) * 100, 100) : 0;
-        budgetFuell.style.width = Math.max(0, prozent) + '%';
-        budgetFuell.classList.toggle('warnung', prozent >= 80);
-        budgetTitel.textContent = w.istJahr ? 'Budget (Summe Jahr)' : 'Monatsbudget';
-        if (budget > 0) {
-            budgetText.textContent = euro(netto) + ' von ' + euro(budget);
-            const rest = Math.round((budget - netto) * 100) / 100;
-            budgetRest.textContent = rest >= 0 ? euro(rest) + ' übrig' : euro(-rest) + ' über dem Budget';
-        } else {
-            budgetText.textContent = euro(netto) + ' verbraucht';
-            budgetRest.textContent = 'Kein Budget eingetragen (Spalte „Budget-Monat“).';
-        }
-        zeigeFixkosten(w);
+        zeigeBudget(w);
 
         zeigeKacheln(w);
         zeigeBuchungen(w);
