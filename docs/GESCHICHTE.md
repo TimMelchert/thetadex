@@ -454,3 +454,4 @@ Prüfung gegen die Grundsätze (1.2):
 - **1.13.45** Finanzen (Wunsch der Person, 22.12.2026): Der Balken beim Monatsbudget zeigt Fixkosten (offen blass, bezahlt kräftig), übrige Ausgaben und den freien Rest. Fixkosten gelten auch als bezahlt, wenn hinter dem Posten noch etwas steht.
 - **1.13.46** Finanzen (Wunsch der Person, 22.12.2026): Unter den Bafög-Kacheln stehen alle ausgezahlten Monate, je Jahr zum Aufklappen. Das Finanz-Skript liefert sie aus dem Blatt `Bafoeg`.
 - **1.13.47** Finanzen (Wunsch der Person, 22.12.2026): Das Monatsbudget steht direkt unter der Bilanz, darunter die Kacheln mit Rückzahlungen. Listen mit Balken ersetzen die Ringe, vier Kacheln zeigen die größten Kategorien gegen den Durchschnitt, der Jahresverlauf hat eine Lesehilfe.
+- **1.13.48** Finanzen: Das Skript zählt schon eingetragene Bafög-Beträge für spätere Monate noch nicht als erhalten.

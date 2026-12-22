@@ -262,7 +262,8 @@ function getAnalyseData() {
     .filter(m => m.jahr === tabellenJahr)
     .map(m => ({ monat: m.monat, ausgaben: m.ausgabenGesamt, einnahmen: m.einnahmenGesamt, bilanz: m.bilanz }));
 
-  // Bafög-Daten (Zellen I4, J4, K4) und die Zahlungen je Monat (B=Jahr, C=Monat, D=Gesamt, ab Zeile 5, nur mit Betrag)
+  // Bafög-Daten (Zellen I4, J4, K4) und die Zahlungen je Monat (B=Jahr, C=Monat, D=Gesamt, F=Darlehen, ab Zeile 5, nur mit Betrag).
+  // Schon eingetragene Beträge für spätere Monate zählen noch nicht als erhalten und werden abgezogen.
   let bafoegData = { zahlung: 0, darlehen: 0, rueckzahlung: 0, monate: [] };
   if (bafoegSheet) {
     const bValues = bafoegSheet.getRange("I4:K4").getValues()[0];
@@ -274,9 +275,17 @@ function getAnalyseData() {
     };
     const bLetzte = bafoegSheet.getLastRow();
     if (bLetzte >= 5) {
-      bafoegSheet.getRange(5, 2, bLetzte - 4, 3).getValues().forEach(r => {
+      const heuteMonat = new Date().getFullYear() * 12 + new Date().getMonth();
+      bafoegSheet.getRange(5, 2, bLetzte - 4, 5).getValues().forEach(r => {
         const jahr = Number(r[0]) || 0, monat = String(r[1]).trim(), betrag = Number(r[2]) || 0;
-        if (jahr && monat && betrag > 0) bafoegData.monate.push({ jahr: jahr, monat: monat, betrag: betrag });
+        const nr = MONATE_.indexOf(monat);
+        if (!jahr || nr === -1 || !(betrag > 0)) return;
+        if (jahr * 12 + nr > heuteMonat) {
+          bafoegData.zahlung -= betrag;
+          bafoegData.darlehen -= Number(r[4]) || 0;
+        } else {
+          bafoegData.monate.push({ jahr: jahr, monat: monat, betrag: betrag });
+        }
       });
     }
   }
