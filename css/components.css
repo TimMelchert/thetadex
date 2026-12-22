@@ -648,6 +648,15 @@ input[type="date"] { cursor: pointer; }
 .finanz-netto { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: var(--abstand); }
 .finanz-kachel { padding: 10px; border-radius: var(--rund); background: var(--kachel); border-top: 4px solid var(--linie); }
 .finanz-kachel.erledigt { border-top-color: var(--knopf-gruen); }
+.finanz-kachel-offen { display: flex; flex-direction: column; cursor: pointer; }
+.finanz-kachel-knopf { min-height: 44px; margin-top: auto; padding: 8px 0 0; border: 0; background: none; color: var(--schrift); font: inherit; font-size: 0.85rem; text-align: left; text-decoration: underline; cursor: pointer; }
+.finanz-abo-titel { margin: 18px 0 0; }
+.finanz-abo-titel + p { margin: 2px 0 6px; }
+.besitz-dialog .finanz-haken-betrag.finanz-minus { color: var(--minus-schrift); font-weight: 600; }
+.besitz-dialog .finanz-haken-betrag.finanz-plus { color: var(--plus-schrift); }
+.finanz-abo-liste { list-style: none; margin: 0 0 8px; padding: 0; }
+.finanz-abo-liste li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 6px 0; border-top: 1px solid var(--linie); }
+.finanz-abo-liste li > :last-child { grid-column: 1 / -1; }
 .finanz-kachel.mehr { border-top-color: var(--knopf-rot); }
 .finanz-kachel-text { margin: 2px 0 0; }
 /* Ausgaben und Einnahmen: Name, Betrag und Anteil, darunter ein Balken */

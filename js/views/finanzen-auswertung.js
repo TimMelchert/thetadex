@@ -9,6 +9,7 @@
 import { el, leeren, euro, MONATE } from '../ui/dom.js';
 import { api } from '../api.js';
 import { zeigeFazit, festePosten, zuschussGebucht, fixGebucht, budgetTeile, verrechne } from './finanzen-fazit.js';
+import { abosDialog, abosVon } from './finanzen-abos.js';
 
 // Farben der Diagramme, in Hell und Dunkel gut zu unterscheiden
 const FARBEN = ['#E07A5F', '#8DB580', '#E2A23B', '#B5838D', '#7FA7A0', '#C9784A', '#D4B483', '#6D9DC5', '#A5668B',
@@ -139,8 +140,20 @@ export function auswertung(box, einstellungen) {
         el('figcaption', { text: 'Verlauf im Jahr' }), el('div', { class: 'finanz-diagramm finanz-diagramm-breit' }, [jahrCanvas]), jahrHinweis
     ]);
 
+    // Overlay „Abos: wer schuldet was?“: öffnet sich über die Kacheln mit Rückzahlungen
+    const abos = abosDialog(async (jahr) => {
+        const key = 'J|' + jahr;
+        if (!buchCache[key]) {
+            const antwort = await api('finanzen', 'buchungen', { jahr });
+            buchCache[key] = Array.isArray(antwort.buchungen) ? antwort.buchungen : [];
+        }
+        return buchCache[key];
+    });
+    const oeffneAbos = () => abos.oeffne(festePosten(einstellungen(), daten), Number(daten.jahr), monatNr(daten.monat));
+
     leeren(box);
     box.append(
+        abos.dialog,
         el('div', { class: 'karte finanz-staende' }, [
             el('div', { class: 'finanz-monat-zeile finanz-monat-oben' }, [monatWahl]),
             el('p', { class: 'finanz-gesamt' }, [bilanzWert, bilanzTitel]),
@@ -529,11 +542,20 @@ export function auswertung(box, einstellungen) {
         const e = einstellungen() || {};
         const rueck = Array.isArray(e.rueckzahlungen) ? e.rueckzahlungen : [];
         const monatsDaten = (daten.rueckzahlungen || {})[w.jahr + '-' + monatNr(w.monat)] || {};
+        const mitAbo = new Set(abosVon(festePosten(e, daten)).map((p) => p.kategorie));
+        // Kachel mit Abo: ein Tippen irgendwo öffnet das Overlay, der Knopf macht es auch mit der Tastatur erreichbar
+        const zeigeKachel = (name, betrag, inhalt, klasse) => {
+            const hatAbo = mitAbo.has(norm(name));
+            const k = kachel(name, betrag, hatAbo ? [...inhalt, el('button', { class: 'finanz-kachel-knopf', text: 'Wer schuldet was?', attrs: { type: 'button' } })] : inhalt,
+                [klasse, hatAbo ? 'finanz-kachel-offen' : ''].filter(Boolean).join(' '));
+            if (hatAbo) k.addEventListener('click', oeffneAbos);
+            kacheln.append(k);
+        };
         for (const [name, netto] of Object.entries((w.kategorien || {}).netto || {})) {
             const alleHier = rueck.filter((p) => norm(p.kategorie) === norm(name));
             if (!alleHier.length) continue;
             if (w.istJahr) {
-                kacheln.append(kachel(name, netto, []));
+                zeigeKachel(name, netto, []);
                 continue;
             }
             const gezahlt = (p) => monatsDaten[norm(p.zweck) + '|' + norm(name)] || 0;
@@ -550,7 +572,7 @@ export function auswertung(box, einstellungen) {
                 (personen.filter((x) => norm(x.name) === norm(p.name)).length > 1 ? p.zweck : p.name) + (gezahlt(p) > 0 ? '' : ' (offen)'),
                 gezahlt(p) > 0 ? euro(gezahlt(p)) : '')));
             if (eigenAnteil > 0) liste.append(zeile(true, 'Ich', euro(eigenAnteil)));
-            kacheln.append(kachel(name, rest, [liste], rest === 0 && personen.every((p) => gezahlt(p) > 0) ? 'erledigt' : ''));
+            zeigeKachel(name, rest, [liste], rest === 0 && personen.every((p) => gezahlt(p) > 0) ? 'erledigt' : '');
         }
         kacheln.hidden = !kacheln.childElementCount;
     }
