@@ -1,4 +1,4 @@
-// Finanzen → Auswertung: Monats- oder Jahresbilanz mit Fazit (finanzen-fazit.js), Vergleich (Vormonat, Durchschnitt, Vorjahr), Ringe für Ausgaben und Einnahmen,
+// Finanzen → Auswertung: Monats- oder Jahresbilanz mit Einnahmen und Ausgaben, Fazit (finanzen-fazit.js), Vergleich (Vormonat, Durchschnitt, Vorjahr), Ringe für Ausgaben und Einnahmen,
 // Säulen nach Rückzahlungen, Kategorien gegen Vorjahr, Budget-Balken mit festen Ausgaben und Einnahmen, Netto-Kacheln,
 // größte Ausgaben und letzte Buchungen (Aktion „buchungen“, nur bei Bedarf geladen), Vermögensverlauf, mit Haken für Rückzahlungen,
 // Jahresverlauf (Säulen und Linie), Jahrestabelle mit Summe, Durchschnitt, Budget und Sparquote, Bafög (aufgeklappt, zum Zuklappen).
@@ -7,7 +7,7 @@
 
 import { el, leeren, euro, MONATE } from '../ui/dom.js';
 import { api } from '../api.js';
-import { zeigeFazit } from './finanzen-fazit.js';
+import { zeigeFazit, festePosten, zuschussGebucht } from './finanzen-fazit.js';
 
 // Farben der Diagramme, in Hell und Dunkel gut zu unterscheiden
 const FARBEN = ['#E07A5F', '#8DB580', '#E2A23B', '#B5838D', '#7FA7A0', '#C9784A', '#D4B483', '#6D9DC5', '#A5668B',
@@ -93,6 +93,8 @@ export function auswertung(box, einstellungen) {
     const monatWahl = el('select', { attrs: { id: 'finanz-monat', 'aria-label': 'Monat wählen' }, on: { change: () => { wahl = monatWahl.value; zeige(); } } });
     const bilanzTitel = el('span', { class: 'leise' });
     const bilanzWert = el('span', { class: 'finanz-gesamt-wert' });
+    const kopfEin = el('dd');
+    const kopfAus = el('dd');
     const fazitBox = el('div', { class: 'finanz-fazit' });
     const fixBox = el('div');  // feste Ausgaben und feste Einnahmen, je zum Aufklappen
     const ringAus = el('canvas', { attrs: { 'aria-label': 'Ausgaben nach Kategorie', role: 'img' } });
@@ -138,8 +140,12 @@ export function auswertung(box, einstellungen) {
         el('div', { class: 'karte finanz-staende' }, [
             el('div', { class: 'finanz-monat-zeile finanz-monat-oben' }, [monatWahl]),
             el('p', { class: 'finanz-gesamt' }, [bilanzWert, bilanzTitel]),
-            fazitBox
+            el('dl', { class: 'finanz-konten finanz-kopfzahlen' }, [
+                el('div', {}, [el('dt', { text: 'Eingenommen' }), kopfEin]),
+                el('div', {}, [el('dt', { text: 'Ausgegeben' }), kopfAus])
+            ])
         ]),
+        el('section', { class: 'karte finanz-fazit-karte' }, [el('h2', { text: 'Fazit' }), fazitBox]),
         el('figure', { class: 'karte finanz-ring' }, [vergleichTitel, vergleichBox]),
         el('div', { class: 'finanz-ringe' }, [
             el('figure', { class: 'karte finanz-ring' }, [el('figcaption', { text: 'Ausgaben' }), el('div', { class: 'finanz-diagramm' }, [ringAus])]),
@@ -402,12 +408,11 @@ export function auswertung(box, einstellungen) {
     }
 
     // Feste Ausgaben und feste Einnahmen: Zwecke mit Betrag im Blatt „Einstellungen“ (Spalte „betrag“).
-    // Einnahme ist ein Zweck, dessen Kategorie es nur bei den Einnahmen gibt (zum Beispiel Job) oder der bisher nur Einnahmen hatte.
+    // Was Einnahme und was Ausgabe ist, entscheidet festePosten (finanzen-fazit.js).
     // Bezahlt bzw. eingegangen = im Monat gibt es eine Buchung mit diesem Zweck.
     function zeigeFixkosten(w) {
         leeren(fixBox);
-        const e = einstellungen() || {};
-        const fest = (Array.isArray(e.zwecke) ? e.zwecke : []).filter((z) => Number(z.betrag) > 0);
+        const fest = festePosten(einstellungen(), daten);
         fixBox.hidden = !fest.length;
         if (!fest.length) return;
         if (!daten.zweckAusgaben || !daten.zweckEinnahmen) {
@@ -415,14 +420,6 @@ export function auswertung(box, einstellungen) {
                 el('p', { class: 'leise klein', text: 'Dafür bitte die neue Code.gs im Finanz-Skript bereitstellen (Neue Version).' })]));
             return;
         }
-        const katAus = new Set(), katEin = new Set();
-        for (const m of daten.monate || []) {
-            Object.keys((m.kategorien || {}).aus || {}).forEach((k) => katAus.add(norm(k)));
-            Object.keys((m.kategorien || {}).ein || {}).forEach((k) => katEin.add(norm(k)));
-        }
-        const jemals = (quelle, name) => Object.values(quelle).some((mon) => Number(mon[norm(name)]) > 0);
-        const istEinnahme = (z) => (katEin.has(norm(z.kategorie)) && !katAus.has(norm(z.kategorie)))
-            || (jemals(daten.zweckEinnahmen, z.name) && !jemals(daten.zweckAusgaben, z.name));
         const monate = w.istJahr ? (daten.monate || []).filter((m) => m.jahr === w.jahr && (hatDaten(m) || istAktuell(m))) : [w];
         const summe = (quelle, name) => monate.reduce((s, m) => s + (Number((quelle[m.jahr + '-' + monatNr(m.monat)] || {})[norm(name)]) || 0), 0);
 
@@ -431,7 +428,8 @@ export function auswertung(box, einstellungen) {
         const gruppe = (titel, wort, alle, quelle) => {
             const liste = alle.filter((z) => faellig(z) > 0);
             if (!liste.length) return;
-            const zeilen = liste.map((z) => ({ name: z.name, soll: Number(z.betrag) * faellig(z), ist: summe(quelle, z.name) }));
+            const zeilen = liste.map((z) => ({ name: z.name, soll: Number(z.betrag) * faellig(z), ist: summe(quelle, z.zweck)
+                + (z.zuschuss ? monate.reduce((s, m) => s + zuschussGebucht(z, daten, m.jahr + '-' + monatNr(m.monat)), 0) : 0) }));
             const summeIst = zeilen.reduce((s, z) => s + z.ist, 0);
             const summeSoll = zeilen.reduce((s, z) => s + z.soll, 0);
             const anzahl = zeilen.filter((z) => z.ist > 0.005).length;
@@ -449,8 +447,8 @@ export function auswertung(box, einstellungen) {
                 ul
             ]));
         };
-        gruppe('Fixkosten', 'bezahlt', fest.filter((z) => !istEinnahme(z)), daten.zweckAusgaben);
-        gruppe('Fix-Einnahmen', 'eingegangen', fest.filter(istEinnahme), daten.zweckEinnahmen);
+        gruppe('Fixkosten', 'bezahlt', fest.filter((z) => !z.einnahme), daten.zweckAusgaben);
+        gruppe('Fix-Einnahmen', 'eingegangen', fest.filter((z) => z.einnahme), daten.zweckEinnahmen);
     }
 
     // Größte Ausgaben und letzte Buchungen: erst laden, wenn ein Monat oder Jahr gezeigt wird
@@ -606,16 +604,18 @@ export function auswertung(box, einstellungen) {
         const monate = (daten.monate || []).filter(hatDaten);
         const jetzt = (daten.monate || []).find(istAktuell);
         const jetztIndex = jetzt ? zeitIndex(jetzt) : Infinity;
-        const buendel = (liste) => (liste.length ? { w: jahresSumme(liste, 0), anzahl: liste.length } : null);
+        const buendel = (liste) => (liste.length
+            ? { w: jahresSumme(liste, 0), anzahl: liste.length, schluessel: liste.map((m) => m.jahr + '-' + monatNr(m.monat)) } : null);
+        const zwischen = (von, bis) => buendel(monate.filter((m) => zeitIndex(m) >= von && zeitIndex(m) < bis));
         const aktuell = w.istJahr ? Number(w.jahr) === Number(daten.jahr) : istAktuell(w);
-        const verlauf = (daten.vermoegen && Array.isArray(daten.vermoegen.verlauf) ? daten.vermoegen.verlauf : [])
-            .filter((p) => p.jahr === Number(w.jahr) && (w.istJahr || p.monat === monatNr(w.monat)));
+        const verlauf = (daten.vermoegen && Array.isArray(daten.vermoegen.verlauf)) ? daten.vermoegen.verlauf : [];
         return {
-            zeit: w.istJahr ? String(w.jahr) : w.monat + ' ' + w.jahr,
             aktuell,
+            schluessel: w.istJahr ? null : w.jahr + '-' + monatNr(w.monat),
             stand: verlauf.length ? verlauf[verlauf.length - 1].wert : null,
-            davor: w.istJahr ? null : buendel(monate.filter((m) => zeitIndex(m) < zeitIndex(w) && zeitIndex(m) >= zeitIndex(w) - 12)),
-            letzte: buendel(monate.filter((m) => zeitIndex(m) < jetztIndex && zeitIndex(m) >= jetztIndex - 3)),
+            davor: w.istJahr ? null : zwischen(zeitIndex(w) - 12, zeitIndex(w)),
+            letzte: zwischen(jetztIndex - 3, jetztIndex),
+            vorher: zwischen(jetztIndex - 12, jetztIndex - 3),
             monate: monate.filter((m) => m.jahr === Number(w.jahr))
         };
     }
@@ -626,7 +626,9 @@ export function auswertung(box, einstellungen) {
         bilanzWert.textContent = euro(w.bilanz);
         bilanzWert.classList.toggle('finanz-plus', plusMinus(Number(w.bilanz)) === 'finanz-plus');
         bilanzWert.classList.toggle('finanz-minus', plusMinus(Number(w.bilanz)) === 'finanz-minus');
-        zeigeFazit(fazitBox, w, fazitInfo(w));
+        kopfEin.textContent = euro(w.einnahmenGesamt);
+        kopfAus.textContent = euro(Math.abs(Number(w.ausgabenGesamt) || 0));
+        zeigeFazit(fazitBox, w, fazitInfo(w), einstellungen(), daten);
 
         // Budget: verbraucht = Ausgaben nach Rückzahlungen (Spalte „Monatsnetto“), nicht Einnahmen minus Ausgaben
         const netto = Number(w.nettoGesamt) || 0;
