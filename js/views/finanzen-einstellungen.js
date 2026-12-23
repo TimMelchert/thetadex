@@ -116,6 +116,8 @@ function hinweise(z, alle) {
 // Liefert { laden() }.
 export function einstellungenBereich(box, beiAenderung) {
     let zeilen = null;
+    let frueher = [];  // alte Beträge (liste „frueher“, schreibt nur das Skript), siehe finanzen-preise.js
+    let kannGiltAb = false; // das bereitgestellte Skript kennt „gilt ab“
     let sendet = false;
     const status = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' } });
     const listeBox = el('div', { class: 'finanz-einst-liste' });
@@ -137,12 +139,27 @@ export function einstellungenBereich(box, beiAenderung) {
         try {
             const d = await api('finanzen', 'einstellungenListe');
             if (!Array.isArray(d.zeilen)) throw new Error('Das Skript kennt die Einstellungen noch nicht. Bitte die neue Code.gs bereitstellen (Neue Version).');
-            zeilen = d.zeilen;
+            merke(d);
             status.textContent = '';
             zeigeListe();
         } catch (e) {
             status.textContent = 'Laden fehlgeschlagen: ' + e.message;
         }
+    }
+
+    function merke(d) {
+        const alle = d.zeilen;
+        kannGiltAb = d.giltAb === true;
+        frueher = alle.filter((z) => z.liste === 'frueher');
+        zeilen = alle.filter((z) => z.liste !== 'frueher');
+    }
+
+    // Alte Beträge eines Postens oder einer Rückzahlung als Text, zum Beispiel „23,98 € bis Dezember 2026“
+    function frueherText(zweck) {
+        return frueher.filter((f) => zweck && norm(f.name) === norm(zweck)).sort((a, b) => vergleiche(a.monate, b.monate)).map((f) => {
+            const t = /(\d{4})-(\d{2})$/.exec(f.monate);
+            return (Number(f.betrag) > 0 ? euro(f.betrag) : 'nichts') + ' bis ' + (t ? MONATE[Number(t[2]) - 1] + ' ' + t[1] : f.monate);
+        }).join(', ');
     }
 
     function zeile(z, liste) {
@@ -153,6 +170,8 @@ export function einstellungenBereich(box, beiAenderung) {
         if (z.zweck) teile.push('Zweck: ' + z.zweck);
         if (z.betragText && z.liste !== 'eigenanteil') teile.push(z.betrag !== null ? euro(z.betrag) : z.betragText);
         if (z.monate) teile.push('Monate: ' + z.monate);
+        const alteBetraege = frueherText(eigenerZweck(z));
+        if (alteBetraege) teile.push('früher ' + alteBetraege);
         const anteil = z.liste === 'kategorie' ? anteilZeile(z, liste) : null;
         if (anteil) teile.push('Dein Anteil: ' + (anteil.betrag !== null ? euro(anteil.betrag) : anteil.betragText));
         const personen = personenVon(z, liste);
@@ -287,6 +306,33 @@ export function einstellungenBereich(box, beiAenderung) {
             el('button', { class: 'knopf knopf-zweit', text: '+ Person', attrs: { type: 'button' }, on: { click: () => personZeile().nameFeld.feld.focus() } })
         ]);
 
+        // Ab 1.13.50: „gilt ab“, sichtbar nur beim Ändern, wenn sich ein Betrag geändert hat
+        const heute = new Date();
+        const jetztMonat = heute.getFullYear() * 12 + heute.getMonth();
+        const giltAb = el('select', { attrs: { id: 'finanz-einst-gilt' } }, [
+            ...Array.from({ length: 25 }, (_, i) => jetztMonat + 6 - i).map((m) => el('option', {
+                text: 'ab ' + MONATE[m % 12] + ' ' + Math.floor(m / 12), attrs: { value: Math.floor(m / 12) + '-' + String((m % 12) + 1).padStart(2, '0'), selected: m === jetztMonat }
+            })),
+            el('option', { text: 'für alle Monate (Tippfehler berichtigen)', attrs: { value: '' } })
+        ]);
+        const giltBox = el('div', { class: 'finanz-einst-gilt' }, [
+            el('label', { text: 'Neuer Betrag gilt', attrs: { for: 'finanz-einst-gilt' } }), giltAb,
+            el('p', { class: 'leise klein', text: !kannGiltAb ? 'Für „gilt ab“ bitte die neue Code.gs im Finanz-Skript bereitstellen (Neue Version). Bis dahin gilt der neue Betrag für alle Monate.'
+                : 'Davor zählt weiter der alte Betrag. Zieht jemand aus, den Betrag leeren statt die Person zu entfernen, dann bleiben offene Beträge stehen.' })
+        ]);
+        giltAb.disabled = !kannGiltAb;
+        const zahl = (t) => (t === '' || t === null || t === undefined ? 0 : Number(t));
+        function betragGeaendert() {
+            if (!z || !['zweck', 'rueckzahlung'].includes(art.value) || art.value !== z.liste) return false;
+            if (zahl(betrag.value) !== zahl(z.betrag)) return true;
+            return art.value === 'zweck' && personenZeilen.some((x) => {
+                const war = altPersonen.find((y) => norm(y.name) === norm(x.nameFeld.feld.value));
+                return zahl(x.betragFeld.value) !== zahl(war ? war.betrag : null);
+            });
+        }
+        const zeigeGilt = () => { giltBox.hidden = !betragGeaendert(); };
+        const alteTexte = z ? [[z.name, frueherText(eigenerZweck(z))], ...altPersonen.map((x) => [x.name, frueherText(x.zweck)])].filter(([, t]) => t) : [];
+
         // Je Feld: Beschriftung und Eingabe; sichtbar nur, wenn das Feld für die Art zählt
         const felder = {
             name: [el('label', { attrs: { for: 'finanz-einst-name' } }), name],
@@ -310,8 +356,9 @@ export function einstellungenBereich(box, beiAenderung) {
                 if (sichtbar && teile[0].tagName === 'LABEL') teile[0].textContent = feldName(art.value, f) + (a.pflicht.includes(f) ? ' *' : '');
             }
         }
-        art.addEventListener('change', artGewechselt);
+        art.addEventListener('change', () => { artGewechselt(); zeigeGilt(); });
         artGewechselt();
+        zeigeGilt();
 
         const speichern = el('button', { class: 'knopf knopf-bereich', text: 'Speichern', attrs: { type: 'submit' } });
         const loeschen = z ? el('button', { class: 'knopf knopf-zweit', text: 'Löschen', attrs: { type: 'button' }, on: { click: () => entfernen() } }) : null;
@@ -339,7 +386,7 @@ export function einstellungenBereich(box, beiAenderung) {
         }
 
         function fertig(d, text, zusatz) {
-            if (Array.isArray(d.zeilen)) zeilen = d.zeilen;
+            if (Array.isArray(d.zeilen)) merke(d);
             dialog.close();
             zeigeGespeichert(text, zusatz);
             zeigeListe();
@@ -366,6 +413,7 @@ export function einstellungenBereich(box, beiAenderung) {
                 })).filter((x) => x.name).slice(0, 20);
                 if (eintrag.personen.length && !eintrag.kategorie) { formStatus.textContent = 'Für Rückzahlungen bitte eine Kategorie wählen.'; return; }
             }
+            if (kannGiltAb && betragGeaendert()) eintrag.giltAb = giltAb.value;
             if (a.felder.includes('anteil')) {
                 eintrag.anteil = anteilFeld.value === '' ? null : Number(anteilFeld.value);
                 if (eintrag.anteil !== null && !(eintrag.anteil >= 0)) { formStatus.textContent = 'Bitte einen Anteil ab 0 eingeben.'; anteilFeld.focus(); return; }
@@ -395,9 +443,11 @@ export function einstellungenBereich(box, beiAenderung) {
                 el('h2', { text: z ? 'Ändern' : 'Neu', attrs: { id: 'finanz-einst-titel' } }),
                 el('button', { class: 'form-zu', text: '×', attrs: { type: 'button', 'aria-label': 'Schließen' }, on: { click: () => dialog.close() } })
             ]),
-            el('form', { class: 'formular', attrs: { novalidate: true }, on: { submit: absenden, input: () => { if (!sendet) formStatus.textContent = ''; } } }, [
+            el('form', { class: 'formular', attrs: { novalidate: true }, on: { submit: absenden, input: () => { zeigeGilt(); if (!sendet) formStatus.textContent = ''; } } }, [
                 el('label', { text: 'Art', attrs: { for: 'finanz-einst-art' } }), art, erklaerung,
                 ...Object.values(felder).flat(),
+                giltBox,
+                ...alteTexte.map(([n, t]) => el('p', { class: 'leise klein', text: 'Früher bei ' + n + ': ' + t + '.' })),
                 altHinweis,
                 el('div', { class: 'besitz-form-knoepfe' }, knoepfe),
                 formStatus

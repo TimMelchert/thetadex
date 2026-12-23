@@ -633,19 +633,44 @@ input[type="date"] { cursor: pointer; }
 .finanz-diagramm { position: relative; height: 280px; }
 .finanz-diagramm-breit { height: 260px; }
 .finanz-budget-kopf { display: flex; justify-content: space-between; font-weight: 600; margin: 0 0 6px; }
-.finanz-budget { height: 14px; border-radius: 7px; background: var(--hintergrund); overflow: hidden; }
-.finanz-budget-fuell { height: 100%; width: 0; background: var(--knopf-gruen); }
-.finanz-budget-fuell.warnung { background: var(--knopf-rot); }
+/* Monatsbudget: Fixkosten blau (offen blass, bezahlt kräftig), übrige Ausgaben grün, über dem Budget rot */
+.finanz-budget { display: flex; height: 18px; border-radius: 9px; background: var(--hintergrund); overflow: hidden; }
+.finanz-budget-teil { flex: 0 0 auto; height: 100%; }
+.finanz-budget-teil.fix, .finanz-budget-punkt.fix { background: var(--zelle-blau); }
+.finanz-budget-teil.fix-offen, .finanz-budget-punkt.fix-offen { background: var(--zelle-blau); opacity: 0.35; }
+.finanz-budget-teil.uebrige, .finanz-budget-punkt.uebrige { background: var(--zelle-gruen); }
+.finanz-budget-teil.drueber { background: var(--knopf-rot); }
+.finanz-budget-frei { font-size: 1.05rem; font-weight: 600; color: var(--schrift); }
+.finanz-budget-legende { list-style: none; margin: 8px 0 0; padding: 0; font-size: 0.85rem; }
+.finanz-budget-legende:empty { display: none; }
+.finanz-budget-legende li { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.finanz-budget-punkt { flex: 0 0 14px; height: 14px; border-radius: 4px; }
 .finanz-netto { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: var(--abstand); }
 .finanz-kachel { padding: 10px; border-radius: var(--rund); background: var(--kachel); border-top: 4px solid var(--linie); }
 .finanz-kachel.erledigt { border-top-color: var(--knopf-gruen); }
+.finanz-kachel-offen { display: flex; flex-direction: column; cursor: pointer; }
+.finanz-kachel-knopf { min-height: 44px; margin-top: auto; padding: 8px 0 0; border: 0; background: none; color: var(--schrift); font: inherit; font-size: 0.85rem; text-align: left; text-decoration: underline; cursor: pointer; }
+.finanz-abo-titel { margin: 18px 0 0; }
+.finanz-abo-titel + p { margin: 2px 0 6px; }
+.besitz-dialog .finanz-haken-betrag.finanz-minus { color: var(--minus-schrift); font-weight: 600; }
+.besitz-dialog .finanz-haken-betrag.finanz-plus { color: var(--plus-schrift); }
+.finanz-abo-liste { list-style: none; margin: 0 0 8px; padding: 0; }
+.finanz-abo-liste li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 6px 0; border-top: 1px solid var(--linie); }
+.finanz-abo-liste li > :last-child { grid-column: 1 / -1; }
+.finanz-kachel.mehr { border-top-color: var(--knopf-rot); }
+.finanz-kachel-text { margin: 2px 0 0; }
+/* Ausgaben und Einnahmen: Name, Betrag und Anteil, darunter ein Balken */
+.finanz-anteile { list-style: none; margin: 0; padding: 0; font-size: 0.9rem; }
+.finanz-anteile li { display: grid; grid-template-columns: minmax(0, 1fr) auto 3.2em; gap: 3px 8px; padding: 5px 0; }
+.finanz-anteil-zahl { text-align: right; font-variant-numeric: tabular-nums; }
+.finanz-anteil-balken { grid-column: 1 / -1; height: 8px; min-width: 3px; border-radius: 4px; }
 .finanz-kachel-name { margin: 0; font-size: 0.8rem; color: var(--schrift-leise); }
 .finanz-kachel-wert { margin: 0; font-weight: 700; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
 .finanz-haken { list-style: none; padding: 0; margin: 6px 0 0; font-size: 0.85rem; }
 .finanz-haken li { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
 .finanz-haken-box { flex: 0 0 18px; height: 18px; border: 1px solid var(--schrift-leise); border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; }
 .finanz-haken li.ok .finanz-haken-box { background: var(--knopf-gruen); border-color: var(--knopf-gruen); color: #FFFFFF; }
-.finanz-haken-betrag { margin-left: auto; font-variant-numeric: tabular-nums; }
+.finanz-haken-betrag { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .finanz-tabelle-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .finanz-tabelle-kopf select { min-height: 44px; padding: 8px 12px; border: 1px solid var(--linie); border-radius: var(--rund); background: var(--hintergrund); color: var(--schrift); font: inherit; }
 .finanz-tabelle-box { overflow-x: auto; }
@@ -663,6 +688,16 @@ input[type="date"] { cursor: pointer; }
 .finanz-aufklapp { margin-top: var(--abstand); }
 .finanz-vergleich th, .finanz-vergleich td { padding: 8px 3px; }
 .finanz-konten.finanz-kopfzahlen { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
+.finanz-fazit-karte { margin-top: var(--abstand); border-top: 4px solid var(--bereich); }
+.finanz-fazit-karte h2 { margin: 0 0 8px; font-size: 1.2rem; }
+.finanz-fazit-summe th, .finanz-fazit-summe td { font-weight: 700; }
+.finanz-fazit-frage { margin: 10px 0 0; }
+.finanz-fazit-satz { margin: 0 0 12px; font-size: 1.05rem; font-weight: 600; }
+.finanz-fazit-tabellen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.finanz-fazit-tabelle th:first-child { white-space: normal; overflow-wrap: anywhere; }
+.finanz-fazit-titel { margin: 12px 0 6px; font-size: 1rem; }
+.finanz-fazit-punkte { margin: 0 0 12px; padding-left: 1.2em; }
+.finanz-fazit-punkte li { margin: 4px 0; }
 .finanz-budget-rest { margin: 6px 0 0; }
 .finanz-fix { margin-top: 8px; }
 .finanz-fix > summary { font-size: 0.95rem; font-weight: 600; }
@@ -679,11 +714,17 @@ input[type="date"] { cursor: pointer; }
 
 @media (min-width: 768px) {
     .finanz-ringe { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .finanz-netto { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .finanz-fazit-tabellen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .finanz-netto-vier { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* Bafög: drei gleich breite Kacheln über die ganze Breite */
 .finanz-konten.finanz-bafoeg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.finanz-netto[hidden] { display: none; }
+.finanz-bafoeg + div { margin-top: 8px; }
+.finanz-bafoeg + div > .finanz-aufklapp { margin-top: 0; border-top: 1px solid var(--linie); }
+.finanz-bafoeg + div > .finanz-aufklapp > summary { margin: 0; font-size: 0.95rem; }
+.finanz-bafoeg + div .finanz-haken { margin: 0 0 10px; }
 
 /* Knopf in der Bereichsfarbe (Tracking „Speichern“) */
 .knopf.knopf-bereich { background: var(--bereich); color: var(--schrift-auf-farbe); }
@@ -1342,6 +1383,8 @@ button.dsa-zaehler-kachel:focus-visible { outline: 3px solid var(--bereich); out
 .finanz-einst-zeile.hat-hinweis { border-left: 4px solid var(--minus-schrift); }
 .finanz-einst-name { font-weight: 600; overflow-wrap: anywhere; }
 .finanz-einst-personen { display: grid; gap: 8px; }
+.finanz-einst-gilt { margin-top: 12px; }
+.finanz-einst-gilt select { width: 100%; }
 .finanz-einst-personen[hidden] { display: none; }
 .finanz-einst-personen-liste { display: grid; gap: 10px; }
 .finanz-einst-person { display: grid; grid-template-columns: minmax(0, 1fr) 90px 48px; gap: 6px; padding: 8px; border: 1px solid var(--linie); border-radius: var(--rund); }
@@ -1639,7 +1682,7 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 .bingo-zaehler { margin: 4px 0 10px; text-align: center; font-weight: 600; }
 .bingo-flaeche { position: relative; max-width: 640px; margin: 0 auto var(--abstand); }
 .bingo-raster { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
-/* Volle Linien (ab 1.13.43): grüner Rahmen über dem Raster, Tipps gehen durch */
+/* Volle Linien (ab 1.13.51): grüner Rahmen über dem Raster, Tipps gehen durch */
 .bingo-rahmen { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .bingo-linie { fill: none; stroke: var(--knopf-gruen); stroke-width: 4px; stroke-linejoin: round; }
 .bingo-feld { position: relative; border: 1px solid var(--linie); border-radius: 8px; background: var(--kachel); overflow: hidden; }

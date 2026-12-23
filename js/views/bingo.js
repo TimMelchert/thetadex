@@ -16,7 +16,7 @@ const FELDER = 25;
 const MAX_TEXT = 40;
 const STATUS_TEXT = { idee: 'Idee', laeuft: 'Läuft', pausiert: 'Pausiert', fertig: 'Fertig' };
 
-// Bingo-Linien (ab 1.13.43, Wunsch der Person, 23.12.2026): 5 Zeilen, 5 Spalten und die 2 Diagonalen.
+// Bingo-Linien (ab 1.13.51, Wunsch der Person, 23.12.2026): 5 Zeilen, 5 Spalten und die 2 Diagonalen.
 // Jede Linie ist eine Liste von Feldnummern (0 bis 24, Zeile für Zeile von links oben).
 const NULL_BIS_VIER = [0, 1, 2, 3, 4];
 const LINIEN = [
