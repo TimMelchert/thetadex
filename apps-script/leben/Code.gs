@@ -14,6 +14,7 @@
 // und „karten“ (Karteikarten anderer Fachbereiche). Lernstand (Fach 1 bis 5) steht in derselben Zeile.
 // Bilder im privaten Drive-Ordner „Thetadex Herbarium“ (Skripteigenschaft HERBAR_ORDNER).
 // Packlisten (ab 1.7.0, Etappe 15): Blatt „packliste“, eine Zeile je Eintrag, die Liste steht als Name in „liste“.
+// Einmalige Listen (ab 1.13.54): Blatt „pack_listen“, eine Zeile je Liste für einen einzelnen Termin (offen oder geschlossen).
 // Nutzungen (ab 1.7.0): freiwillige Spalte „nutzungen“ im Blatt „besitz“ (Zähler, zum Beispiel beim Wasserfilter).
 // Größe (ab 1.13.36): freiwillige Spalte „groesse“ im Blatt „besitz“ (Text, zum Beispiel XL, 42 oder W36/L34).
 // Einmalig die Größe aus der Notiz übernehmen: eigene Datei Groesse.gs.
@@ -83,6 +84,10 @@ var PACK_MAX_ = { liste: 40, gruppe: 40, name: 80 };
 var PACK_MAX_ANZAHL_ = 999;
 var PACK_MAX_LISTEN_ = 50;
 var PACK_MAX_ZEILEN_ = 2000;
+// Einmalige Listen (ab 1.13.54): nur Listen, die hier stehen, sind einmalig. geschlossen_am leer = offen, sonst JJJJ-MM-TT.
+var PACK_LISTEN_BLATT_ = "pack_listen";
+var PACK_LISTEN_KOPF_ = ["id", "name", "geschlossen_am", "erstellt_am", "geaendert_am", "geloescht"];
+var PACK_LISTEN_TEXT_ = ["id", "name", "geschlossen_am"];   // bleiben im Sheet reiner Text
 
 // Traumtagebuch (ab 1.13.0). datum als Text JJJJ-MM-TT, text mit Zeilenumbrüchen. Siehe docs/PLAN-ETAPPE-21.md.
 var TRAUM_BLATT_ = "traeume";
@@ -119,7 +124,9 @@ function einrichten() {
   // Herbarium (ab 1.5.3): Blätter „arten“ und „karten“
   Object.keys(HERBAR_).forEach(function (name) { einrichtenHerbar_(ss, name); });
   // Packlisten (ab 1.7.0): Blatt „packliste“
-  einrichtenPack_(ss);
+  einrichtenPack_(ss, PACK_BLATT_, PACK_KOPF_, PACK_TEXT_);
+  // Einmalige Packlisten (ab 1.13.54): Blatt „pack_listen“
+  einrichtenPack_(ss, PACK_LISTEN_BLATT_, PACK_LISTEN_KOPF_, PACK_LISTEN_TEXT_);
   // Traumtagebuch (ab 1.13.0): Blatt „traeume“
   einrichtenTraum_(ss);
   // Drive-Ordner für Bilder anlegen (beim ersten Mal fragt Google nach der Erlaubnis für Drive)
@@ -153,25 +160,25 @@ function einrichtenHerbar_(ss, name) {
   });
 }
 
-// Legt das Blatt „packliste“ an oder ergänzt fehlende Spalten am Ende (ab 1.7.0). Vorhandene Daten bleiben.
-function einrichtenPack_(ss) {
-  var sheet = ss.getSheetByName(PACK_BLATT_) || ss.insertSheet(PACK_BLATT_);
+// Legt ein Blatt der Packlisten an („packliste“, ab 1.13.54 auch „pack_listen“) oder ergänzt fehlende Spalten am Ende. Vorhandene Daten bleiben.
+function einrichtenPack_(ss, name, kopf, textSpalten) {
+  var sheet = ss.getSheetByName(name) || ss.insertSheet(name);
   if (sheet.getLastRow() === 0) {
-    sheet.getRange(1, 1, 1, PACK_KOPF_.length).setValues([PACK_KOPF_]).setFontWeight("bold");
+    sheet.getRange(1, 1, 1, kopf.length).setValues([kopf]).setFontWeight("bold");
     sheet.setFrozenRows(1);
-    Logger.log("Blatt '" + PACK_BLATT_ + "' angelegt.");
+    Logger.log("Blatt '" + name + "' angelegt.");
   } else {
     var sp = spalten_(sheet);
-    var fehlen = PACK_KOPF_.filter(function (k) { return sp[k] == null; });
+    var fehlen = kopf.filter(function (k) { return sp[k] == null; });
     if (fehlen.length) {
       sheet.getRange(1, sheet.getLastColumn() + 1, 1, fehlen.length).setValues([fehlen]).setFontWeight("bold");
-      Logger.log("Blatt '" + PACK_BLATT_ + "': Spalten ergänzt: " + fehlen.join(", "));
+      Logger.log("Blatt '" + name + "': Spalten ergänzt: " + fehlen.join(", "));
     } else {
-      Logger.log("Blatt '" + PACK_BLATT_ + "' ist vollständig.");
+      Logger.log("Blatt '" + name + "' ist vollständig.");
     }
   }
   var karte = spalten_(sheet);
-  PACK_TEXT_.forEach(function (k) { sheet.getRange(2, karte[k] + 1, sheet.getMaxRows() - 1, 1).setNumberFormat("@"); });
+  textSpalten.forEach(function (k) { sheet.getRange(2, karte[k] + 1, sheet.getMaxRows() - 1, 1).setNumberFormat("@"); });
 }
 
 // Legt das Blatt „traeume“ an oder ergänzt fehlende Spalten am Ende (ab 1.13.0). Vorhandene Daten bleiben.
@@ -393,7 +400,8 @@ function doPost(e) {
     }
     var PACK_AKTIONEN_ = { packliste: function () { return packListe_(true); }, pack_speichern: packSpeichern_,
                            pack_haken: packHaken_, pack_loeschen: packLoeschen_, pack_zuruecksetzen: packZuruecksetzen_,
-                           pack_reihenfolge: packReihenfolge_, besitz_nutzung: besitzNutzung_ };
+                           pack_reihenfolge: packReihenfolge_, pack_liste_neu: packListeNeu_,
+                           pack_liste_schliessen: packListeSchliessen_, besitz_nutzung: besitzNutzung_ };
     if (Object.prototype.hasOwnProperty.call(PACK_AKTIONEN_, String(data.action))) {
       var packSperre = LockService.getScriptLock();
       if (!packSperre.tryLock(20000)) {
@@ -932,7 +940,9 @@ function herbarKenntBild_(id) {
 // Zwei Haken: „hin“ (eingepackt) und „zurueck“ (wieder eingepackt). Haken ändern geaendert_am nicht,
 // damit ein offenes Formular am anderen Gerät gültig bleibt.
 // Zähler: Ein Eintrag mit besitz_id zeigt die „nutzungen“ dieses Items; besitz_nutzung zählt dort +1 oder −1.
-// Siehe docs/PLAN-ETAPPE-15.md.
+// Einmalige Listen (ab 1.13.54) stehen zusätzlich mit ihrem Namen im Blatt „pack_listen“. Sie dürfen leer sein und
+// werden nach dem Termin geschlossen (geschlossen_am). Umbenennen dann in beiden Blättern.
+// Siehe docs/STAND.md 4 „Packlisten“.
 
 // Blatt mit Spalten und Zeilen; fehlt eine Spalte, Hinweis auf „einrichten“
 function packBlatt_() {
@@ -991,12 +1001,95 @@ function packZaehler_(eintraege) {
   zeilen_(sheet).forEach(function (z) {
     var id = String(zelle_(z, sp, "id")).trim();
     if (!gesucht[id] || istWahr_(zelle_(z, sp, "geloescht"))) return;
-    antwort[id] = { name: ohneSchutz_(zelle_(z, sp, "name")), nutzungen: nutzungen_(zelle_(z, sp, "nutzungen")) || 0 };
+    var n = nutzungen_(zelle_(z, sp, "nutzungen"));
+    // hat_zaehler (ab 1.13.54): In einmaligen Listen zeigt die App nur Zähler, die im Besitz schon eingetragen sind
+    antwort[id] = { name: ohneSchutz_(zelle_(z, sp, "name")), nutzungen: n || 0, hat_zaehler: n !== null };
   });
   return antwort;
 }
 
-// Alle Einträge und die Zähler. Eingefügte Zeilen ohne id bekommen hier eine (darum mit Sperre).
+// --- Einmalige Listen (ab 1.13.54) ---
+// Blatt „pack_listen“ mit Zeilen. Fehlt es noch: null (die festen Listen gehen auch ohne).
+function packListenBlatt_() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(PACK_LISTEN_BLATT_);
+  if (!sheet) return null;
+  var sp = spalten_(sheet);
+  if (PACK_LISTEN_KOPF_.some(function (k) { return sp[k] == null; })) return null;
+  return { sheet: sheet, sp: sp, breite: sheet.getLastColumn(), zeilen: zeilen_(sheet) };
+}
+
+// Alle einmaligen Listen, in der Reihenfolge im Sheet: [{ name, geschlossen_am, nr }] (nr = Zeile im Sheet)
+function packEinmalige_(b) {
+  var listen = [];
+  if (!b) return listen;
+  b.zeilen.forEach(function (z, i) {
+    var name = ohneSchutz_(zelle_(z, b.sp, "name")).trim();
+    if (!name || istWahr_(zelle_(z, b.sp, "geloescht"))) return;
+    listen.push({ name: name, geschlossen_am: tag_(zelle_(z, b.sp, "geschlossen_am")), nr: i + 2 });
+  });
+  return listen;
+}
+
+function packFindeEinmalige_(listen, name) {
+  var n = String(name == null ? "" : name).trim().toLowerCase();
+  return listen.filter(function (l) { return l.name.toLowerCase() === n; })[0] || null;
+}
+
+// Namen der geschlossenen Listen (klein geschrieben) als { <name>: true }
+function packGeschlossene_(listen) {
+  var zu = {};
+  listen.forEach(function (l) { if (l.geschlossen_am) zu[l.name.toLowerCase()] = true; });
+  return zu;
+}
+
+// Neue einmalige Liste anlegen (noch ohne Einträge). data = { name }.
+function packListeNeu_(data) {
+  var name = packText_(data.name, PACK_MAX_.liste, "eine Liste", true);
+  if (name.fehler) return { error: "eingabe", message: name.fehler };
+  var b = packListenBlatt_();
+  if (!b) return { error: "blatt", message: "Blatt '" + PACK_LISTEN_BLATT_ + "' fehlt. Bitte im Editor einmal 'einrichten' ausführen." };
+  var listen = packEinmalige_(b);
+  var alt = packFindeEinmalige_(listen, name.roh);
+  if (alt) return { error: "eingabe", message: "Diese Liste gibt es schon" + (alt.geschlossen_am ? " (geschlossen)" : "") + ". Bitte einen anderen Namen nehmen." };
+  var t = packBlatt_();
+  var namen = {};
+  t.zeilen.forEach(function (z) { if (packAktiv_(t, z)) namen[ohneSchutz_(z[t.sp.liste]).trim().toLowerCase()] = true; });
+  if (namen[name.roh.toLowerCase()]) return { error: "eingabe", message: "Diese Liste gibt es schon. Bitte einen anderen Namen nehmen." };
+  listen.forEach(function (l) { namen[l.name.toLowerCase()] = true; });
+  if (Object.keys(namen).length - Object.keys(packGeschlossene_(listen)).length >= PACK_MAX_LISTEN_) {
+    return { error: "eingabe", message: "Höchstens " + PACK_MAX_LISTEN_ + " offene Listen." };
+  }
+  var zeile = new Array(b.breite).fill("");
+  var jetzt = jetzt_("");
+  zeile[b.sp.id] = Utilities.getUuid();
+  zeile[b.sp.name] = name.wert;
+  zeile[b.sp.erstellt_am] = jetzt;
+  zeile[b.sp.geaendert_am] = jetzt;
+  zeile[b.sp.geloescht] = false;
+  b.sheet.getRange(b.sheet.getLastRow() + 1, 1, 1, b.breite).setValues([zeile]);
+  return { liste: { name: name.roh, geschlossen_am: "" } };
+}
+
+// Einmalige Liste schließen oder wieder öffnen. data = { name, zu: true oder false }.
+// Eine leere Liste wird beim Schließen weich gelöscht (es gibt nichts aufzuheben). Der Besitz bleibt unberührt.
+function packListeSchliessen_(data) {
+  var b = packListenBlatt_();
+  var l = packFindeEinmalige_(packEinmalige_(b), data.name);
+  if (!l) return { error: "fehlt", message: "Diese einmalige Liste gibt es nicht mehr. Bitte neu laden." };
+  var zu = data.zu === true;
+  var leer = false;
+  if (zu) {
+    var t = packBlatt_();
+    leer = !t.zeilen.some(function (z) { return packAktiv_(t, z) && ohneSchutz_(z[t.sp.liste]).trim().toLowerCase() === l.name.toLowerCase(); });
+  }
+  var am = zu && !leer ? (l.geschlossen_am || tag_(new Date())) : "";
+  if (leer) b.sheet.getRange(l.nr, b.sp.geloescht + 1).setValue(true);
+  else b.sheet.getRange(l.nr, b.sp.geschlossen_am + 1).setNumberFormat("@").setValue(am);
+  b.sheet.getRange(l.nr, b.sp.geaendert_am + 1).setValue(jetzt_(b.zeilen[l.nr - 2][b.sp.geaendert_am]));
+  return { name: l.name, geschlossen_am: am, geloescht: leer };
+}
+
+// Alle Einträge, die Zähler und die einmaligen Listen. Eingefügte Zeilen ohne id bekommen hier eine (darum mit Sperre).
 // schreiben = false: liest nur und liefert null, sobald eine id fehlt.
 function packListe_(schreiben) {
   var t = packBlatt_();
@@ -1011,7 +1104,8 @@ function packListe_(schreiben) {
     }
     eintraege.push(packAus_(t, z));
   }
-  return { eintraege: eintraege, zaehler: packZaehler_(eintraege) };
+  var listen = packEinmalige_(packListenBlatt_()).map(function (l) { return { name: l.name, geschlossen_am: l.geschlossen_am }; });
+  return { eintraege: eintraege, zaehler: packZaehler_(eintraege), listen: listen };
 }
 
 // Größte reihenfolge in einer Liste plus 1: so steht ein neuer Eintrag am Ende seiner Gruppe
@@ -1057,14 +1151,20 @@ function packSpeichern_(data) {
     if (!finde_(bs, spalten_(bs), besitzId)) return { error: "eingabe", message: "Dieses Item gibt es im Besitz nicht mehr. Bitte neu laden." };
   }
 
+  var einmalige = packEinmalige_(packListenBlatt_());
+  var zu = packGeschlossene_(einmalige);
+  if (zu[liste.roh.toLowerCase()]) return { error: "eingabe", message: "Die Liste „" + liste.roh + "“ ist geschlossen. Bitte erst wieder öffnen oder einen anderen Namen nehmen." };
+
   var t = packBlatt_();
   var id = String(data.id || "");
   var werte = { liste: liste.wert, gruppe: gruppe.wert, name: name.wert, anzahl: anzahl, besitz_id: besitzId };
   var zeile, nr;
   if (!id) {
-    var aktive = t.zeilen.filter(function (z) { return packAktiv_(t, z); });
+    // Geschlossene Listen zählen bei den Grenzen nicht mit
+    var aktive = t.zeilen.filter(function (z) { return packAktiv_(t, z) && !zu[ohneSchutz_(z[t.sp.liste]).trim().toLowerCase()]; });
     if (aktive.length >= PACK_MAX_ZEILEN_) return { error: "eingabe", message: "Höchstens " + PACK_MAX_ZEILEN_ + " Einträge." };
     var listen = {};
+    einmalige.forEach(function (l) { if (!l.geschlossen_am) listen[l.name.toLowerCase()] = true; });
     aktive.forEach(function (z) { listen[ohneSchutz_(z[t.sp.liste]).trim().toLowerCase()] = true; });
     if (!listen[liste.roh.toLowerCase()] && Object.keys(listen).length >= PACK_MAX_LISTEN_) {
       return { error: "eingabe", message: "Höchstens " + PACK_MAX_LISTEN_ + " Listen." };
