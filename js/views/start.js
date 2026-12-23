@@ -19,7 +19,9 @@ export function render(container, ctx) {
     const kacheln = ctx.sichtbar.filter((b) => !b.startBereich).sort((a, b) => platz(a) - platz(b));
     const kachel = (b, titel, adresse) => el('li', {}, [
         el('a', { class: 'kachel-link', attrs: { href: adresse, 'data-bereich': b.id } }, [
-            el('span', { class: 'reiter-symbol', attrs: { 'data-symbol': b.id, 'aria-hidden': 'true' } }),
+            b.zusatzSymbol
+                ? el('span', { class: 'reiter-symbole' }, [b.id, b.zusatzSymbol].map((s) => el('span', { class: 'reiter-symbol', attrs: { 'data-symbol': s, 'aria-hidden': 'true' } })))
+                : el('span', { class: 'reiter-symbol', attrs: { 'data-symbol': b.id, 'aria-hidden': 'true' } }),
             el('span', { text: titel })
         ])
     ]);

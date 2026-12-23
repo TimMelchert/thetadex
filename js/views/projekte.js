@@ -4,15 +4,18 @@
 // Ein Tipp auf den Titel klappt auf (Notiz, Abschnitte). Person und Partner*in dürfen alles (das Skript prüft es).
 // Daten aus dem Skript „gemeinsam“ (Sheet „Gemeinsam“, Blatt „projekte“). Nur im Arbeitsspeicher.
 // Ab 1.9.1 zwei Unterreiter: Projekte (diese Liste) und Bingo (js/views/bingo.js, Etappe 17).
+// Ab 1.13.53 heißt der Reiter „Projekte & Bucket“ (Wunsch der Person, 23.12.2026): danach kommen die Listen der Bucket List
+// (js/views/bucketlist.js) als weitere Unterreiter, zuerst die Hauptliste, dann die weiteren Listen aus dem Sheet. Die Sheets bleiben getrennt.
 
 import { el, leeren, vergleiche } from '../ui/dom.js';
 import { api } from '../api.js';
 import { zeigeGespeichert } from '../ui/overlay.js';
 import { bingoTeil } from './bingo.js';
+import { bucketTeil, HAUPTLISTE } from './bucketlist.js';
 
 // Zuletzt geladene Daten { projekte, rolle }, nur im Arbeitsspeicher. Beim Öffnen sofort zeigen, dann frisch laden.
 let daten = null;
-// Gewählter Unterreiter (projekte oder bingo). Bleibt, solange die Seite offen ist.
+// Gewählter Unterreiter (projekte, bingo oder bucket; welche Liste, merkt sich bucketlist.js). Bleibt, solange die Seite offen ist.
 let teil = 'projekte';
 // Aufgeklappte Einträge (ids), solange die Seite offen ist
 const offen = new Set();
@@ -239,7 +242,7 @@ export function render(container, ctx) {
 
     // --- Laden ---
     const ladeStatus = el('p', { class: 'meldung besitz-lade', attrs: { role: 'status', 'aria-live': 'polite' } });
-    const neuLaden = el('button', { class: 'knopf knopf-zweit besitz-neu', text: 'Neu laden', attrs: { type: 'button' }, on: { click: () => (teil === 'bingo' ? bingo.laden : laden)() } });
+    const neuLaden = el('button', { class: 'knopf knopf-zweit besitz-neu', text: 'Neu laden', attrs: { type: 'button' }, on: { click: () => ladeTeil() } });
     async function laden() {
         neuLaden.disabled = true;
         ladeStatus.textContent = daten ? 'Aktualisiere …' : 'Lädt …';
@@ -258,25 +261,42 @@ export function render(container, ctx) {
 
     const neuKnopf = el('button', { class: 'knopf knopf-bereich', text: '+ Neues Projekt', attrs: { type: 'button', hidden: true }, on: { click: () => zeigeForm(null) } });
 
-    // --- Unterreiter Projekte · Bingo (Wunsch der Person, 24.11.2026) ---
+    // --- Unterreiter Projekte · Bingo · Bucket List · weitere Listen (Wunsch der Person, 24.11. und 23.12.2026) ---
     const bingo = bingoTeil({ oeffneDialog, dialog, ladeStatus });
+    const leiste = el('div', { class: 'ansichten', attrs: { 'data-unterreiter': true } });
+    let listen = [];
+    const bucket = bucketTeil({ listenGeaendert: (namen) => { listen = namen; baueLeiste(); } });
     const projekteTeil = el('div', { attrs: { id: 'projekte-teil-projekte' } }, [reiheStatus, listeBox]);
-    const teilKnoepfe = [['projekte', 'Projekte', projekteTeil], ['bingo', 'Bingo', bingo.box]].map(([id, text, box]) => [
-        id,
-        el('button', { class: 'ansicht', text, attrs: { type: 'button', 'aria-controls': box.id }, on: { click: () => zeigeTeil(id, true) } }),
-        box
-    ]);
+    const teile = { projekte: projekteTeil, bingo: bingo.box, bucket: bucket.box };
+    const ladeTeil = () => (teil === 'bingo' ? bingo.laden : teil === 'bucket' ? bucket.laden : laden)();
+    function baueLeiste() {
+        leeren(leiste);
+        const knopf = (text, gewaehlt, box, klick, bereich) => el('button', {
+            class: 'ansicht', text,
+            attrs: { type: 'button', 'aria-pressed': gewaehlt ? 'true' : 'false', 'aria-controls': box.id, 'data-bereich': bereich || null },
+            on: { click: klick }
+        });
+        leiste.append(
+            knopf('Projekte', teil === 'projekte', projekteTeil, () => zeigeTeil('projekte', true)),
+            knopf('Bingo', teil === 'bingo', bingo.box, () => zeigeTeil('bingo', true)),
+            // Listen der Bucket List in ihrem Rosé
+            ...['', ...listen].map((n) => knopf(n || HAUPTLISTE, teil === 'bucket' && bucket.liste() === n, bucket.box, () => {
+                bucket.waehle(n);
+                zeigeTeil('bucket', teil !== 'bucket');
+            }, 'bucketlist'))
+        );
+    }
     // nachladen = true: beim Wechsel frisch laden (ein Projekt kann inzwischen „fertig“ sein und einen Haken gesetzt haben)
     function zeigeTeil(id, nachladen) {
         teil = id;
-        teilKnoepfe.forEach(([k, knopf, box]) => {
-            knopf.setAttribute('aria-pressed', k === id ? 'true' : 'false');
-            box.hidden = k !== id;
-        });
+        Object.entries(teile).forEach(([k, box]) => { box.hidden = k !== id; });
         neuKnopf.hidden = id !== 'projekte' || !daten;
         ladeStatus.textContent = '';
-        if (nachladen) (id === 'bingo' ? bingo.laden : laden)();
+        baueLeiste();
+        if (nachladen) ladeTeil();
     }
+    // Alte Adresse #/bucketlist (und #/projekte/bucket) öffnet die Bucket List
+    if (ctx.teile && ctx.teile[0] === 'bucket') teil = 'bucket';
 
     container.append(
         el('div', { class: 'besitz-kopf' }, [
@@ -286,14 +306,17 @@ export function render(container, ctx) {
             ]),
             neuKnopf
         ]),
-        el('div', { class: 'ansichten', attrs: { 'data-unterreiter': true } }, teilKnoepfe.map(([, knopf]) => knopf)),
+        leiste,
         ladeStatus,
         projekteTeil,
         bingo.box,
+        bucket.box,
         neuLaden,
         dialog
     );
     zeigeTeil(teil, false);
     zeigeListe();
-    (teil === 'bingo' ? bingo.laden : laden)();
+    ladeTeil();
+    // Die Bucket List gleich mitladen, damit die Leiste ihre weiteren Listen kennt
+    if (teil !== 'bucket') bucket.laden();
 }

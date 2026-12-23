@@ -95,6 +95,9 @@
     background: var(--kachel);
 }
 
+/* Zweites Symbol (ab 1.13.53, „Projekte & Bucket“): am Handy in der Leiste unten nur das erste (Wunsch der Person, 23.12.2026) */
+.reiter-link .reiter-zusatz { display: none; }
+
 /* Handy: nur das Symbol, der Name bleibt für Bildschirmleser */
 .reiter-name {
     position: absolute;
@@ -191,6 +194,11 @@
         border-radius: 0 var(--rund) var(--rund) 0;
         gap: 10px;
     }
+
+    .reiter-link .reiter-zusatz { display: inline-block; margin-left: -6px; }
+    /* Lange Namen („Projekte & Bucket“) dürfen in der Seitenleiste umbrechen */
+    .reiter-link { white-space: normal; line-height: 1.2; }
+    .reiter-link .reiter-name { white-space: normal; min-width: 0; }
 
     .reiter-name {
         position: static;
