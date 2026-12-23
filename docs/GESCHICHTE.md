@@ -457,3 +457,5 @@ Prüfung gegen die Grundsätze (1.2):
 - **1.13.48** Finanzen: Das Skript zählt schon eingetragene Bafög-Beträge für spätere Monate noch nicht als erhalten.
 - **1.13.49** Finanzen (Wunsch der Person, 22.12.2026): Tippen auf eine Kachel mit Rückzahlungen öffnet ein Overlay, das je Abo Anteil, gezahlt und offen je Person zeigt.
 - **1.13.50** Finanzen (Wunsch der Person, 22.12.2026): Beträge unter dem Zahnrad gelten ab einem gewählten Monat. Der alte Betrag bleibt für die Monate davor, auch im Overlay der Abos.
+- **1.13.51** Bingo (Wunsch der Person, 23.12.2026): volle Zeilen und Spalten bekommen einen grünen Rahmen, bei einer vollen Diagonale bekommt jedes Feld einen eigenen Rahmen mit kleiner Lücke an den Ecken; über dem Raster steht „n Bingos · n von 25 geschafft“.
+- **1.13.52** Bingo (Wunsch der Person, 23.12.2026): die Rahmen der Felder einer vollen Diagonale sind an den Ecken mit einer schmalen Brücke verbunden.
