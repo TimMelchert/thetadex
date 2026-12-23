@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.13.42** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.13.43** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -467,9 +467,10 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
   - **Aktionen** (beide Rollen, Schreiben mit `LockService`): `projekte` (lesen), `projekt_speichern`, `projekt_loeschen`, `projekt_reihenfolge` (ändert `geaendert_am` nicht).
   - **Aussehen:** Taupe `#A39382` (siehe „Erscheinungsbild“), Bild `icons/werkzeug.svg` (Hammer und Schraubenschlüssel) vor der Überschrift, Reiter-Symbol Hammer (ab 1.8.10 Vorschlag E: Kopf mit abgeschrägter Seite, Wunsch der Person, 24.11.2026).
   - **Bingo** (Etappe 17, Plan eingearbeitet am 26.11.2026; Hinweise im Code auf `docs/PLAN-ETAPPE-17.md` meinen diesen Unterpunkt). Ab 1.9.1 hat der Reiter die Unterreiter **Projekte · Bingo** (`js/views/bingo.js`), der gewählte bleibt, solange die Seite offen ist.
-    - **Ziel:** ein Jahres-Vorsatz-Bingo, je Jahr 5 × 5 = 25 Felder, die Mitte ist ein normales Feld. So viele Felder wie möglich im Jahr abhaken. Volle Reihen werden nicht hervorgehoben, Felder tauschen gibt es nicht (Entscheidungen der Person, 24.11.2026).
+    - **Ziel:** ein Jahres-Vorsatz-Bingo, je Jahr 5 × 5 = 25 Felder, die Mitte ist ein normales Feld. So viele Felder wie möglich im Jahr abhaken. Felder tauschen gibt es nicht (Entscheidung der Person, 24.11.2026).
+      Ab 1.13.43 (Wunsch der Person, 23.12.2026): Jede volle Linie (5 Zeilen, 5 Spalten, 2 Diagonalen, also höchstens 12) bekommt einen grünen Rahmen (`--knopf-gruen`, SVG über dem Raster, Diagonale als schräges Band), über dem Raster steht „n Bingos · n von 25 geschafft“. Nur die App rechnet, Sheet und Skript bleiben gleich.
     - **Feld:** Bild, Textzeile (Pflicht, 40 Zeichen; im Raster höchstens zwei Zeilen) und ein Kästchen unten rechts (am Handy auf dem Bild, am PC im Feld). Abgehakt wird das Feld grau (Bild in Graustufen). Ohne Bild eine Fläche in Taupe.
-      Über dem Raster das Jahr mit ‹ › (alle Jahre mit Feldern, dieses und das nächste) und „n von 25 geschafft“. Ein Tipp aufs Feld öffnet ein Fenster (großes Bild, Projekt mit Status, „Geschafft“, „Bearbeiten“), ein leeres Feld zeigt „+“.
+      Über dem Raster das Jahr mit ‹ › (alle Jahre mit Feldern, dieses und das nächste) und „n Bingos · n von 25 geschafft“. Ein Tipp aufs Feld öffnet ein Fenster (großes Bild, Projekt mit Status, „Geschafft“, „Bearbeiten“), ein leeres Feld zeigt „+“.
       Formular: Ziel, Bild, Projekt, „Feld leeren“ (weich löschen). Alte Jahre bleiben und lassen sich ändern.
     - **Verknüpfung:** Ein Feld kann mit einem Projekt (nicht mit einem Abschnitt) verknüpft sein. Wird das Projekt auf „Fertig“ gesetzt, setzt das Skript den Haken aller verknüpften Felder (`bingoProjektFertig_` in `projektSpeichern_`); ein neues Feld zu einem fertigen Projekt hat ihn gleich.
       Abhaken und Haken abnehmen geht immer auch von Hand, auch bei verknüpften Feldern; wird das Projekt zurückgesetzt, bleibt der Haken (Wunsch der Person, 24.11.2026).
@@ -780,3 +781,4 @@ Letzte Versionen:
 - **1.13.40** Finanzen: nach einer Buchung aus einer SMS zurück zu „SMS“; neuer Haken „Ausgelegt“ (Geld kommt ganz zurück).
 - **1.13.41** Uni: Karten fertiger Module leicht grün.
 - **1.13.42** Finanzen-Auswertung: lange Zwecke in „Größte Ausgaben“ und „Letzte Buchungen“ werden gekürzt, statt die Seite am Handy breiter als den Bildschirm zu machen.
+- **1.13.43** Bingo: volle Reihen, Spalten und Diagonalen bekommen einen grünen Rahmen, oben steht die Zahl der Bingos.

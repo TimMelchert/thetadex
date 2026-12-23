@@ -1637,7 +1637,11 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 .bingo-jahr { margin: 0; min-width: 4ch; text-align: center; }
 .bingo-jahr-pfeil { min-width: 44px; min-height: 44px; padding: 0; font-size: 1.4rem; line-height: 1; }
 .bingo-zaehler { margin: 4px 0 10px; text-align: center; font-weight: 600; }
-.bingo-raster { list-style: none; margin: 0 auto var(--abstand); padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; max-width: 640px; }
+.bingo-flaeche { position: relative; max-width: 640px; margin: 0 auto var(--abstand); }
+.bingo-raster { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+/* Volle Linien (ab 1.13.43): grüner Rahmen über dem Raster, Tipps gehen durch */
+.bingo-rahmen { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.bingo-linie { fill: none; stroke: var(--knopf-gruen); stroke-width: 4px; stroke-linejoin: round; }
 .bingo-feld { position: relative; border: 1px solid var(--linie); border-radius: 8px; background: var(--kachel); overflow: hidden; }
 .bingo-feld-knopf { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .bingo-feld-knopf:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }

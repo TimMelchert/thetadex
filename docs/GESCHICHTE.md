@@ -449,3 +449,4 @@ Prüfung gegen die Grundsätze (1.2):
 - **1.13.37** Besitz (Wunsch der Person, 12.12.2026): Haken „nicht mehr im Besitz“ im Fenster setzt die Anzahl auf 0. Solche Items erscheinen mit Suchwort in der Liste mit Label (wie es wegging, aus Ausmisten) und zählen nicht als Items.
 - **1.13.39** Überall (Wunsch der Person, 20.12.2026): Am Handy wechselt Wischen nach links oder rechts den Unterreiter der ersten Ebene (`js/ui/wischen.js`, Leisten mit `data-unterreiter`). Nicht in Eingabefeldern, Fenstern, 3D-Modell, Diagrammen und seitlich blätternden Bereichen; das Board im Aktivismus behält sein eigenes Wischen.
 - **1.13.41** Uni (Wunsch der Person, 20.12.2026): Karten fertiger Module unter Uni → Module haben einen leichten grünen Hintergrund.
+- **1.13.43** Bingo (Wunsch der Person, 23.12.2026): volle Zeilen, Spalten und die zwei Diagonalen bekommen einen grünen Rahmen; über dem Raster steht „n Bingos · n von 25 geschafft“.

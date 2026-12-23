@@ -16,6 +16,51 @@ const FELDER = 25;
 const MAX_TEXT = 40;
 const STATUS_TEXT = { idee: 'Idee', laeuft: 'Läuft', pausiert: 'Pausiert', fertig: 'Fertig' };
 
+// Bingo-Linien (ab 1.13.43, Wunsch der Person, 23.12.2026): 5 Zeilen, 5 Spalten und die 2 Diagonalen.
+// Jede Linie ist eine Liste von Feldnummern (0 bis 24, Zeile für Zeile von links oben).
+const NULL_BIS_VIER = [0, 1, 2, 3, 4];
+const LINIEN = [
+    ...NULL_BIS_VIER.map((z) => ({ art: 'zeile', nr: z, felder: NULL_BIS_VIER.map((s) => z * 5 + s) })),
+    ...NULL_BIS_VIER.map((s) => ({ art: 'spalte', nr: s, felder: NULL_BIS_VIER.map((z) => z * 5 + s) })),
+    { art: 'diagonale', nr: 0, felder: NULL_BIS_VIER.map((i) => i * 6) },     // links oben nach rechts unten
+    { art: 'diagonale', nr: 1, felder: NULL_BIS_VIER.map((i) => i * 4 + 4) }  // rechts oben nach links unten
+];
+
+// Grüner Rahmen um eine volle Linie, als SVG über dem Raster (Maße in Feldern: 0 bis 5).
+// Nur feste Zahlen, keine Daten, darum ohne el().
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function rahmenForm(linie) {
+    const r = 0.03;
+    let form;
+    if (linie.art === 'diagonale') {
+        const b = 0.75; // Breite des schrägen Bandes am Rand
+        let punkte = [[r, r], [b, r], [5 - r, 5 - b], [5 - r, 5 - r], [5 - b, 5 - r], [r, b]];
+        if (linie.nr === 1) punkte = punkte.map(([x, y]) => [5 - x, y]);
+        form = document.createElementNS(SVG_NS, 'polygon');
+        form.setAttribute('points', punkte.map((p) => p.join(',')).join(' '));
+    } else {
+        const zeile = linie.art === 'zeile';
+        form = document.createElementNS(SVG_NS, 'rect');
+        form.setAttribute('x', String(zeile ? r : linie.nr + r));
+        form.setAttribute('y', String(zeile ? linie.nr + r : r));
+        form.setAttribute('width', String(zeile ? 5 - 2 * r : 1 - 2 * r));
+        form.setAttribute('height', String(zeile ? 1 - 2 * r : 5 - 2 * r));
+        form.setAttribute('rx', '0.08');
+    }
+    form.setAttribute('class', 'bingo-linie');
+    form.setAttribute('vector-effect', 'non-scaling-stroke');
+    return form;
+}
+function rahmenBild(volle) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'bingo-rahmen');
+    svg.setAttribute('viewBox', '0 0 5 5');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    volle.forEach((l) => svg.append(rahmenForm(l)));
+    return svg;
+}
+
 // Zuletzt geladenes Jahr { jahr, jahre, felder, projekte }, nur im Arbeitsspeicher
 let daten = null;
 // Gezeigtes Jahr; leer = dieses Jahr (bestimmt das Skript)
@@ -212,15 +257,20 @@ export function bingoTeil({ oeffneDialog, dialog, ladeStatus }) {
         const vorher = jahre.filter((j) => j < daten.jahr).pop();
         const nachher = jahre.find((j) => j > daten.jahr) || (daten.jahr < bis ? daten.jahr + 1 : null);
         const geschafft = daten.felder.filter((f) => f.erledigt).length;
+        const erledigt = new Set(daten.felder.filter((f) => f.erledigt).map((f) => f.feld));
+        const volle = LINIEN.filter((l) => l.felder.every((nr) => erledigt.has(nr)));
         box.append(
             el('div', { class: 'bingo-kopf' }, [
                 el('button', { class: 'knopf knopf-zweit bingo-jahr-pfeil', text: '‹', attrs: { type: 'button', 'aria-label': 'Jahr davor', disabled: !vorher }, on: { click: () => wechsle(vorher) } }),
                 el('h2', { class: 'bingo-jahr', text: String(daten.jahr) }),
                 el('button', { class: 'knopf knopf-zweit bingo-jahr-pfeil', text: '›', attrs: { type: 'button', 'aria-label': 'Jahr danach', disabled: !nachher }, on: { click: () => wechsle(nachher) } })
             ]),
-            el('p', { class: 'bingo-zaehler', text: geschafft + ' von ' + FELDER + ' geschafft' }),
+            el('p', { class: 'bingo-zaehler', text: (volle.length === 1 ? '1 Bingo' : volle.length + ' Bingos') + ' · ' + geschafft + ' von ' + FELDER + ' geschafft' }),
             hakenStatus,
-            el('ol', { class: 'bingo-raster', attrs: { 'aria-label': 'Bingo ' + daten.jahr } }, Array.from({ length: FELDER }, (_, nr) => feld(nr)))
+            el('div', { class: 'bingo-flaeche' }, [
+                el('ol', { class: 'bingo-raster', attrs: { 'aria-label': 'Bingo ' + daten.jahr } }, Array.from({ length: FELDER }, (_, nr) => feld(nr))),
+                volle.length ? rahmenBild(volle) : null
+            ])
         );
     }
 
