@@ -27,29 +27,25 @@ const LINIEN = [
 ];
 
 // Grüner Rahmen um eine volle Linie, als SVG über dem Raster (Maße in Feldern: 0 bis 5).
+// Zeilen und Spalten: ein Rahmen um die ganze Linie. Diagonalen: jedes Feld einen eigenen Rahmen,
+// an den Ecken bleibt eine kleine Lücke (Wunsch der Person, 23.12.2026).
 // Nur feste Zahlen, keine Daten, darum ohne el().
 const SVG_NS = 'http://www.w3.org/2000/svg';
-function rahmenForm(linie) {
-    const r = 0.03;
-    let form;
-    if (linie.art === 'diagonale') {
-        const b = 0.75; // Breite des schrägen Bandes am Rand
-        let punkte = [[r, r], [b, r], [5 - r, 5 - b], [5 - r, 5 - r], [5 - b, 5 - r], [r, b]];
-        if (linie.nr === 1) punkte = punkte.map(([x, y]) => [5 - x, y]);
-        form = document.createElementNS(SVG_NS, 'polygon');
-        form.setAttribute('points', punkte.map((p) => p.join(',')).join(' '));
-    } else {
-        const zeile = linie.art === 'zeile';
-        form = document.createElementNS(SVG_NS, 'rect');
-        form.setAttribute('x', String(zeile ? r : linie.nr + r));
-        form.setAttribute('y', String(zeile ? linie.nr + r : r));
-        form.setAttribute('width', String(zeile ? 5 - 2 * r : 1 - 2 * r));
-        form.setAttribute('height', String(zeile ? 1 - 2 * r : 5 - 2 * r));
-        form.setAttribute('rx', '0.08');
-    }
+function rahmenRechteck(x, y, breite, hoehe, r) {
+    const form = document.createElementNS(SVG_NS, 'rect');
+    form.setAttribute('x', String(x + r));
+    form.setAttribute('y', String(y + r));
+    form.setAttribute('width', String(breite - 2 * r));
+    form.setAttribute('height', String(hoehe - 2 * r));
+    form.setAttribute('rx', '0.08');
     form.setAttribute('class', 'bingo-linie');
     form.setAttribute('vector-effect', 'non-scaling-stroke');
     return form;
+}
+function rahmenFormen(linie) {
+    if (linie.art === 'zeile') return [rahmenRechteck(0, linie.nr, 5, 1, 0.03)];
+    if (linie.art === 'spalte') return [rahmenRechteck(linie.nr, 0, 1, 5, 0.03)];
+    return linie.felder.map((nr) => rahmenRechteck(nr % 5, Math.floor(nr / 5), 1, 1, 0.07));
 }
 function rahmenBild(volle) {
     const svg = document.createElementNS(SVG_NS, 'svg');
@@ -57,7 +53,7 @@ function rahmenBild(volle) {
     svg.setAttribute('viewBox', '0 0 5 5');
     svg.setAttribute('preserveAspectRatio', 'none');
     svg.setAttribute('aria-hidden', 'true');
-    volle.forEach((l) => svg.append(rahmenForm(l)));
+    volle.forEach((l) => svg.append(...rahmenFormen(l)));
     return svg;
 }
 
