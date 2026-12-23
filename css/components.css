@@ -137,6 +137,8 @@
     text-decoration: none;
     font-weight: 600;
 }
+/* Zwei Symbole nebeneinander (ab 1.13.53, „Projekte & Bucket“) */
+.reiter-symbole { display: inline-flex; flex: 0 0 auto; gap: 2px; }
 /* Lange Namen (ab 1.13.1: „Traumtagebuch“) brechen mit Trennstrich um, statt über die Kachel hinauszuragen */
 .kachel-link > span:last-child { min-width: 0; hyphens: auto; overflow-wrap: anywhere; }
 
@@ -1693,6 +1695,9 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 .bingo-text { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; height: 2.4em;
     margin: 3px 4px 4px; font-size: 0.7rem; line-height: 1.2; hyphens: auto; overflow-wrap: break-word; }
 .bingo .meldung:empty { display: none; }
+/* Bucket List als Unterreiter (ab 1.13.53): Knopf „+ Neues Ziel“ oben rechts */
+.bucket-kopf { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.bucket-kopf:has(> [hidden]:only-child) { display: none; }
 .bingo-feld.ist-leer .bingo-feld-knopf { align-items: center; justify-content: center; min-height: 100%; aspect-ratio: 1 / 1.35; font-size: 1.4rem; color: var(--schrift-leise); }
 /* Tippfläche größer als das Kästchen: die ganze untere rechte Ecke */
 .bingo-haken { position: absolute; right: 0; bottom: calc(2.4em * 0.7 + 7px); display: flex; align-items: flex-end; justify-content: flex-end; width: 32px; height: 32px; padding: 4px; cursor: pointer; }

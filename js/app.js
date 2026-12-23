@@ -19,7 +19,6 @@ import * as dsa from './views/dsa.js';
 import * as karte from './views/karte.js';
 import * as visitenkarte from './views/visitenkarte.js';
 import * as herbarium from './views/herbarium.js';
-import * as bucketlist from './views/bucketlist.js';
 import * as packlisten from './views/packlisten.js';
 import * as traumtagebuch from './views/traumtagebuch.js';
 import * as projekte from './views/projekte.js';
@@ -55,7 +54,8 @@ ANSICHTEN.pnp = dsa;
 ANSICHTEN.karte = karte;
 ANSICHTEN.visitenkarte = visitenkarte;
 ANSICHTEN.herbarium = herbarium;
-ANSICHTEN.bucketlist = bucketlist;
+// Bucket List ab 1.13.53 im Reiter „Projekte & Bucket“: alte Adresse (Lesezeichen) weiterleiten
+ANSICHTEN.bucketlist = { render: () => location.replace('#/projekte/bucket') };
 ANSICHTEN.packlisten = packlisten;
 ANSICHTEN.traumtagebuch = traumtagebuch;
 ANSICHTEN.projekte = projekte;
@@ -90,6 +90,7 @@ function baueReiter(sichtbar) {
             attrs: { href: '#/' + b.id, 'data-route': b.id, 'data-bereich': b.id }
         }, [
             el('span', { class: 'reiter-symbol', attrs: { 'data-symbol': b.id, 'aria-hidden': 'true' } }),
+            b.zusatzSymbol ? el('span', { class: 'reiter-symbol reiter-zusatz', attrs: { 'data-symbol': b.zusatzSymbol, 'aria-hidden': 'true' } }) : null,
             el('span', { class: 'reiter-name', text: b.titel })
         ]));
         if (!b.nurBreit && ++schmal === mitte) leiste.append(start);

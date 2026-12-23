@@ -1,4 +1,6 @@
-// Reiter Bucket List (Etappe 14, docs/PLAN-ETAPPE-14.md). Eine gemeinsame Liste von Zielen.
+// Bucket List (Etappe 14, docs/PLAN-ETAPPE-14.md). Eine gemeinsame Liste von Zielen.
+// Ab 1.13.53 kein eigener Reiter mehr: Die Listen sind Unterreiter im Reiter „Projekte & Bucket“ (js/views/projekte.js),
+// nach Projekte und Bingo (Wunsch der Person, 23.12.2026). Die Leiste baut projekte.js, diese Datei meldet ihr die Namen der Listen.
 // Oben die offenen Ziele, unten „Erreicht“; beide mit Pfeilen ^ und v sortierbar (wie die Abteilungen der Einkaufsliste).
 // Ein Tipp auf den Titel klappt das Ziel auf (Bild, Notiz, „erreicht am“). Person und Partner*in dürfen alles (ab 16.4).
 // Weitere Listen (ab 14.3, Wunsch der Person, 23.11.2026): Jede Liste mit Namen ist ein eigener Unterreiter neben der Hauptliste.
@@ -17,7 +19,7 @@ let daten = null;
 let offenId = null;
 // Gewählte Liste (Unterreiter): leer = Hauptliste. Bleibt, solange die Seite offen ist.
 let listeWahl = '';
-const HAUPTLISTE = 'Meine';
+export const HAUPTLISTE = 'Bucket List'; // vorher „Meine“ (Wunsch der Person, 23.12.2026)
 // Schon geladene Bilder (Drive-Kennung → data:-Bild), nur im Arbeitsspeicher
 const bilder = bildSpeicher('gemeinsam');
 const MAX_TITEL = 80;
@@ -41,7 +43,8 @@ function listenNamen() {
     return namen.sort(vergleiche);
 }
 
-export function render(container, ctx) {
+// listenGeaendert(namen): nach jedem Zeichnen die Namen der weiteren Listen (ohne Hauptliste)
+export function bucketTeil({ listenGeaendert }) {
     const dialog = el('dialog', { class: 'besitz-dialog', attrs: { 'aria-labelledby': 'bucket-dialog-titel' } });
     let sendet = false; // gegen doppeltes Senden durch mehrfaches Tippen
     // Ändern dürfen Person und Partner*in (ab 16.4, Wunsch der Person, 23.11.2026); das Skript prüft es auch
@@ -279,18 +282,17 @@ export function render(container, ctx) {
 
     // --- Liste: offen oben, „Erreicht“ unten ---
     const listeBox = el('div', { class: 'bucket-liste' });
-    const listenLeiste = el('div', { class: 'ansichten', attrs: { role: 'group', 'aria-label': 'Listen', hidden: true, 'data-unterreiter': true } });
     function zeigeListen() {
-        leeren(listenLeiste);
         const namen = listenNamen();
         // Gewählte Liste gibt es nicht mehr (zum Beispiel letztes Ziel verschoben): zurück zur Hauptliste
         if (listeWahl && !namen.some((n) => klein(n) === klein(listeWahl))) listeWahl = '';
-        listenLeiste.hidden = !namen.length;
-        ['', ...namen].forEach((n) => listenLeiste.append(el('button', {
-            class: 'ansicht', text: n || HAUPTLISTE,
-            attrs: { type: 'button', 'aria-pressed': klein(n) === klein(listeWahl) ? 'true' : 'false' },
-            on: { click: () => { listeWahl = n; offenId = null; zeigeListe(); } }
-        })));
+        listenGeaendert(namen);
+    }
+    // Liste wählen (vom Unterreiter in projekte.js): '' = Hauptliste
+    function waehle(n) {
+        listeWahl = n;
+        offenId = null;
+        zeigeListe();
     }
     function zeigeListe() {
         leeren(listeBox);
@@ -313,9 +315,7 @@ export function render(container, ctx) {
 
     // --- Laden ---
     const ladeStatus = el('p', { class: 'meldung besitz-lade', attrs: { role: 'status', 'aria-live': 'polite' } });
-    const neuLaden = el('button', { class: 'knopf knopf-zweit besitz-neu', text: 'Neu laden', attrs: { type: 'button' }, on: { click: () => laden() } });
     async function laden() {
-        neuLaden.disabled = true;
         ladeStatus.textContent = daten ? 'Aktualisiere …' : 'Lädt …';
         try {
             const d = await api('gemeinsam', 'bucket');
@@ -325,28 +325,19 @@ export function render(container, ctx) {
         } catch (e) {
             ladeStatus.textContent = 'Laden fehlgeschlagen: ' + e.message
                 + (e.code === 'aktion' ? ' Bitte im Sheet „Gemeinsam“ die neue Fassung des Skripts einfügen, „einrichten“ ausführen und bereitstellen (Schritt 14.1).' : '');
-        } finally {
-            neuLaden.disabled = false;
         }
     }
 
     const neuKnopf = el('button', { class: 'knopf knopf-bereich', text: '+ Neues Ziel', attrs: { type: 'button', hidden: true }, on: { click: () => zeigeForm(null) } });
-    container.append(
-        el('div', { class: 'besitz-kopf' }, [
-            el('h1', { class: 'bereich-titel titel-mit-emoji' }, [
-                el('span', { class: 'titel-emoji', text: '🎯', attrs: { 'aria-hidden': 'true' } }),
-                el('span', { text: ctx.bereich.titel })
-            ]),
-            neuKnopf
-        ]),
-        listenLeiste,
+    // Rosé der Bucket List bleibt (Wunsch der Person, 23.12.2026): data-bereich setzt --bereich für diesen Teil
+    const box = el('div', { class: 'bucket', attrs: { id: 'projekte-teil-bucket', 'data-bereich': 'bucketlist' } }, [
+        el('div', { class: 'bucket-kopf' }, [neuKnopf]),
         ladeStatus,
         listeStatus,
         reiheStatus,
         listeBox,
-        neuLaden,
         dialog
-    );
+    ]);
     zeigeListe();
-    laden();
+    return { box, laden, waehle, liste: () => listeWahl };
 }
