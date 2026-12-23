@@ -54,11 +54,14 @@ async function holeBesitz() {
     }
     return besitzItems;
 }
-// Vorschläge „Name · Ort“ → Item
+// Vorschläge „Name“ → Item (ab 1.13.55 ohne Ort, Wunsch der Person). Nur wenn mehrere Items gleich heißen,
+// steht der Ort dahinter, damit man sie auseinanderhalten kann.
 function besitzVorschlaege(items) {
     const zu = new Map();
+    const zahl = new Map();
+    items.forEach((s) => zahl.set(klein(s.name), (zahl.get(klein(s.name)) || 0) + 1));
     items.forEach((s) => {
-        const basis = s.name + (s.ort ? ' · ' + s.ort : '');
+        const basis = s.name + (s.ort && zahl.get(klein(s.name)) > 1 ? ' · ' + s.ort : '');
         let t = basis;
         for (let k = 2; zu.has(t); k++) t = basis + ' (' + k + ')'; // gleicher Name am gleichen Ort
         zu.set(t, s);
@@ -130,7 +133,7 @@ export function render(container, ctx) {
     }
 
     // --- Formular: neu oder ändern ---
-    // Füllt das Suchfeld „Item aus dem Besitz“: Vorschlag „Name · Ort“ → id
+    // Füllt das Suchfeld „Item aus dem Besitz“: Vorschlag → id
     async function ladeBesitz(wahl, hinweis, zuId) {
         if (!besitzItems) hinweis.textContent = 'Items aus dem Besitz laden …';
         try {
