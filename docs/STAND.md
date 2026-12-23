@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.13.54** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.13.55** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -428,7 +428,7 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
 - **Packlisten, Sheet „Leben“** (Etappe 15, Plan eingearbeitet am 23.11.2026). Reiter `#/packlisten`, Skript `leben`, nur die Person (`APP_PIN`), kein Teilen, kein Partner-Zugang.
   Am Handy nur als Kachel, am PC auch in der Seitenleiste (`nurBreit`). Hinweise im Code auf `docs/PLAN-ETAPPE-15.md` meinen diesen Abschnitt.
   - **Ziel:** feste Listen je Anlass (Wunsch der Person: keine Vorlagen, keine Kopien je Reise). Namen der Listen stehen nur im Sheet. Ab 1.13.54 wählt ein Dropdown die Liste (Wunsch der Person, 23.12.2026; vorher Unterreiter), Gruppen „Feste Listen“, „Einmalig“, „Geschlossen“. „+ Neue Liste“ legt eine feste Liste mit dem ersten Eintrag an.
-  - **Einmalige Listen** (ab 1.13.54, Wunsch der Person, 23.12.2026) für einzelne Termine: „+ Neue Liste“ mit Haken „Einmalig“, nur der Name. Über der Liste (nicht im Fenster) steht eine Suchleiste: Item aus dem Besitz (Anzahl größer 0), Anzahl, „Hinzufügen“. Gruppe = Kategorie im Besitz. Der Besitz wird nur gelesen, seine Anzahl ändert sich nie. Jedes Item nur einmal je Liste.
+  - **Einmalige Listen** (ab 1.13.54, Wunsch der Person, 23.12.2026) für einzelne Termine: „+ Neue Liste“ mit Haken „Einmalig“, nur der Name. Über der Liste (nicht im Fenster) steht eine Suchleiste: Item aus dem Besitz (Anzahl größer 0; ab 1.13.55 nur der Name, der Ort nur bei gleichen Namen), Anzahl, „Hinzufügen“. Gruppe = Kategorie im Besitz. Der Besitz wird nur gelesen, seine Anzahl ändert sich nie. Jedes Item nur einmal je Liste.
     „Liste schließen“ (Rückfrage, wenn Eingepacktes noch nicht zurück ist) oder von selbst, sobald alle Einträge „Zurück“ haben. Geschlossene Listen bleiben im Dropdown zum Ansehen, sind gesperrt und lassen sich „Wieder öffnen“. Eine leere Liste wird beim Schließen weich gelöscht. Der Zähler „Nutzungen“ steht hier nur bei Items, die im Besitz schon einen Zähler haben.
     Blatt `pack_listen`: `id, name, geschlossen_am, erstellt_am, geaendert_am, geloescht` (`geschlossen_am` leer = offen). Nur einmalige Listen stehen darin; umbenennen dann in beiden Blättern. Fehlt das Blatt, gehen die festen Listen weiter.
   - **Eintrag:** Name (Pflicht, 80), Gruppe (40), Anzahl (freiwillig, 1 bis 999), keine Notiz. Zwei Haken „Hin“ (eingepackt) und „Zurück“ (wieder eingepackt); ein Tipp speichert sofort, bei Fehler springt der Haken zurück.
@@ -807,3 +807,4 @@ Letzte Versionen:
 - **1.13.52** Bingo: die Rahmen einer Diagonale sind an den Ecken mit einer schmalen Brücke verbunden.
 - **1.13.53** Projekte und Bucket List sind ein Reiter „Projekte & Bucket“ mit den Unterreitern Projekte, Bingo, Bucket List und den weiteren Listen.
 - **1.13.54** Packlisten: Dropdown statt Unterreiter; einmalige Listen mit Suchleiste aus dem Besitz und „Liste schließen“ (neue `Code.gs` im Skript `leben` und `einrichten` nötig).
+- **1.13.55** Packlisten: Die Suche im Besitz zeigt nur den Namen, den Ort nur bei gleichnamigen Items.
