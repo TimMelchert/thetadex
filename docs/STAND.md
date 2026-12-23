@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.13.51** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.13.52** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -477,7 +477,7 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
   - **Aussehen:** Taupe `#A39382` (siehe „Erscheinungsbild“), Bild `icons/werkzeug.svg` (Hammer und Schraubenschlüssel) vor der Überschrift, Reiter-Symbol Hammer (ab 1.8.10 Vorschlag E: Kopf mit abgeschrägter Seite, Wunsch der Person, 24.11.2026).
   - **Bingo** (Etappe 17, Plan eingearbeitet am 26.11.2026; Hinweise im Code auf `docs/PLAN-ETAPPE-17.md` meinen diesen Unterpunkt). Ab 1.9.1 hat der Reiter die Unterreiter **Projekte · Bingo** (`js/views/bingo.js`), der gewählte bleibt, solange die Seite offen ist.
     - **Ziel:** ein Jahres-Vorsatz-Bingo, je Jahr 5 × 5 = 25 Felder, die Mitte ist ein normales Feld. So viele Felder wie möglich im Jahr abhaken. Felder tauschen gibt es nicht (Entscheidung der Person, 24.11.2026).
-      Ab 1.13.51 (Wunsch der Person, 23.12.2026): Jede volle Linie (5 Zeilen, 5 Spalten, 2 Diagonalen, also höchstens 12) bekommt einen grünen Rahmen (`--knopf-gruen`, SVG über dem Raster). Zeilen und Spalten einen Rahmen um die ganze Linie, Diagonalen einen Rahmen je Feld mit kleiner Lücke an den Ecken. Über dem Raster steht „n Bingos · n von 25 geschafft“. Nur die App rechnet, Sheet und Skript bleiben gleich.
+      Ab 1.13.51 (Wunsch der Person, 23.12.2026): Jede volle Linie (5 Zeilen, 5 Spalten, 2 Diagonalen, also höchstens 12) bekommt einen grünen Rahmen (`--knopf-gruen`, SVG über dem Raster). Zeilen und Spalten einen Rahmen um die ganze Linie, Diagonalen einen Rahmen je Feld, an den Ecken mit einer schmalen Brücke verbunden (ab 1.13.52, Wunsch der Person, 23.12.2026). Über dem Raster steht „n Bingos · n von 25 geschafft“. Nur die App rechnet, Sheet und Skript bleiben gleich.
     - **Feld:** Bild, Textzeile (Pflicht, 40 Zeichen; im Raster höchstens zwei Zeilen) und ein Kästchen unten rechts (am Handy auf dem Bild, am PC im Feld). Abgehakt wird das Feld grau (Bild in Graustufen). Ohne Bild eine Fläche in Taupe.
       Über dem Raster das Jahr mit ‹ › (alle Jahre mit Feldern, dieses und das nächste) und „n Bingos · n von 25 geschafft“. Ein Tipp aufs Feld öffnet ein Fenster (großes Bild, Projekt mit Status, „Geschafft“, „Bearbeiten“), ein leeres Feld zeigt „+“.
       Formular: Ziel, Bild, Projekt, „Feld leeren“ (weich löschen). Alte Jahre bleiben und lassen sich ändern.
@@ -799,3 +799,4 @@ Letzte Versionen:
 - **1.13.49** Finanzen-Auswertung: Overlay „Abos: wer schuldet was?“ über die Kacheln Abos und Wohnen.
 - **1.13.50** Finanz-Einstellungen: geänderte Beträge mit „gilt ab“, alte Monate behalten den alten Betrag (neue `Code.gs` nötig).
 - **1.13.51** Bingo: volle Reihen und Spalten bekommen einen grünen Rahmen, bei einer vollen Diagonale jedes Feld einen eigenen; oben steht die Zahl der Bingos.
+- **1.13.52** Bingo: die Rahmen einer Diagonale sind an den Ecken mit einer schmalen Brücke verbunden.

@@ -27,8 +27,8 @@ const LINIEN = [
 ];
 
 // Grüner Rahmen um eine volle Linie, als SVG über dem Raster (Maße in Feldern: 0 bis 5).
-// Zeilen und Spalten: ein Rahmen um die ganze Linie. Diagonalen: jedes Feld einen eigenen Rahmen,
-// an den Ecken bleibt eine kleine Lücke (Wunsch der Person, 23.12.2026).
+// Zeilen und Spalten: ein Rahmen um die ganze Linie. Diagonalen: jedes Feld hat seinen Rahmen, an den Ecken
+// verbindet eine schmale Brücke die Felder, so läuft keine Linie über offene Felder (Wunsch der Person, 23.12.2026).
 // Nur feste Zahlen, keine Daten, darum ohne el().
 const SVG_NS = 'http://www.w3.org/2000/svg';
 function rahmenRechteck(x, y, breite, hoehe, r) {
@@ -38,14 +38,36 @@ function rahmenRechteck(x, y, breite, hoehe, r) {
     form.setAttribute('width', String(breite - 2 * r));
     form.setAttribute('height', String(hoehe - 2 * r));
     form.setAttribute('rx', '0.08');
-    form.setAttribute('class', 'bingo-linie');
-    form.setAttribute('vector-effect', 'non-scaling-stroke');
     return form;
+}
+// Umriss der Diagonale von links oben nach rechts unten: Feld k liegt bei (k, k), r = Abstand zum Feldrand, w = Breite der Brücke
+function diagonalPunkte(r, w) {
+    const oben = [[r, r]];
+    const unten = [];
+    for (let k = 0; k < 5; k++) {
+        if (k > 0) oben.push([k + r + w, k + r]);       // Brücke kommt oben ins Feld
+        oben.push([k + 1 - r, k + r]);                  // obere Kante
+        if (k < 4) oben.push([k + 1 - r, k + 1 - r - w]); // rechte Kante bis zur Brücke
+        else oben.push([5 - r, 5 - r]);
+    }
+    for (let k = 4; k >= 0; k--) {
+        unten.push([k + r, k + 1 - r]);                 // untere Kante
+        if (k > 0) {
+            unten.push([k + r, k + r + w]);             // linke Kante bis zur Brücke
+            unten.push([k - r - w, k - r]);             // Brücke ins Feld davor
+        }
+    }
+    if (unten.length) unten[unten.length - 1] = [r, 1 - r];
+    return oben.concat(unten);
 }
 function rahmenFormen(linie) {
     if (linie.art === 'zeile') return [rahmenRechteck(0, linie.nr, 5, 1, 0.03)];
     if (linie.art === 'spalte') return [rahmenRechteck(linie.nr, 0, 1, 5, 0.03)];
-    return linie.felder.map((nr) => rahmenRechteck(nr % 5, Math.floor(nr / 5), 1, 1, 0.07));
+    let punkte = diagonalPunkte(0.07, 0.06);
+    if (linie.nr === 1) punkte = punkte.map(([x, y]) => [5 - x, y]);
+    const form = document.createElementNS(SVG_NS, 'polygon');
+    form.setAttribute('points', punkte.map((p) => p.map((z) => Math.round(z * 1000) / 1000).join(',')).join(' '));
+    return [form];
 }
 function rahmenBild(volle) {
     const svg = document.createElementNS(SVG_NS, 'svg');
@@ -53,7 +75,11 @@ function rahmenBild(volle) {
     svg.setAttribute('viewBox', '0 0 5 5');
     svg.setAttribute('preserveAspectRatio', 'none');
     svg.setAttribute('aria-hidden', 'true');
-    volle.forEach((l) => svg.append(...rahmenFormen(l)));
+    volle.forEach((l) => rahmenFormen(l).forEach((form) => {
+        form.setAttribute('class', 'bingo-linie');
+        form.setAttribute('vector-effect', 'non-scaling-stroke');
+        svg.append(form);
+    }));
     return svg;
 }
 
