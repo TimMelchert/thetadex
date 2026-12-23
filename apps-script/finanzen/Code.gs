@@ -262,15 +262,32 @@ function getAnalyseData() {
     .filter(m => m.jahr === tabellenJahr)
     .map(m => ({ monat: m.monat, ausgaben: m.ausgabenGesamt, einnahmen: m.einnahmenGesamt, bilanz: m.bilanz }));
 
-  // Bafög-Daten (Zellen I4, J4, K4)
-  let bafoegData = { zahlung: 0, darlehen: 0, rueckzahlung: 0 };
+  // Bafög-Daten (Zellen I4, J4, K4) und die Zahlungen je Monat (B=Jahr, C=Monat, D=Gesamt, F=Darlehen, ab Zeile 5, nur mit Betrag).
+  // Schon eingetragene Beträge für spätere Monate zählen noch nicht als erhalten und werden abgezogen.
+  let bafoegData = { zahlung: 0, darlehen: 0, rueckzahlung: 0, monate: [] };
   if (bafoegSheet) {
     const bValues = bafoegSheet.getRange("I4:K4").getValues()[0];
     bafoegData = {
       zahlung: Number(bValues[0]) || 0,
       darlehen: Number(bValues[1]) || 0,
-      rueckzahlung: Number(bValues[2]) || 0
+      rueckzahlung: Number(bValues[2]) || 0,
+      monate: []
     };
+    const bLetzte = bafoegSheet.getLastRow();
+    if (bLetzte >= 5) {
+      const heuteMonat = new Date().getFullYear() * 12 + new Date().getMonth();
+      bafoegSheet.getRange(5, 2, bLetzte - 4, 5).getValues().forEach(r => {
+        const jahr = Number(r[0]) || 0, monat = String(r[1]).trim(), betrag = Number(r[2]) || 0;
+        const nr = MONATE_.indexOf(monat);
+        if (!jahr || nr === -1 || !(betrag > 0)) return;
+        if (jahr * 12 + nr > heuteMonat) {
+          bafoegData.zahlung -= betrag;
+          bafoegData.darlehen -= Number(r[4]) || 0;
+        } else {
+          bafoegData.monate.push({ jahr: jahr, monat: monat, betrag: betrag });
+        }
+      });
+    }
   }
 
   // Oberste Ebene = aktueller Monat (wie bisher), dazu alle Monate, Rückzahlungen und bezahlte Zwecke (Fixkosten)
@@ -300,7 +317,7 @@ function getZweckSummen_() {
   if (einst.error) return out;
   var rueck = {}, fest = {};
   einst.rueckzahlungen.forEach(function (r) { rueck[String(r.zweck).trim().toLowerCase() + "|" + String(r.kategorie).trim().toLowerCase()] = true; });
-  einst.zwecke.forEach(function (z) { if (z.betrag) fest[String(z.name).trim().toLowerCase()] = true; });
+  einst.zwecke.forEach(function (z) { if (z.betrag || z.frueher.length) fest[String(z.name).trim().toLowerCase()] = true; });
   ["Konto", "Paypal", "Kreditkarte", "Portemonnaie"].forEach(function (name) {
     var konto = kontoDaten_(name);
     if (!konto) return;
@@ -656,6 +673,7 @@ function einstellungenLesen_() {
   };
 
   var aus = { zwecke: [], kategorien: [], rueckzahlungen: [], eigenanteile: {}, smsWoerter: [] };
+  var frueher = {};  // ab 1.13.50: frühere Beträge je Zweck, [{ bis: "2026-12", betrag: 23.98 }]
   for (var i = 1; i < text.length && i <= 500; i++) {
     var z = text[i];
     var liste = zelle(z, "liste").toLowerCase();
@@ -666,11 +684,21 @@ function einstellungenLesen_() {
     else if (liste === "rueckzahlung" && name && kat) aus.rueckzahlungen.push({ name: name, kategorie: kat, zweck: zelle(z, "zweck"), betrag: betrag(i) });
     else if (liste === "eigenanteil" && kat) aus.eigenanteile[kat] = betrag(i) || 0;
     else if (liste === "sms" && name) aus.smsWoerter.push({ name: name, zweck: zelle(z, "zweck"), kategorie: kat });
+    else if (liste === "frueher" && name && einstBis_(zelle(z, "monate"))) {
+      var f = einstKlein_(name);
+      (frueher[f] = frueher[f] || []).push({ bis: einstBis_(zelle(z, "monate")), betrag: betrag(i) || 0 });
+    }
   }
+  // Der Zweck einer Rückzahlung steht auch bei den festen Zwecken (für die Auswahl beim Buchen): Dort zählt der Betrag nicht
+  var rueckZwecke = {};
+  aus.rueckzahlungen.forEach(function (r) { r.frueher = frueher[einstKlein_(r.zweck)] || []; rueckZwecke[einstKlein_(r.zweck)] = true; });
+  aus.zwecke.forEach(function (z) { z.frueher = (!rueckZwecke[einstKlein_(z.name)] && frueher[einstKlein_(z.name)]) || []; });
   // Ab 1.13.34: Soll-Betrag je SMS-Wort (Betrag des Zwecks oder der Rückzahlung), damit die App bei gleichen Wörtern den passenden Zweck wählt
   var soll = {};
-  aus.zwecke.forEach(function (z) { if (z.betrag) soll[z.name.toLowerCase()] = z.betrag; });
-  aus.rueckzahlungen.forEach(function (r) { if (r.betrag && r.zweck) soll[r.zweck.toLowerCase()] = r.betrag; });
+  var jetzt = einstMonat_(new Date().getFullYear() * 12 + new Date().getMonth());
+  var heute = function (x) { return einstBetragAm_(x.betrag, x.frueher, jetzt); };
+  aus.zwecke.forEach(function (z) { if (heute(z)) soll[z.name.toLowerCase()] = heute(z); });
+  aus.rueckzahlungen.forEach(function (r) { if (r.zweck && heute(r)) soll[r.zweck.toLowerCase()] = heute(r); });
   aus.smsWoerter.forEach(function (w) { w.soll = soll[String(w.zweck).toLowerCase()] || null; });
   return aus;
 }
@@ -681,6 +709,70 @@ function einstellungenLesen_() {
 // wie die App sie geladen hat (sonst wurde im Sheet inzwischen etwas verschoben oder geändert).
 
 var EINST_LISTEN_ = ["zweck", "kategorie", "rueckzahlung", "eigenanteil", "sms"];
+
+// --- Frühere Beträge (ab 1.13.50, Wunsch der Person, 22.12.2026: "gilt ab") ---
+// Der Betrag eines Zwecks oder einer Rückzahlung ist immer der neueste. Ändert er sich "gilt ab" einem Monat, legt das
+// Skript den alten Betrag als eigene Zeile ab: liste "frueher", name = Zweck, betrag = alter Betrag, monate = "bis 2026-12".
+// 0 heißt: davor war nichts fällig. Diese Zeilen schreibt nur das Skript.
+
+// "bis 2026-12" -> "2026-12", sonst ""
+function einstBis_(text) {
+  var t = /^bis (\d{4}-(0[1-9]|1[0-2]))$/.exec(String(text).trim());
+  return t ? t[1] : "";
+}
+
+// Fortlaufender Monat (Jahr * 12 + Monat ab 0) -> "2026-12"
+function einstMonat_(index) {
+  return Math.floor(index / 12) + "-" + ("0" + ((index % 12) + 1)).slice(-2);
+}
+
+// Betrag in einem Monat: der frühere mit dem nächsten "bis", das den Monat noch einschließt, sonst der heutige
+function einstBetragAm_(betrag, frueher, monat) {
+  var passend = frueher.filter(function (f) { return f.bis >= monat; }).sort(function (a, c) { return a.bis < c.bis ? -1 : 1; })[0];
+  return passend ? passend.betrag : (Number(betrag) || 0);
+}
+
+// Nach dem Speichern: frühere Beträge an neue Namen anpassen und bei "gilt ab" den alten Betrag ablegen.
+// paare: [{ alt: alter Zweck, neu: neuer Zweck, kategorie, vorher: alter Betrag, nachher: neuer Betrag }]
+function einstFrueherAbgleichen_(b, paare, giltAb) {
+  var zeilen = (einstellungenListe_().zeilen || []).filter(function (z) { return z.liste === "frueher"; });
+  var weg = [], neu = [];
+  paare.forEach(function (p) {
+    var eigene = zeilen.filter(function (z) { return einstKlein_(z.name) === einstKlein_(p.alt); });
+    if (String(p.alt) !== String(p.neu)) eigene.forEach(function (z) { b.blatt.getRange(z.zeile, b.sp.name + 1).setValue(p.neu); });
+    if (!giltAb || (Number(p.vorher) || 0) === (Number(p.nachher) || 0)) return;
+    var t = giltAb.split("-");
+    var bis = einstMonat_(Number(t[0]) * 12 + Number(t[1]) - 2);  // letzter Monat mit dem alten Betrag
+    var alte = eigene.map(function (z) { return { bis: einstBis_(z.monate), betrag: z.betrag || 0, zeile: z.zeile }; });
+    var davor = einstBetragAm_(p.vorher, alte, bis);
+    alte.forEach(function (f) { if (f.bis >= bis) weg.push(f.zeile); });
+    if (davor !== (Number(p.nachher) || 0)) neu.push({ name: p.neu, kategorie: p.kategorie, betrag: davor, monate: "bis " + bis });
+  });
+  neu.forEach(function (f) {
+    var nr = b.blatt.getLastRow() + 1;
+    if (nr > b.blatt.getMaxRows()) b.blatt.insertRowAfter(b.blatt.getMaxRows());
+    var bereich = b.blatt.getRange(nr, 1, 1, b.breite);
+    var werte = bereich.getValues()[0];
+    var zeile = { liste: "frueher", name: f.name, kategorie: f.kategorie, betrag: f.betrag, zweck: "", monate: f.monate };
+    EINST_KOPF_.forEach(function (n) { werte[b.sp[n]] = zeile[n]; });
+    b.blatt.getRange(nr, b.sp.monate + 1).setNumberFormat("@");
+    bereich.setValues([werte]);
+  });
+  weg.sort(function (a, c) { return c - a; }).forEach(function (nr) { b.blatt.deleteRow(nr); });
+}
+
+// Frühere Beträge löschen, deren Zweck es nicht mehr gibt (Posten gelöscht oder Person entfernt)
+function einstFrueherAufraeumen_(b) {
+  var alle = einstellungenListe_().zeilen || [];
+  var da = {};
+  alle.forEach(function (z) {
+    if (z.liste === "zweck") da[einstKlein_(z.name)] = true;
+    if (z.liste === "rueckzahlung") da[einstKlein_(z.zweck)] = true;
+  });
+  alle.filter(function (z) { return z.liste === "frueher" && !da[einstKlein_(z.name)]; })
+    .map(function (z) { return z.zeile; }).sort(function (a, c) { return c - a; })
+    .forEach(function (nr) { b.blatt.deleteRow(nr); });
+}
 
 // Öffnet das Blatt und sucht die Spalten. Für das Schreiben müssen alle sechs Spalten in Zeile 1 stehen.
 function einstBlatt_(alleSpalten) {
@@ -729,7 +821,8 @@ function einstellungenListe_() {
       if (z.liste || z.name || z.kategorie || z.betragText || z.zweck || z.monate) zeilen.push(z);
     }
   }
-  return { zeilen: zeilen, spalten: EINST_KOPF_.filter(function (n) { return b.sp[n] !== -1; }) };
+  // giltAb: true zeigt der App, dass dieses Skript frühere Beträge ablegen kann (ab 1.13.50)
+  return { zeilen: zeilen, giltAb: true, spalten: EINST_KOPF_.filter(function (n) { return b.sp[n] !== -1; }) };
 }
 
 // Prüft, ob die Zeile noch so aussieht wie beim Laden in der App (Art, Name, Kategorie, Zweck)
@@ -855,6 +948,15 @@ function einstellungSpeichern_(data) {
   var e = p.ok;
   var nr = Number(data.zeile) || 0;
   if (nr && !einstPasst_(b, nr, data.alt)) return EINST_GEAENDERT_;
+  // Ab 1.13.50: "gilt ab" (Monat "2027-01") für geänderte Beträge, leer = der neue Betrag gilt für alle Monate
+  var giltAb = String((data.eintrag || {}).giltAb || "");
+  if (giltAb && !/^20\d{2}-(0[1-9]|1[0-2])$/.test(giltAb)) return { error: "eingabe", message: "Ungültiger Monat bei „gilt ab“" };
+  var warZeile = null, warPersonen = [];
+  if (nr && (e.liste === "zweck" || e.liste === "rueckzahlung")) {
+    var warAlle = einstellungenListe_().zeilen || [];
+    warZeile = warAlle.filter(function (z) { return z.zeile === nr; })[0] || null;
+    if (warZeile && warZeile.liste === "zweck") warPersonen = einstGehoert_(warAlle, warZeile.name);
+  }
   if (einstDoppelt_(b, e, nr)) return { error: "doppelt", message: "Diesen Eintrag gibt es schon. Bitte den vorhandenen ändern." };
 
   if (!nr) {
@@ -887,6 +989,19 @@ function einstellungSpeichern_(data) {
     if (e.liste === "rueckzahlung") einstSmsAbgleichen_(b, alt.zweck, e.zweck, e.kategorie, p.woerter);
   }
   if (p.anteil) einstAnteilAbgleichen_(b, (data.alt || {}).name, e.name, p.anteil.wert);
+  if (warZeile && warZeile.liste === e.liste) {
+    var paare = [e.liste === "zweck"
+      ? { alt: warZeile.name, neu: e.name, kategorie: e.kategorie, vorher: warZeile.betrag, nachher: e.betrag }
+      : { alt: warZeile.zweck, neu: e.zweck, kategorie: e.kategorie, vorher: warZeile.betrag, nachher: e.betrag }];
+    if (p.personen) {
+      einstGehoert_(einstellungenListe_().zeilen || [], e.name).forEach(function (z) {
+        var war = warPersonen.filter(function (x) { return einstKlein_(x.name) === einstKlein_(z.name); })[0];
+        paare.push({ alt: war ? war.zweck : z.zweck, neu: z.zweck, kategorie: e.kategorie, vorher: war ? war.betrag : 0, nachher: z.betrag });
+      });
+    }
+    einstFrueherAbgleichen_(b, paare, giltAb);
+    einstFrueherAufraeumen_(b);
+  }
   analyseVergessen_();
   return einstellungenListe_();
 }
@@ -1113,6 +1228,7 @@ function einstellungLoeschen_(data) {
     // Ab 1.13.27: seine Rückzahlungen (Personen) mit löschen
     einstPersonenAbgleichen_(b, null, { name: String(data.alt.name), kategorie: String(data.alt.kategorie || "") }, []);
   }
+  einstFrueherAufraeumen_(b);
   analyseVergessen_();
   return einstellungenListe_();
 }
