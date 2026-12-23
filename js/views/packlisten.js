@@ -1,16 +1,17 @@
-// Reiter Packlisten (Etappe 15, docs/STAND.md 4 „Packlisten“). Feste Listen je Anlass, jede Liste ein Unterreiter.
+// Reiter Packlisten (Etappe 15, docs/STAND.md 4 „Packlisten“). Feste Listen je Anlass, gewählt über ein Dropdown (ab 1.13.54, vorher Unterreiter).
+// Dazu einmalige Listen für einzelne Termine (ab 1.13.54): Items per Suchleiste aus dem Besitz, am Ende „Liste schließen“.
 // Ein Eintrag hat Name, Gruppe, Anzahl (freiwillig) und zwei Haken: „Hin“ (eingepackt) und „Zurück“ (wieder eingepackt).
 // Gruppen und Einträge lassen sich mit Pfeilen ^ und v ordnen. „Alle Haken weg“ macht die Liste fürs nächste Mal leer.
 // Zeigt ein Eintrag auf ein Item im Besitz und ist er bei „Hin“ abgehakt, steht oben dessen Zähler „Nutzungen“ mit − und + (Wunsch der Person: Wasserfilter).
 // Die Namen der Listen stehen nur im Sheet (Spalte „liste“), nicht im Repo. Daten aus dem Skript „leben“, nur im Arbeitsspeicher.
 
-import { el, leeren, vergleiche } from '../ui/dom.js';
+import { el, leeren, vergleiche, datumText } from '../ui/dom.js';
 import { api } from '../api.js';
 import { zeigeGespeichert } from '../ui/overlay.js';
 import { auswahlFeld } from '../ui/auswahl.js';
 import { lesen, schreiben } from '../store.js';
 
-// Zuletzt geladene Daten { eintraege, zaehler }, nur im Arbeitsspeicher. Beim Öffnen sofort zeigen, dann frisch laden.
+// Zuletzt geladene Daten { eintraege, zaehler, listen }. listen = einmalige Listen [{ name, geschlossen_am }], nur im Arbeitsspeicher. Beim Öffnen sofort zeigen, dann frisch laden.
 let daten = null;
 // Gewählte Liste (Unterreiter). Bleibt, solange die Seite offen ist.
 let listeWahl = '';
@@ -41,9 +42,33 @@ const ordne = (a, b) => (a.reihenfolge - b.reihenfolge) || vergleiche(a.name, b.
 const inListe = (e) => klein(e.liste) === klein(listeWahl);
 const eintraegeDerListe = () => (daten ? daten.eintraege.filter(inListe).sort(ordne) : []);
 
-// Namen aller Listen, A–Z, jeder Name nur einmal
+// Einmalige Liste zu einem Namen (oder null, wenn die Liste fest ist)
+const einmalige = (name) => (daten ? daten.listen.find((l) => klein(l.name) === klein(name)) : null) || null;
+const istZu = (name) => { const l = einmalige(name); return Boolean(l && l.geschlossen_am); };
+// Items aus dem Besitz einmal laden (Suchleiste und Formular)
+async function holeBesitz() {
+    if (!besitzItems) {
+        const d = await api('leben', 'liste');
+        besitzItems = (Array.isArray(d.sachen) ? d.sachen : []).map((s) => ({ id: s.id, name: s.name, ort: s.ort, kategorie: s.kategorie, anzahl: s.anzahl }))
+            .sort((a, b) => vergleiche(a.name, b.name));
+    }
+    return besitzItems;
+}
+// Vorschläge „Name · Ort“ → Item
+function besitzVorschlaege(items) {
+    const zu = new Map();
+    items.forEach((s) => {
+        const basis = s.name + (s.ort ? ' · ' + s.ort : '');
+        let t = basis;
+        for (let k = 2; zu.has(t); k++) t = basis + ' (' + k + ')'; // gleicher Name am gleichen Ort
+        zu.set(t, s);
+    });
+    return zu;
+}
+
+// Namen aller Listen, A–Z, jeder Name nur einmal (feste und einmalige, auch geschlossene)
 function listenNamen() {
-    const namen = [];
+    const namen = daten ? daten.listen.map((l) => l.name) : [];
     (daten ? daten.eintraege : []).forEach((e) => {
         const n = String(e.liste || '').trim();
         if (n && !namen.some((x) => klein(x) === klein(n))) namen.push(n);
@@ -107,24 +132,15 @@ export function render(container, ctx) {
     // --- Formular: neu oder ändern ---
     // Füllt das Suchfeld „Item aus dem Besitz“: Vorschlag „Name · Ort“ → id
     async function ladeBesitz(wahl, hinweis, zuId) {
-        if (!besitzItems) {
-            hinweis.textContent = 'Items aus dem Besitz laden …';
-            try {
-                const d = await api('leben', 'liste');
-                besitzItems = (Array.isArray(d.sachen) ? d.sachen : []).map((s) => ({ id: s.id, name: s.name, ort: s.ort }))
-                    .sort((a, b) => vergleiche(a.name, b.name));
-            } catch (e) {
-                hinweis.textContent = 'Besitz nicht geladen: ' + e.message;
-                return;
-            }
+        if (!besitzItems) hinweis.textContent = 'Items aus dem Besitz laden …';
+        try {
+            await holeBesitz();
+        } catch (e) {
+            hinweis.textContent = 'Besitz nicht geladen: ' + e.message;
+            return;
         }
         hinweis.textContent = 'Freiwillig. Tippe ins Feld oder suche. Ist der Eintrag bei „Hin“ abgehakt, steht oben der Zähler „Nutzungen“ dieses Items.';
-        besitzItems.forEach((s) => {
-            const basis = s.name + (s.ort ? ' · ' + s.ort : '');
-            let t = basis;
-            for (let k = 2; zuId.has(t); k++) t = basis + ' (' + k + ')'; // gleicher Name am gleichen Ort
-            zuId.set(t, s.id);
-        });
+        besitzVorschlaege(besitzItems).forEach((s, t) => zuId.set(t, s.id));
         wahl.setzeEintraege([...zuId.keys()]);
     }
 
@@ -137,7 +153,11 @@ export function render(container, ctx) {
         const anzahl = el('input', { attrs: { id: 'pack-f-anzahl', type: 'number', inputmode: 'numeric', min: 1, max: MAX_ANZAHL, step: 1, placeholder: 'freiwillig', value: e && e.anzahl ? e.anzahl : '' } });
         const liste = auswahlFeld({ id: 'pack-f-liste', maxlength: MAX_LISTE, placeholder: 'Name der Liste' });
         liste.feld.value = e ? e.liste : (neueListe ? '' : listeWahl);
-        liste.setzeEintraege(listenNamen());
+        liste.setzeEintraege(listenNamen().filter((n) => !istZu(n)));
+        // Neue Liste: Haken „Einmalig“ (ab 1.13.54). Dann reicht der Name, die Items kommen danach über die Suchleiste.
+        const einmalig = el('input', { attrs: { id: 'pack-f-einmalig', type: 'checkbox' }, on: { change: () => { eintragFelder.hidden = einmalig.checked; neuHinweis.textContent = neuText(); } } });
+        const neuText = () => (einmalig.checked ? 'Für einen einzelnen Termin. Items suchst du danach in der Liste aus dem Besitz.' : 'Eine neue Liste entsteht mit ihrem ersten Eintrag.');
+        const neuHinweis = el('p', { class: 'leise besitz-hinweis', text: neuText() });
         // Item aus dem Besitz: Suchfeld mit Liste zum Antippen (ab 1.7.4, Wunsch der Person: leichter am Handy)
         const besitz = auswahlFeld({ id: 'pack-f-besitz', maxlength: 200, placeholder: 'leer = keins' });
         const besitzHinweis = el('p', { class: 'leise besitz-hinweis' });
@@ -165,6 +185,7 @@ export function render(container, ctx) {
 
         async function absenden(ev) {
             ev.preventDefault();
+            if (neueListe && einmalig.checked) { neueEinmalige(); return; }
             const n = name.value.trim();
             if (!n) { status.textContent = 'Bitte einen Namen eingeben.'; name.focus(); return; }
             const l = liste.feld.value.trim();
@@ -190,6 +211,20 @@ export function render(container, ctx) {
             zeigeListe();
         }
 
+        // Einmalige Liste anlegen: erst nur der Name, danach steht die Suchleiste bereit
+        async function neueEinmalige() {
+            const l = liste.feld.value.trim();
+            if (!l) { status.textContent = 'Bitte eine Liste angeben.'; liste.feld.focus(); return; }
+            const antwort = await senden(status, knoepfe, 'pack_liste_neu', { name: l });
+            if (!antwort || !antwort.liste) return;
+            daten.listen.push(antwort.liste);
+            listeWahl = antwort.liste.name;
+            dialog.close();
+            zeigeGespeichert('Liste angelegt', listeWahl);
+            zeigeListe();
+            sucheFeld.feld.focus();
+        }
+
         // Löschen ist weich: Im Sheet steht dann geloescht = TRUE, die Person kann es dort zurückholen.
         async function entfernen() {
             if (!confirm('„' + e.name + '“ löschen?')) return;
@@ -201,14 +236,18 @@ export function render(container, ctx) {
             zeigeListe();
         }
 
+        const eintragFelder = el('div', { class: 'pack-form-felder' }, [
+            el('label', { text: 'Name', attrs: { for: 'pack-f-name' } }), name,
+            el('label', { text: 'Gruppe', attrs: { for: 'pack-f-gruppe' } }), gruppe.box,
+            el('label', { text: 'Anzahl', attrs: { for: 'pack-f-anzahl' } }), anzahl,
+            el('label', { text: 'Item aus dem Besitz', attrs: { for: 'pack-f-besitz' } }), besitz.box, besitzHinweis
+        ]);
         oeffneDialog(e ? 'Eintrag ändern' : (neueListe ? 'Neue Liste' : 'Neuer Eintrag'), [
             el('form', { class: 'formular', attrs: { novalidate: true }, on: { submit: absenden, input: () => { if (!sendet) status.textContent = ''; } } }, [
-                neueListe ? el('p', { class: 'leise besitz-hinweis', text: 'Eine neue Liste entsteht mit ihrem ersten Eintrag.' }) : null,
                 el('label', { text: 'Liste', attrs: { for: 'pack-f-liste' } }), liste.box,
-                el('label', { text: 'Name', attrs: { for: 'pack-f-name' } }), name,
-                el('label', { text: 'Gruppe', attrs: { for: 'pack-f-gruppe' } }), gruppe.box,
-                el('label', { text: 'Anzahl', attrs: { for: 'pack-f-anzahl' } }), anzahl,
-                el('label', { text: 'Item aus dem Besitz', attrs: { for: 'pack-f-besitz' } }), besitz.box, besitzHinweis,
+                neueListe ? el('div', { class: 'uni-schalter' }, [einmalig, el('label', { text: 'Einmalig', attrs: { for: 'pack-f-einmalig' } })]) : null,
+                neueListe ? neuHinweis : null,
+                eintragFelder,
                 el('div', { class: 'besitz-form-knoepfe' }, knoepfe),
                 status
             ])
@@ -241,6 +280,87 @@ export function render(container, ctx) {
         } finally {
             hakenLaeuft.delete(schluessel);
         }
+        // Einmalige Liste: Ist alles wieder da (überall „Zurück“, alles gespeichert), schließt sie sich von selbst
+        const l = einmalige(e.liste);
+        if (art !== 'zurueck' || !e.zurueck || !l || l.geschlossen_am) return;
+        const alle = daten.eintraege.filter((x) => klein(x.liste) === klein(l.name));
+        if (alle.every((x) => x.zurueck) && !alle.some((x) => hakenLaeuft.has(x.id + '|zurueck') || hakenLaeuft.has(x.id + '|hin'))) schliesse(l, true, []);
+    }
+
+    // --- Einmalige Liste schließen oder wieder öffnen (ab 1.13.54) ---
+    async function schliesse(l, zu, knoepfe) {
+        const antwort = await senden(listeStatus, knoepfe, 'pack_liste_schliessen', { name: l.name, zu });
+        if (!antwort) return;
+        // Nach einem Neuladen ist l nicht mehr das Objekt in den Daten: über den Namen suchen
+        if (antwort.geloescht) daten.listen = daten.listen.filter((x) => klein(x.name) !== klein(l.name));
+        else { const x = einmalige(l.name); if (x) x.geschlossen_am = antwort.geschlossen_am; }
+        zeigeGespeichert(antwort.geloescht ? 'Leere Liste gelöscht' : (zu ? 'Liste geschlossen' : 'Liste wieder offen'), l.name);
+        zeigeListe();
+    }
+    function schliessenGefragt(l, knopf) {
+        const alle = eintraegeDerListe();
+        const fehlen = alle.filter((e) => e.hin && !e.zurueck).length;
+        const frage = !alle.length ? 'Die Liste „' + l.name + '“ ist leer. Löschen?'
+            : fehlen ? fehlen + (fehlen === 1 ? ' Eintrag ist' : ' Einträge sind') + ' eingepackt, aber noch nicht zurück. Liste „' + l.name + '“ trotzdem schließen?' : '';
+        if (!frage || confirm(frage)) schliesse(l, true, [knopf]);
+    }
+
+    // --- Suchleiste für einmalige Listen (ab 1.13.54): Item aus dem Besitz und Anzahl, ohne Fenster ---
+    // Steht außerhalb der Liste, damit Feld und Finger beim Neuzeichnen bleiben. Der Besitz wird nur gelesen.
+    let sucheItems = new Map();
+    const sucheStatus = el('p', { class: 'meldung pack-status', attrs: { role: 'status', 'aria-live': 'polite' } });
+    const sucheFeld = auswahlFeld({ id: 'pack-s-item', maxlength: 250, placeholder: 'Item aus dem Besitz suchen', beiWahl: () => zeigeVorrat() });
+    sucheFeld.feld.setAttribute('aria-label', 'Item aus dem Besitz suchen');
+    const sucheAnzahl = el('input', { attrs: { id: 'pack-s-anzahl', type: 'number', inputmode: 'numeric', min: 1, max: MAX_ANZAHL, step: 1, value: 1, 'aria-label': 'Anzahl' } });
+    const sucheKnopf = el('button', { class: 'knopf knopf-bereich', text: 'Hinzufügen', attrs: { type: 'submit' } });
+    const sucheBox = el('form', { class: 'formular pack-suche', attrs: { novalidate: true, hidden: true }, on: { submit: hinzufuegen, input: zeigeVorrat } }, [
+        sucheFeld.box, sucheAnzahl, sucheKnopf, sucheStatus
+    ]);
+    const gesucht = () => {
+        const t = sucheFeld.feld.value.trim();
+        if (sucheItems.has(t)) return sucheItems.get(t);
+        // Nur ein Item passt zum Getippten: das nehmen
+        const treffer = t ? [...sucheItems].filter(([k]) => k.toLowerCase().includes(t.toLowerCase())) : [];
+        return treffer.length === 1 ? treffer[0][1] : null;
+    };
+    function zeigeVorrat() {
+        if (sendet) return;
+        const s = gesucht();
+        sucheStatus.textContent = s ? s.anzahl + '× im Besitz' : '';
+    }
+    let sucheLaedt = false;
+    async function ladeSuche() {
+        if (sucheItems.size || sucheLaedt) return;
+        sucheLaedt = true;
+        if (!besitzItems) sucheStatus.textContent = 'Items aus dem Besitz laden …';
+        try {
+            // Anzahl 0 = nicht mehr im Besitz
+            sucheItems = besitzVorschlaege((await holeBesitz()).filter((s) => s.anzahl > 0));
+            sucheFeld.setzeEintraege([...sucheItems.keys()]);
+            sucheStatus.textContent = '';
+        } catch (e) {
+            sucheStatus.textContent = 'Besitz nicht geladen: ' + e.message;
+        } finally {
+            sucheLaedt = false;
+        }
+    }
+    sucheFeld.feld.addEventListener('focus', ladeSuche); // nach einem Fehler beim Laden: nochmal versuchen
+    async function hinzufuegen(ev) {
+        ev.preventDefault();
+        const s = gesucht();
+        if (!s) { sucheStatus.textContent = 'Bitte ein Item aus der Liste wählen. Nicht im Besitz? Dann „+ Neuer Eintrag“.'; sucheFeld.feld.focus(); return; }
+        const a = sucheAnzahl.value.trim();
+        if (!(/^\d+$/.test(a) && Number(a) >= 1 && Number(a) <= MAX_ANZAHL)) { sucheStatus.textContent = 'Anzahl bitte als ganze Zahl von 1 bis ' + MAX_ANZAHL + '.'; sucheAnzahl.focus(); return; }
+        if (eintraegeDerListe().some((e) => e.besitz_id === s.id)) { sucheStatus.textContent = '„' + s.name + '“ steht schon in der Liste. Zum Ändern der Anzahl dort antippen.'; return; }
+        const antwort = await senden(sucheStatus, [sucheKnopf], 'pack_speichern',
+            { name: s.name, gruppe: String(s.kategorie || '').slice(0, MAX_GRUPPE).trim(), anzahl: a, liste: listeWahl, besitz_id: s.id });
+        if (!antwort || !antwort.eintrag) return;
+        merke(antwort.eintrag, antwort.zaehler);
+        sucheFeld.feld.value = '';
+        sucheAnzahl.value = 1;
+        sucheStatus.textContent = '„' + antwort.eintrag.name + '“ hinzugefügt.';
+        zeigeListe();
+        sucheFeld.feld.focus();
     }
 
     // --- Alle Haken der Liste weg ---
@@ -262,8 +382,7 @@ export function render(container, ctx) {
     const anzeige = (id) => Math.max(0, (zaehlerDaten()[id] ? zaehlerDaten()[id].nutzungen : 0) + (offeneSchritte()[id] || 0));
     // Zähler, die über einer Liste stehen (Eintrag mit Item und Haken „Hin“), im Gerät merken
     function merkeZaehler() {
-        const ids = [];
-        daten.eintraege.forEach((e) => { if (e.hin && e.besitz_id && daten.zaehler[e.besitz_id] && !ids.includes(e.besitz_id)) ids.push(e.besitz_id); });
+        const ids = zaehlerIds(daten.eintraege);
         const neu = {};
         ids.forEach((id) => { neu[id] = { name: daten.zaehler[id].name, nutzungen: daten.zaehler[id].nutzungen }; });
         if (JSON.stringify(neu) !== JSON.stringify(geraeteZaehler())) schreiben(GERAET_SPEICHER, neu);
@@ -373,33 +492,40 @@ export function render(container, ctx) {
 
     // Ein Haken-Knopf: ohne Haken steht „Hin“ oder „Zurück“ darin, mit Haken ein ✓
     function hakenKnopf(e, art) {
+        const zu = istZu(e.liste);
         const an = Boolean(e[art]);
         const wort = art === 'hin' ? 'Hin' : 'Zurück';
         return el('button', {
             class: 'pack-haken' + (an ? ' ist-an' : ''),
             text: an ? '✓' : wort,
-            attrs: { type: 'button', 'aria-pressed': an ? 'true' : 'false', 'aria-label': e.name + ': ' + wort },
+            attrs: { type: 'button', 'aria-pressed': an ? 'true' : 'false', 'aria-label': e.name + ': ' + wort, disabled: zu },
             on: { click: () => haken(e, art) }
         });
     }
 
     // Eine Zeile: Haken hin, Haken zurück, Name mit Anzahl (Tipp öffnet das Formular), Pfeile
     function zeile(e, i, anzahl) {
+        const zu = istZu(e.liste);
         return el('li', { class: 'einkauf-zeile pack-zeile' + (e.hin && e.zurueck ? ' ist-fertig' : '') }, [
             hakenKnopf(e, 'hin'),
             hakenKnopf(e, 'zurueck'),
-            el('button', { class: 'einkauf-lm-wahl', attrs: { type: 'button', 'aria-label': e.name + ' bearbeiten' }, on: { click: () => zeigeForm(e, false) } }, [
+            el('button', { class: 'einkauf-lm-wahl', attrs: { type: 'button', 'aria-label': e.name + ' bearbeiten', disabled: zu }, on: { click: () => zeigeForm(e, false) } }, [
                 el('span', { class: 'einkauf-lm-name', text: e.name + (e.anzahl ? ' · ' + e.anzahl + '×' : '') })
             ]),
-            pfeile(e.name, e.id, i, anzahl, (d) => schiebe(e, d))
+            zu ? null : pfeile(e.name, e.id, i, anzahl, (d) => schiebe(e, d))
         ]);
     }
 
     // Zähler oben über der Liste: je verknüpftes Item eine Zeile mit − und +.
     // Nur, wenn der Eintrag bei „Hin“ abgehakt ist (Wunsch der Person, 23.11.2026: der Wasserfilter ist dann dabei).
+    // In einmaligen Listen zeigt fast jeder Eintrag auf ein Item: dort nur, wenn das Item im Besitz schon einen Zähler hat (ab 1.13.54).
     function zaehlerIds(eintraege) {
         const ids = [];
-        eintraege.forEach((e) => { if (e.hin && e.besitz_id && daten.zaehler[e.besitz_id] && !ids.includes(e.besitz_id)) ids.push(e.besitz_id); });
+        eintraege.forEach((e) => {
+            const z = e.hin && e.besitz_id ? daten.zaehler[e.besitz_id] : null;
+            if (!z || ids.includes(e.besitz_id) || istZu(e.liste) || (einmalige(e.liste) && !z.hat_zaehler)) return;
+            ids.push(e.besitz_id);
+        });
         return ids;
     }
     function zaehlerZeilen(ids) {
@@ -422,15 +548,26 @@ export function render(container, ctx) {
 
     // --- Liste ---
     const listeBox = el('div', { class: 'pack-liste' });
-    const listenLeiste = el('div', { class: 'ansichten', attrs: { role: 'group', 'aria-label': 'Listen', 'data-unterreiter': true } });
-    function zeigeListen(namen) {
-        leeren(listenLeiste);
-        listenLeiste.hidden = !namen.length;
-        namen.forEach((n) => listenLeiste.append(el('button', {
-            class: 'ansicht', text: n,
-            attrs: { type: 'button', 'aria-pressed': klein(n) === klein(listeWahl) ? 'true' : 'false' },
-            on: { click: () => { listeWahl = n; listeStatus.textContent = ''; zeigeListe(); } }
-        })));
+    // Dropdown mit allen Listen (ab 1.13.54, Wunsch der Person, vorher Unterreiter). Gruppen nur, wenn es einmalige Listen gibt.
+    const listenFeld = el('select', { attrs: { id: 'pack-liste-wahl', 'aria-label': 'Packliste wählen' }, on: { change: () => { listeWahl = listenFeld.value; listeStatus.textContent = ''; sucheStatus.textContent = ''; zeigeListe(); } } });
+    const listenLeiste = el('div', { class: 'pack-wahl', attrs: { 'data-unterreiter': true } }, [listenFeld]);
+    // { fest, offen, zu }: feste A–Z, einmalige offene (neueste zuerst), geschlossene (zuletzt geschlossen zuerst)
+    function listenGruppen() {
+        const einmal = daten.listen.slice().reverse();
+        return {
+            fest: listenNamen().filter((n) => !einmalige(n)),
+            offen: einmal.filter((l) => !l.geschlossen_am).map((l) => l.name),
+            zu: einmal.filter((l) => l.geschlossen_am).sort((a, b) => b.geschlossen_am.localeCompare(a.geschlossen_am)).map((l) => l.name)
+        };
+    }
+    function zeigeListen(g) {
+        const wahl = (n, zu) => el('option', { text: n, attrs: { value: n, selected: klein(n) === klein(listeWahl), 'data-nicht-wischen': Boolean(zu) } });
+        leeren(listenFeld);
+        listenLeiste.hidden = !(g.fest.length + g.offen.length + g.zu.length);
+        if (!g.offen.length && !g.zu.length) { listenFeld.append(...g.fest.map((n) => wahl(n))); return; }
+        [['Feste Listen', g.fest], ['Einmalig', g.offen], ['Geschlossen', g.zu]].forEach(([titel, namen]) => {
+            if (namen.length) listenFeld.append(el('optgroup', { attrs: { label: titel } }, namen.map((n) => wahl(n, titel === 'Geschlossen'))));
+        });
     }
     function zeigeListe() {
         leeren(listeBox);
@@ -441,11 +578,16 @@ export function render(container, ctx) {
             return;
         }
         merkeZaehler();
-        const namen = listenNamen();
+        const g3 = listenGruppen();
+        const namen = [...g3.fest, ...g3.offen, ...g3.zu];
         // Gewählte Liste gibt es nicht (mehr): die erste nehmen
         if (!namen.some((n) => klein(n) === klein(listeWahl))) listeWahl = namen[0] || '';
-        zeigeListen(namen);
-        neuKnopf.hidden = !namen.length;
+        zeigeListen(g3);
+        const einmal = einmalige(listeWahl);
+        const zu = istZu(listeWahl);
+        neuKnopf.hidden = !namen.length || zu;
+        sucheBox.hidden = !einmal || zu;
+        if (!sucheBox.hidden) ladeSuche();
         if (!namen.length) {
             listeBox.append(el('p', { class: 'leise', text: 'Noch keine Packliste. Tippe auf „+ Neue Liste“.' }));
             return;
@@ -454,20 +596,25 @@ export function render(container, ctx) {
         const hin = alle.filter((e) => e.hin).length;
         const zur = alle.filter((e) => e.zurueck).length;
         const wegKnopf = el('button', { class: 'knopf knopf-zweit', text: 'Alle Haken weg', attrs: { type: 'button', disabled: !hin && !zur }, on: { click: () => zuruecksetzen(wegKnopf) } });
+        const zuKnopf = !einmal ? null : el('button', {
+            class: 'knopf knopf-zweit', text: zu ? 'Wieder öffnen' : (alle.length ? 'Liste schließen' : 'Leere Liste löschen'), attrs: { type: 'button' },
+            on: { click: () => (zu ? schliesse(einmal, false, [zuKnopf]) : schliessenGefragt(einmal, zuKnopf)) }
+        });
         listeBox.append(
             ...zaehlerZeilen(zaehlerIds(alle)),
             el('div', { class: 'pack-stand' }, [
-                el('span', { text: 'Hin ' + hin + ' / ' + alle.length + ' · Zurück ' + zur + ' / ' + alle.length }),
-                wegKnopf
+                el('span', { text: (zu ? 'Geschlossen am ' + datumText(einmal.geschlossen_am) + ' · ' : '') + 'Hin ' + hin + ' / ' + alle.length + ' · Zurück ' + zur + ' / ' + alle.length }),
+                el('span', { class: 'pack-stand-knoepfe' }, [zu || !alle.length ? null : wegKnopf, zuKnopf])
             ])
         );
+        if (!alle.length) listeBox.append(el('p', { class: 'leise', text: 'Noch leer. Suche oben ein Item aus dem Besitz und tippe auf „Hinzufügen“.' }));
         const gs = gruppen();
         gs.forEach((g, i) => {
             listeBox.append(
                 el('h2', { class: 'besitz-ort pack-gruppe' }, [
                     el('span', { class: 'einkauf-reihe-name', text: g.name || OHNE_GRUPPE }),
                     el('span', { class: 'besitz-zahl', text: g.eintraege.filter((e) => e.hin).length + ' / ' + g.eintraege.length }),
-                    pfeile('Gruppe ' + (g.name || OHNE_GRUPPE), 'gruppe:' + klein(g.name), i, gs.length, (d) => schiebeGruppe(g.name, d))
+                    zu ? null : pfeile('Gruppe ' + (g.name || OHNE_GRUPPE), 'gruppe:' + klein(g.name), i, gs.length, (d) => schiebeGruppe(g.name, d))
                 ]),
                 el('ul', { class: 'einkauf-liste' }, g.eintraege.map((e, k) => zeile(e, k, g.eintraege.length)))
             );
@@ -483,7 +630,7 @@ export function render(container, ctx) {
         ladeStatus.textContent = daten ? 'Aktualisiere …' : 'Lädt …';
         try {
             const d = await api('leben', 'packliste');
-            daten = { eintraege: Array.isArray(d.eintraege) ? d.eintraege : [], zaehler: d.zaehler && typeof d.zaehler === 'object' ? d.zaehler : {} };
+            daten = { eintraege: Array.isArray(d.eintraege) ? d.eintraege : [], zaehler: d.zaehler && typeof d.zaehler === 'object' ? d.zaehler : {}, listen: Array.isArray(d.listen) ? d.listen : [] };
             ladeStatus.textContent = '';
             ladeFehler = false;
             zeigeListe();
@@ -512,6 +659,7 @@ export function render(container, ctx) {
         ladeStatus,
         listeStatus,
         reiheStatus,
+        sucheBox,
         listeBox,
         neuLaden,
         dialog

@@ -44,6 +44,19 @@ export function wischenEinrichten(container) {
 
         const leiste = [...container.querySelectorAll('[data-unterreiter]')].find(sichtbar);
         if (!leiste) return;
+        // Dropdown statt Knöpfe (Packlisten, ab 1.13.54): die nächste oder vorige Auswahl nehmen, geschlossene Listen auslassen
+        const auswahl = leiste.querySelector('select');
+        if (auswahl) {
+            const wahlen = [...auswahl.options].filter((o) => !o.hasAttribute('data-nicht-wischen'));
+            const j = wahlen.findIndex((o) => o.selected);
+            const ziel = j < 0 ? null : wahlen[j + (dx < 0 ? 1 : -1)];
+            if (!ziel) return;
+            auswahl.value = ziel.value;
+            auswahl.dispatchEvent(new Event('change'));
+            const hoch = leiste.getBoundingClientRect().top;
+            if (hoch < 0 || hoch > window.innerHeight) leiste.scrollIntoView({ block: 'start' });
+            return;
+        }
         const knoepfe = [...leiste.querySelectorAll('button[aria-pressed]')].filter((k) => sichtbar(k) && !k.disabled);
         const i = knoepfe.findIndex((k) => k.getAttribute('aria-pressed') === 'true');
         if (i < 0) return;

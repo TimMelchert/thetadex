@@ -1661,6 +1661,17 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 .pack-rucksack { width: 44px; height: 44px; flex: 0 0 auto; }
 .pack-zaehler { flex-wrap: wrap; }
 .pack-zaehler .pack-zaehler-name { flex: 1 1 0; }
+/* Packlisten (ab 1.13.54): Dropdown für die Listen, Suchleiste für einmalige Listen */
+.pack-wahl { margin-top: var(--abstand); }
+.pack-wahl select { width: 100%; max-width: 420px; min-height: 48px; padding: 8px 12px; border: 2px solid var(--bereich); border-radius: var(--rund); background: var(--hintergrund); color: var(--schrift); font: inherit; font-weight: 600; }
+.pack-suche { display: flex; flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 8px; max-width: none; margin-top: var(--abstand); }
+.pack-suche .auswahl { flex: 1 1 260px; min-width: 0; }
+.formular.pack-suche > input { flex: 0 0 76px; width: 76px; min-width: 0; }
+.formular.pack-suche > .knopf { flex: 1 0 auto; margin-top: 0; }
+.pack-suche > .meldung { flex: 1 1 100%; margin: 0; }
+.pack-stand-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; }
+.pack-haken:disabled, .pack-zeile .einkauf-lm-wahl:disabled { cursor: default; }
+.pack-form-felder { display: flex; flex-direction: column; gap: inherit; }
 .pack-zaehler-wartet { flex: 1 1 100%; font-size: 0.85rem; }
 
 /* Projekte (16.2, ab 1.8.9): Titel links, rechts ein farbiges Feld mit dem Status als Wort (immer gleich breit, darum eine Spalte), Pfeile rechts */
