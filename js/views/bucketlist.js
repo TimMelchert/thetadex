@@ -13,7 +13,7 @@ import { zeigeGespeichert } from '../ui/overlay.js';
 import { bildSpeicher, bildFeld } from '../ui/bild.js';
 import { auswahlFeld } from '../ui/auswahl.js';
 
-// Zuletzt geladene Daten { ziele, projekte, rolle }, nur im Arbeitsspeicher (projekte für die Auswahl, ab 1.13.56). Beim Öffnen sofort zeigen, dann frisch laden.
+// Zuletzt geladene Daten { ziele, projekte, rolle }, nur im Arbeitsspeicher (projekte für die Auswahl, ab 1.13.59). Beim Öffnen sofort zeigen, dann frisch laden.
 let daten = null;
 // Aufgeklapptes Ziel (id) oder null
 let offenId = null;
@@ -98,7 +98,7 @@ export function bucketTeil({ listenGeaendert }) {
         const liste = auswahlFeld({ id: 'bucket-f-liste', maxlength: MAX_LISTE, placeholder: 'leer = ' + HAUPTLISTE });
         liste.feld.value = z ? z.liste : listeWahl;
         liste.setzeEintraege(listenNamen());
-        // Projekt (ab 1.13.56, Verbund mit Projekt und Bingo-Karte)
+        // Projekt (ab 1.13.59, Verbund mit Projekt und Bingo-Karte)
         const projekte = (daten.projekte || []).slice().sort((a, b) => (a.reihenfolge - b.reihenfolge) || vergleiche(a.titel, b.titel));
         const projektWahl = el('select', { attrs: { id: 'bucket-f-projekt' } }, [
             el('option', { text: 'kein Projekt', attrs: { value: '' } }),
@@ -234,7 +234,7 @@ export function bucketTeil({ listenGeaendert }) {
         reiheFertigTimer = setTimeout(() => { if (reiheText.textContent === 'Reihenfolge gespeichert.') reiheText.textContent = ''; }, 3000);
     }
 
-    // Ziel wird Projekt (ab 1.13.56, Wunsch der Person, 25.12.2026): legt ein Projekt mit gleichem Titel an und verknüpft es.
+    // Ziel wird Projekt (ab 1.13.59, Wunsch der Person, 25.12.2026): legt ein Projekt mit gleichem Titel an und verknüpft es.
     // Aus dem Projekt kann danach eine Bingo-Karte werden (Knopf „Als Bingo-Karte“ unter Projekte).
     async function alsProjekt(z, knopf, status) {
         const neu = await senden(status, [knopf], 'projekt_speichern', { titel: z.titel, notiz: '', status: z.erledigt_am ? 'fertig' : 'idee' });
