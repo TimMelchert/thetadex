@@ -34,14 +34,16 @@ var BLAETTER_ = {
   // Bucket List (ab 1.6.0): erledigt_am leer = offen, sonst „erreicht am“ (JJJJ-MM-TT).
   // reihenfolge: kleine Zahl = weiter oben, offene und erreichte Ziele je für sich. bild: eine Drive-Kennung oder leer.
   // liste (ab 1.6.2): leer = die Hauptliste, sonst der Name einer weiteren Liste (eigener Unterreiter in der App)
-  bucketlist: ["id", "titel", "notiz", "erledigt_am", "reihenfolge", "bild", "erstellt_am", "geaendert_am", "geloescht", "liste"],
+  // projekt (ab 1.13.56): leer oder die id eines Projekts (Verbund Projekt, Bucket-Ziel und Bingo-Karte, siehe verbundErledigt_)
+  bucketlist: ["id", "titel", "notiz", "erledigt_am", "reihenfolge", "bild", "erstellt_am", "geaendert_am", "geloescht", "liste", "projekt"],
   // Projekte (ab 1.8.0): projekt leer = ein Projekt, sonst die id des Projekts, zu dem dieser Abschnitt gehört.
   // status: idee, laeuft, pausiert oder fertig. reihenfolge: kleine Zahl = weiter oben (Projekte für sich, Abschnitte je Projekt).
   projekte: ["id", "projekt", "titel", "notiz", "status", "reihenfolge", "erstellt_am", "geaendert_am", "geloescht"],
   // Bingo (ab 1.9.0): ein Feld je Zeile. jahr vierstellig, feld 0 bis 24 (Zeile für Zeile von links oben).
   // bild: leer oder ein kleines JPEG als Text (data:image/jpeg;base64,…), kein Drive. projekt: leer oder die id eines Projekts.
   // erledigt: TRUE oder leer. Wird ein verknüpftes Projekt „fertig“, setzt projektSpeichern_ den Haken; abhaken geht immer auch von Hand.
-  bingo: ["id", "jahr", "feld", "text", "bild", "projekt", "erledigt", "erstellt_am", "geaendert_am", "geloescht"]
+  // bucket (ab 1.13.56): leer oder die id eines Ziels der Bucket List
+  bingo: ["id", "jahr", "feld", "text", "bild", "projekt", "erledigt", "erstellt_am", "geaendert_am", "geloescht", "bucket"]
 };
 // Spalten, die im Sheet reiner Text bleiben (kein Datum, keine Zahl)
 var TEXT_SPALTEN_ = ["id", "name", "abteilung", "einheit", "notiz", "lebensmittel_id", "gericht_id", "link", "ort",
@@ -401,7 +403,7 @@ function doPost(e) {
   try {
     if (aktion === "ping") return jsonOut_({ ok: true, rolle: rolle });
     if (aktion === "bild") return jsonOut_(bildLesen_(data));
-    if (aktion === "bucket") return jsonOut_({ ziele: bucketZiele_(), rolle: rolle });
+    if (aktion === "bucket") return jsonOut_({ ziele: bucketZiele_(), projekte: projekteAuswahl_(), rolle: rolle });
     if (aktion === "projekte") return jsonOut_({ projekte: projekteListe_(), rolle: rolle });
     if (aktion === "bingo") {
       var b = bingo_(data);
@@ -1319,6 +1321,7 @@ function bucketAus_(t, z) {
     reihenfolge: zahl_(zelle_(z, t.sp, "reihenfolge")),
     bild: driveKennung_(zelle_(z, t.sp, "bild")),
     liste: text_(z, t.sp, "liste").trim(),
+    projekt: t.sp.projekt == null ? "" : text_(z, t.sp, "projekt").trim(),
     geaendert_am: stempel_(zelle_(z, t.sp, "geaendert_am"))
   };
 }
@@ -1367,10 +1370,18 @@ function bucketSpeichern_(data) {
     datum = pruefeDatum_(data.erledigt_am, "„Erreicht am“", false);
     if (datum.fehler) return { error: "eingabe", message: datum.fehler };
   }
+  // projekt (ab 1.13.56): fehlt es in der Anfrage, bleibt es
+  var projekt = null;
+  if ("projekt" in data) {
+    projekt = String(data.projekt == null ? "" : data.projekt).trim();
+    if (projekt && !istProjekt_(projekt)) return { error: "fehlt", message: "Dieses Projekt gibt es nicht mehr. Bitte neu laden." };
+  }
 
   var t = tabelle_("bucketlist");
   var id = String(data.id || "");
   var werte = { titel: titel.wert, notiz: notiz };
+  if (projekt !== null && t.sp.projekt != null) werte.projekt = projekt;
+  var warErreichtVorher = false;
   var i;
   if (!id) {
     var anzahl = t.zeilen.filter(function (z) { return aktiv_(t, z); }).length;
@@ -1386,6 +1397,7 @@ function bucketSpeichern_(data) {
     if (veraltet_(t, i, data)) return { error: "geaendert", message: "Wurde inzwischen geändert (zum Beispiel am anderen Gerät). Bitte neu laden." };
     var z = t.zeilen[i];
     var warErreicht = datum_(zelle_(z, t.sp, "erledigt_am")) !== "";
+    warErreichtVorher = warErreicht;
     var istErreicht = datum ? datum.wert !== "" : warErreicht;
     var alteListe = text_(z, t.sp, "liste").trim();
     var neueListe = liste ? ohneSchutz_(liste.wert) : alteListe;
@@ -1403,7 +1415,10 @@ function bucketSpeichern_(data) {
     }
     aendere_(t, i, werte);
   }
-  return { ziel: bucketAus_(t, t.zeilen[i]) };
+  // Gerade erreicht: Projekt und Bingo-Karte im Verbund mit abhaken
+  var ziel = bucketAus_(t, t.zeilen[i]);
+  if (!warErreichtVorher && ziel.erledigt_am !== "") verbundErledigt_([], [ziel.id]);
+  return { ziel: ziel };
 }
 
 // Haken setzen oder abnehmen. data = { id, geaendert_am, erledigt (true oder false) }.
@@ -1418,6 +1433,8 @@ function bucketHaken_(data) {
   var vorher = datum_(zelle_(t.zeilen[i], t.sp, "erledigt_am")) !== "";
   if (erreicht !== vorher) {
     aendere_(t, i, { erledigt_am: erreicht ? heute_() : "", reihenfolge: bucketOben_(t, erreicht, String(data.id), text_(t.zeilen[i], t.sp, "liste")) });
+    // Gerade erreicht: Projekt und Bingo-Karte im Verbund mit abhaken (Haken abnehmen wirkt nur hier)
+    if (erreicht) verbundErledigt_([], [String(data.id)]);
   }
   return { ziel: bucketAus_(t, t.zeilen[i]) };
 }
@@ -1548,7 +1565,7 @@ function projektSpeichern_(data) {
     if (veraltet_(t, i, data)) return { error: "geaendert", message: "Wurde inzwischen geändert (zum Beispiel am anderen Gerät). Bitte neu laden." };
     var warFertig = text_(t.zeilen[i], t.sp, "status").trim() === "fertig";
     aendere_(t, i, werte);
-    if (!warFertig && werte.status === "fertig") bingoProjektFertig_(id);
+    if (!warFertig && werte.status === "fertig") verbundErledigt_([id], []);
   }
   return { projekt: projektAus_(t, t.zeilen[i]) };
 }
@@ -1608,6 +1625,7 @@ function bingoAus_(t, z) {
     bild: String(zelle_(z, t.sp, "bild")).indexOf("data:image/jpeg;base64,") === 0 ? String(zelle_(z, t.sp, "bild")) : "",
     projekt: text_(z, t.sp, "projekt").trim(),
     erledigt: istWahr_(zelle_(z, t.sp, "erledigt")),
+    bucket: t.sp.bucket == null ? "" : text_(z, t.sp, "bucket").trim(),
     geaendert_am: stempel_(zelle_(z, t.sp, "geaendert_am"))
   };
 }
@@ -1647,13 +1665,16 @@ function bingo_(data) {
     jahre[f.jahr] = true;
     if (f.jahr === jahr && f.feld >= 0 && f.feld < BINGO_FELDER_) felder.push(f);
   });
-  var projekte = projekteListe_().filter(function (p) { return !p.projekt; })
-    .map(function (p) { return { id: p.id, titel: p.titel, status: p.status, reihenfolge: p.reihenfolge }; });
+  // Ziele der Bucket List für die Auswahl im Formular (ab 1.13.56)
+  var ziele = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("bucketlist")
+    ? bucketZiele_().map(function (z) { return { id: z.id, titel: z.titel, liste: z.liste, erreicht: z.erledigt_am !== "" }; })
+    : [];
   return {
     jahr: jahr,
     jahre: Object.keys(jahre).map(Number).sort(function (a, b) { return a - b; }),
     felder: felder,
-    projekte: projekte
+    projekte: projekteAuswahl_(),
+    ziele: ziele
   };
 }
 
@@ -1669,6 +1690,18 @@ function bingoSpeichern_(data) {
     if (k < 0 || text_(tp.zeilen[k], tp.sp, "projekt").trim() !== "") return { error: "fehlt", message: "Dieses Projekt gibt es nicht mehr. Bitte neu laden." };
   }
   var werte = { text: text.wert, projekt: projekt };
+  // bucket (ab 1.13.56): fehlt es in der Anfrage, bleibt es
+  var bucketErreicht = false;
+  if ("bucket" in data) {
+    var bucket = String(data.bucket == null ? "" : data.bucket).trim();
+    if (bucket) {
+      var tb = tabelle_("bucketlist");
+      var kb = index_(tb, bucket);
+      if (kb < 0) return { error: "fehlt", message: "Dieses Ziel der Bucket List gibt es nicht mehr. Bitte neu laden." };
+      bucketErreicht = datum_(zelle_(tb.zeilen[kb], tb.sp, "erledigt_am")) !== "";
+    }
+    werte.bucket = bucket;
+  }
   if (data.bild != null) {
     var bild = String(data.bild);
     if (bild && !/^data:image\/jpeg;base64,[A-Za-z0-9+\/]+=*$/.test(bild)) return { error: "eingabe", message: "Das Bild ist ungültig." };
@@ -1690,7 +1723,7 @@ function bingoSpeichern_(data) {
     werte.jahr = jahr;
     werte.feld = feld;
     // Ist das verknüpfte Projekt schon fertig, hat das neue Feld gleich den Haken
-    werte.erledigt = projekt ? text_(tp.zeilen[k], tp.sp, "status").trim() === "fertig" : false;
+    werte.erledigt = (projekt ? text_(tp.zeilen[k], tp.sp, "status").trim() === "fertig" : false) || bucketErreicht;
     i = neu_(t, werte);
   } else {
     i = index_(t, id);
@@ -1701,17 +1734,66 @@ function bingoSpeichern_(data) {
   return { feld: bingoAus_(t, t.zeilen[i]) };
 }
 
-// Ein Projekt ist gerade „fertig“ geworden: alle damit verknüpften Felder (alle Jahre) bekommen den Haken
-// (Wunsch der Person, 24.11.2026). Wird das Projekt wieder zurückgesetzt, bleibt der Haken; abnehmen geht von Hand.
-// Fehlt das Blatt bingo noch (einrichten nicht ausgeführt), passiert nichts.
-function bingoProjektFertig_(projektId) {
-  if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName("bingo")) return;
-  var t = tabelle_("bingo");
-  t.zeilen.forEach(function (z, i) {
-    if (!aktiv_(t, z) || text_(z, t.sp, "projekt").trim() !== projektId || istWahr_(zelle_(z, t.sp, "erledigt"))) return;
-    z[t.sp.erledigt] = true;
-    t.sheet.getRange(i + 2, t.sp.erledigt + 1).setValue(true);
+// Verbund (ab 1.13.56, Wunsch der Person, 25.12.2026): Projekt, Ziel der Bucket List und Bingo-Karte können zusammengehören.
+// Wird einer davon erledigt (Projekt „fertig“, Ziel erreicht, Karte abgehakt), werden die anderen mit erledigt.
+// Bingo: nur Karten des laufenden Jahres; eine alte, nicht geschaffte Karte bleibt offen (Wunsch der Person, 25.12.2026).
+// Haken abnehmen oder ein Projekt zurücksetzen wirkt nur dort, wo es passiert. Fehlt ein Blatt, wird es übersprungen.
+function verbundErledigt_(projektIds, bucketIds) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var P = {}, B = {};
+  projektIds.forEach(function (id) { if (id) P[id] = true; });
+  bucketIds.forEach(function (id) { if (id) B[id] = true; });
+  var tb = ss.getSheetByName("bucketlist") ? tabelle_("bucketlist") : null;
+  var tg = ss.getSheetByName("bingo") ? tabelle_("bingo") : null;
+  var jahr = diesesJahr_();
+  // Zweimal durchgehen, dann sind auch Ketten wie Karte → Ziel → Projekt → andere Karte erfasst
+  for (var runde = 0; runde < 2; runde++) {
+    if (tb && tb.sp.projekt != null) tb.zeilen.forEach(function (z) {
+      if (!aktiv_(tb, z)) return;
+      var id = String(zelle_(z, tb.sp, "id")), p = text_(z, tb.sp, "projekt").trim();
+      if (B[id] && p) P[p] = true;
+      if (p && P[p]) B[id] = true;
+    });
+    if (tg) tg.zeilen.forEach(function (z) {
+      if (!aktiv_(tg, z) || zahl_(zelle_(z, tg.sp, "jahr")) !== jahr) return;
+      var p = text_(z, tg.sp, "projekt").trim(), b = tg.sp.bucket == null ? "" : text_(z, tg.sp, "bucket").trim();
+      if ((p && P[p]) || (b && B[b])) {
+        if (p) P[p] = true;
+        if (b) B[b] = true;
+      }
+    });
+  }
+  var tp = tabelle_("projekte");
+  tp.zeilen.forEach(function (z, i) {
+    if (aktiv_(tp, z) && P[String(zelle_(z, tp.sp, "id"))] && text_(z, tp.sp, "status").trim() !== "fertig") aendere_(tp, i, { status: "fertig" });
   });
+  if (tb) tb.zeilen.forEach(function (z, i) {
+    var id = String(zelle_(z, tb.sp, "id"));
+    if (aktiv_(tb, z) && B[id] && datum_(zelle_(z, tb.sp, "erledigt_am")) === "") {
+      aendere_(tb, i, { erledigt_am: heute_(), reihenfolge: bucketOben_(tb, true, id, text_(z, tb.sp, "liste")) });
+    }
+  });
+  if (tg) tg.zeilen.forEach(function (z, i) {
+    if (!aktiv_(tg, z) || zahl_(zelle_(z, tg.sp, "jahr")) !== jahr || istWahr_(zelle_(z, tg.sp, "erledigt"))) return;
+    var p = text_(z, tg.sp, "projekt").trim(), b = tg.sp.bucket == null ? "" : text_(z, tg.sp, "bucket").trim();
+    if ((p && P[p]) || (b && B[b])) {
+      z[tg.sp.erledigt] = true;
+      tg.sheet.getRange(i + 2, tg.sp.erledigt + 1).setValue(true);
+    }
+  });
+}
+
+// Gibt es dieses Projekt (kein Abschnitt, nicht gelöscht)?
+function istProjekt_(id) {
+  var tp = tabelle_("projekte");
+  var k = index_(tp, id);
+  return k >= 0 && text_(tp.zeilen[k], tp.sp, "projekt").trim() === "";
+}
+
+// Projekte (ohne Abschnitte) mit Titel und Status für die Auswahl in Formularen (Bingo, Bucket List)
+function projekteAuswahl_() {
+  return projekteListe_().filter(function (p) { return !p.projekt; })
+    .map(function (p) { return { id: p.id, titel: p.titel, status: p.status, reihenfolge: p.reihenfolge }; });
 }
 
 // Haken setzen oder abnehmen, auch bei verknüpften Feldern. data = { id, erledigt (true oder false) }. Ohne Schutz vor Überschreiben:
@@ -1720,9 +1802,13 @@ function bingoHaken_(data) {
   var t = tabelle_("bingo");
   var i = index_(t, data.id);
   if (i < 0) return { error: "fehlt", message: "Dieses Feld gibt es nicht mehr. Bitte neu laden." };
+  var vorher = istWahr_(zelle_(t.zeilen[i], t.sp, "erledigt"));
   t.zeilen[i][t.sp.erledigt] = data.erledigt === true;
   t.sheet.getRange(i + 2, t.sp.erledigt + 1).setValue(data.erledigt === true);
-  return { feld: bingoAus_(t, t.zeilen[i]) };
+  var feld = bingoAus_(t, t.zeilen[i]);
+  // Gerade abgehakt (Karte des laufenden Jahres): Projekt und Ziel der Bucket List im Verbund mit erledigen
+  if (!vorher && feld.erledigt && feld.jahr === diesesJahr_() && (feld.projekt || feld.bucket)) verbundErledigt_([feld.projekt], [feld.bucket]);
+  return { feld: feld };
 }
 
 // Weich löschen: das Feld ist danach wieder leer

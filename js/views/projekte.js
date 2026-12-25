@@ -195,11 +195,38 @@ export function render(container, ctx) {
             const liste = abschnitte(p.id);
             if (liste.length) teile.push(el('ul', { class: 'einkauf-liste projekt-abschnitte', attrs: { 'aria-label': 'Abschnitte' } }, liste.map((a, i) => zeile(a, i, liste.length))));
         }
+        const bingoStatus = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' } });
+        const bingoKnopf = p.projekt ? null : el('button', { class: 'knopf knopf-zweit', text: 'Als Bingo-Karte', attrs: { type: 'button' } });
+        if (bingoKnopf) bingoKnopf.addEventListener('click', () => alsBingoKarte(p, bingoKnopf, bingoStatus));
         teile.push(el('div', { class: 'besitz-form-knoepfe' }, [
             p.projekt ? null : el('button', { class: 'knopf knopf-zweit', text: '+ Abschnitt', attrs: { type: 'button' }, on: { click: () => zeigeForm(null, p) } }),
+            bingoKnopf,
             el('button', { class: 'knopf knopf-zweit', text: 'Bearbeiten', attrs: { type: 'button' }, on: { click: () => zeigeForm(p) } })
-        ].filter(Boolean)));
+        ].filter(Boolean)), bingoStatus);
         return el('div', { class: 'einkauf-rezept-inhalt' }, teile);
+    }
+
+    // Projekt wird Bingo-Karte (ab 1.13.56, Wunsch der Person, 25.12.2026): neue Karte im Bingo dieses Jahres
+    // auf einem zufälligen freien Feld, verknüpft mit dem Projekt (Verbund: eins erledigt, alle erledigt).
+    async function alsBingoKarte(p, knopf, status) {
+        knopf.disabled = true;
+        status.textContent = 'Sende …';
+        try {
+            const jahr = new Date().getFullYear();
+            const d = await api('gemeinsam', 'bingo', { jahr });
+            const felder = Array.isArray(d.felder) ? d.felder : [];
+            if (felder.some((f) => f.projekt === p.id)) { status.textContent = 'Im Bingo ' + jahr + ' gibt es schon eine Karte zu diesem Projekt.'; return; }
+            const frei = Array.from({ length: 25 }, (_, n) => n).filter((n) => !felder.some((f) => f.feld === n));
+            if (!frei.length) { status.textContent = 'Das Bingo ' + jahr + ' ist schon voll.'; return; }
+            const feld = frei[Math.floor(Math.random() * frei.length)];
+            const antwort = await api('gemeinsam', 'bingo_speichern', { jahr, feld, text: p.titel.slice(0, 40), projekt: p.id });
+            status.textContent = '';
+            zeigeGespeichert('Bingo-Karte angelegt', antwort && antwort.feld ? antwort.feld.text : p.titel);
+        } catch (e) {
+            status.textContent = 'NICHT gespeichert: ' + e.message;
+        } finally {
+            knopf.disabled = false;
+        }
     }
 
     // Eine Zeile: Titel und Status-Feld (Tipp klappt auf), Pfeile

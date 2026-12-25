@@ -13,7 +13,7 @@ import { zeigeGespeichert } from '../ui/overlay.js';
 import { bildSpeicher, bildFeld } from '../ui/bild.js';
 import { auswahlFeld } from '../ui/auswahl.js';
 
-// Zuletzt geladene Daten { ziele, rolle }, nur im Arbeitsspeicher. Beim Öffnen sofort zeigen, dann frisch laden.
+// Zuletzt geladene Daten { ziele, projekte, rolle }, nur im Arbeitsspeicher (projekte für die Auswahl, ab 1.13.56). Beim Öffnen sofort zeigen, dann frisch laden.
 let daten = null;
 // Aufgeklapptes Ziel (id) oder null
 let offenId = null;
@@ -98,6 +98,13 @@ export function bucketTeil({ listenGeaendert }) {
         const liste = auswahlFeld({ id: 'bucket-f-liste', maxlength: MAX_LISTE, placeholder: 'leer = ' + HAUPTLISTE });
         liste.feld.value = z ? z.liste : listeWahl;
         liste.setzeEintraege(listenNamen());
+        // Projekt (ab 1.13.56, Verbund mit Projekt und Bingo-Karte)
+        const projekte = (daten.projekte || []).slice().sort((a, b) => (a.reihenfolge - b.reihenfolge) || vergleiche(a.titel, b.titel));
+        const projektWahl = el('select', { attrs: { id: 'bucket-f-projekt' } }, [
+            el('option', { text: 'kein Projekt', attrs: { value: '' } }),
+            ...projekte.map((p) => el('option', { text: p.titel, attrs: { value: p.id } }))
+        ]);
+        projektWahl.value = z && projekte.some((p) => p.id === z.projekt) ? z.projekt : '';
         const bild = bildFeld({ id: 'bucket-f-bild', alt: 'Bild zum Ziel', bilder });
         bild.setze(z ? z.bild : '');
 
@@ -118,7 +125,7 @@ export function bucketTeil({ listenGeaendert }) {
             // Gleicher Name wie eine schon vorhandene Liste (anders geschrieben): deren Schreibweise nehmen
             const l = liste.feld.value.trim();
             const name = listenNamen().find((x) => klein(x) === klein(l)) || l;
-            const werte = { titel: t, notiz: notiz.value, liste: name, erledigt_am: datum.value, bild: neuesBild ? alt : (b.bild || '') };
+            const werte = { titel: t, notiz: notiz.value, liste: name, projekt: projektWahl.value, erledigt_am: datum.value, bild: neuesBild ? alt : (b.bild || '') };
             if (z) { werte.id = z.id; werte.geaendert_am = z.geaendert_am; }
             const warNeu = !z;
             const antwort = await senden(status, knoepfe, 'bucket_speichern', werte);
@@ -161,6 +168,8 @@ export function bucketTeil({ listenGeaendert }) {
                 el('label', { text: 'Notiz', attrs: { for: 'bucket-f-notiz' } }), notiz,
                 el('label', { text: 'Liste', attrs: { for: 'bucket-f-liste' } }), liste.box,
                 el('p', { class: 'leise besitz-hinweis', text: 'Leer = „' + HAUPTLISTE + '“. Ein neuer Name legt eine neue Liste an.' }),
+                el('label', { text: 'Projekt', attrs: { for: 'bucket-f-projekt' } }), projektWahl,
+                el('p', { class: 'leise besitz-hinweis', text: 'Gehören zusammen: Ist das Ziel erreicht, wird das Projekt fertig und die Bingo-Karte dieses Jahres abgehakt, und umgekehrt.' }),
                 ...bild.elemente,
                 el('label', { text: 'Erreicht am (leer = noch offen)', attrs: { for: 'bucket-f-datum' } }), datum,
                 el('div', { class: 'besitz-form-knoepfe' }, knoepfe),
@@ -225,6 +234,19 @@ export function bucketTeil({ listenGeaendert }) {
         reiheFertigTimer = setTimeout(() => { if (reiheText.textContent === 'Reihenfolge gespeichert.') reiheText.textContent = ''; }, 3000);
     }
 
+    // Ziel wird Projekt (ab 1.13.56, Wunsch der Person, 25.12.2026): legt ein Projekt mit gleichem Titel an und verknüpft es.
+    // Aus dem Projekt kann danach eine Bingo-Karte werden (Knopf „Als Bingo-Karte“ unter Projekte).
+    async function alsProjekt(z, knopf, status) {
+        const neu = await senden(status, [knopf], 'projekt_speichern', { titel: z.titel, notiz: '', status: z.erledigt_am ? 'fertig' : 'idee' });
+        if (!neu || !neu.projekt) return;
+        daten.projekte = [...(daten.projekte || []), neu.projekt];
+        const antwort = await senden(status, [knopf], 'bucket_speichern', { id: z.id, geaendert_am: z.geaendert_am, titel: z.titel, notiz: z.notiz, liste: z.liste, erledigt_am: z.erledigt_am, bild: z.bild, projekt: neu.projekt.id });
+        if (!antwort || !antwort.ziel) { status.textContent = 'Projekt angelegt, Verknüpfung ' + status.textContent; return; }
+        merke(antwort.ziel);
+        zeigeGespeichert('Projekt angelegt', z.titel);
+        zeigeListe();
+    }
+
     // --- Ein aufgeklapptes Ziel: Bild, Notiz, „erreicht am“, „Bearbeiten“ ---
     function inhalt(z) {
         const teile = [];
@@ -238,11 +260,17 @@ export function bucketTeil({ listenGeaendert }) {
         }
         if (z.notiz) teile.push(el('p', { class: 'einkauf-notiz', text: z.notiz }));
         if (z.erledigt_am) teile.push(el('p', { class: 'leise', text: 'Erreicht am ' + datumText(z.erledigt_am) }));
-        if (!z.bild && !z.notiz && !z.erledigt_am) teile.push(el('p', { class: 'leise', text: 'Keine Notiz.' }));
+        const projekt = z.projekt && daten.projekte ? daten.projekte.find((p) => p.id === z.projekt) : null;
+        if (projekt) teile.push(el('p', { class: 'leise', text: 'Projekt: ' + projekt.titel }));
+        if (!z.bild && !z.notiz && !z.erledigt_am && !projekt) teile.push(el('p', { class: 'leise', text: 'Keine Notiz.' }));
         if (darfAendern()) {
+            const status = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' } });
+            const projektKnopf = projekt ? null : el('button', { class: 'knopf knopf-zweit', text: 'Als Projekt anlegen', attrs: { type: 'button' } });
+            if (projektKnopf) projektKnopf.addEventListener('click', () => alsProjekt(z, projektKnopf, status));
             teile.push(el('div', { class: 'besitz-form-knoepfe' }, [
+                projektKnopf,
                 el('button', { class: 'knopf knopf-zweit', text: 'Bearbeiten', attrs: { type: 'button' }, on: { click: () => zeigeForm(z) } })
-            ]));
+            ].filter(Boolean)), status);
         }
         return el('div', { class: 'einkauf-rezept-inhalt' }, teile);
     }
@@ -319,7 +347,7 @@ export function bucketTeil({ listenGeaendert }) {
         ladeStatus.textContent = daten ? 'Aktualisiere …' : 'Lädt …';
         try {
             const d = await api('gemeinsam', 'bucket');
-            daten = { ziele: Array.isArray(d.ziele) ? d.ziele : [], rolle: d.rolle || '' };
+            daten = { ziele: Array.isArray(d.ziele) ? d.ziele : [], projekte: Array.isArray(d.projekte) ? d.projekte : [], rolle: d.rolle || '' };
             ladeStatus.textContent = '';
             zeigeListe();
         } catch (e) {
