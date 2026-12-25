@@ -5,7 +5,8 @@ import { el, datumText, MONATE } from '../ui/dom.js';
 import { farbRegeln } from '../ui/farben.js';
 
 const MIN_TAGE = 5;       // so viele Tage braucht jede Seite eines Vergleichs
-const MIN_ABSTAND = 0.5;  // kleinere Unterschiede sind Zufall
+const MIN_ABSTAND = 0.055; // Anteil an der Skala (1 bis 10: 0,5), kleinere Unterschiede zeigt das Fazit nicht
+const MAX_SAETZE = 5;     // so viele Verbindungen je Feld, die deutlichsten zuerst
 const REIHENFOLGE = ['dunkelgruen', 'gruen', 'hellgruen', 'blau', 'gelb', 'rosa', 'grau', 'rot', 'dunkelrot'];
 
 const schnitt = (werte) => werte.reduce((s, v) => s + v, 0) / werte.length;
@@ -60,11 +61,62 @@ function inWorten(feld, rohwerte) {
     return { wert: 'Ø ' + kurz(schnitt(zahlen)), zusatz: 'von ' + kurz(Math.min(...zahlen)) + ' bis ' + kurz(Math.max(...zahlen)) };
 }
 
-// Sätze zu Feldern mit Farbverlauf („skala“): bester und schwächster Monat, Zusammenhang mit den Haken
+// „Stimmungsfelder“ sind Felder mit Farbverlauf („skala“) oder einer Auswahl aus mindestens fünf Zahlen.
+// Mit ihnen vergleicht das Fazit alle anderen Felder.
+function stimmungsSpanne(f) {
+    if (f.art !== 'auswahl') return 0;
+    const werte = f.optionen.map((o) => zahlOderNull(o.wert)).filter((v) => v != null);
+    if (werte.length < 5 && !/skala/i.test(f.farben || '')) return 0;
+    return Math.max(...werte) - Math.min(...werte);
+}
+
+// Teilt die Tage nach einem Feld in Gruppen: Haken Ja/Nein, Auswahl je Stufe, Zahl 0/mehr als 0 oder grün/nicht grün
+function gruppeVon(f) {
+    if (f.art === 'haken') return (roh) => (zahlOderNull(roh) > 0 ? 'Ja' : 'Nein');
+    if (f.art === 'auswahl') {
+        if (f.optionen.length > 6) return null;
+        return (roh) => (f.optionen.find((o) => o.wert === String(roh).trim()) || {}).text;
+    }
+    const regel = farbRegeln(f.farben, f.optionen);
+    const gruen = (roh) => /gruen$/.test((regel(roh) || {}).klasse || '');
+    return gruen(0) || !/grün|gruen/i.test(f.farben || '') || !regel(0)
+        ? (roh) => (zahlOderNull(roh) > 0 ? 'mehr als 0' : '0')
+        : (roh) => (gruen(roh) ? 'im grünen Bereich' : 'außerhalb');
+}
+
+function streuung(werte, mitte) {
+    return werte.reduce((s, v) => s + (v - mitte) ** 2, 0) / Math.max(1, werte.length - 1);
+}
+
+// Vergleicht die Gruppe mit dem höchsten und die mit dem niedrigsten Schnitt.
+// Gezeigt wird nur, was groß genug und kaum noch Zufall ist (mindestens der doppelte Standardfehler).
+function verbindung(f, k, mitWert, spanne) {
+    const gruppe = gruppeVon(f);
+    if (!gruppe) return null;
+    const gruppen = new Map();
+    for (const x of mitWert) {
+        const roh = x.t.werte[k];
+        const name = roh == null || roh === '' ? null : gruppe(roh);
+        if (!name) continue;
+        if (!gruppen.has(name)) gruppen.set(name, []);
+        gruppen.get(name).push(x.v);
+    }
+    const reihe = [...gruppen].filter(([, w]) => w.length >= MIN_TAGE)
+        .map(([name, w]) => ({ name, n: w.length, wert: schnitt(w), streuung: streuung(w, schnitt(w)) }))
+        .sort((a, b) => b.wert - a.wert);
+    if (reihe.length < 2) return null;
+    const hoch = reihe[0], tief = reihe[reihe.length - 1];
+    const abstand = hoch.wert - tief.wert;
+    if (abstand < MIN_ABSTAND * spanne || abstand < 2 * Math.sqrt(hoch.streuung / hoch.n + tief.streuung / tief.n)) return null;
+    return { f, hoch, tief, abstand };
+}
+
+// Sätze zu den Stimmungsfeldern: bester und schwächster Monat, Verbindungen mit den anderen Feldern
 function auffaelliges(felder, tage) {
     const saetze = [];
     felder.forEach((f, i) => {
-        if (!/skala/i.test(f.farben || '')) return;
+        const spanne = stimmungsSpanne(f);
+        if (!spanne) return;
         const mitWert = tage.map((t) => ({ t, v: zahlOderNull(t.werte[i]) })).filter((x) => x.v != null);
 
         const monate = MONATE.map((name, m) => {
@@ -76,19 +128,10 @@ function auffaelliges(felder, tage) {
             saetze.push('„' + f.feld + '“ war im ' + hoch.name + ' am höchsten (Ø ' + kurz(hoch.wert) + ') und im ' + tief.name + ' am niedrigsten (Ø ' + kurz(tief.wert) + ').');
         }
 
-        felder.map((h, k) => {
-            if (h.art !== 'haken') return null;
-            const mit = [], ohne = [];
-            for (const x of mitWert) {
-                const haken = zahlOderNull(x.t.werte[k]);
-                if (haken != null) (haken > 0 ? mit : ohne).push(x.v);
-            }
-            if (mit.length < MIN_TAGE || ohne.length < MIN_TAGE) return null;
-            return { h, mit: schnitt(mit), ohne: schnitt(ohne) };
-        }).filter((x) => x && Math.abs(x.mit - x.ohne) >= MIN_ABSTAND)
-            .sort((a, b) => Math.abs(b.mit - b.ohne) - Math.abs(a.mit - a.ohne))
-            .slice(0, 3)
-            .forEach((x) => saetze.push('An Tagen mit „' + x.h.feld + '“ lag „' + f.feld + '“ bei Ø ' + kurz(x.mit) + ', an Tagen ohne bei Ø ' + kurz(x.ohne) + '.'));
+        felder.map((g, k) => (k === i ? null : verbindung(g, k, mitWert, spanne))).filter(Boolean)
+            .sort((a, b) => b.abstand - a.abstand)
+            .slice(0, MAX_SAETZE)
+            .forEach((x) => saetze.push('„' + f.feld + '“ und „' + x.f.feld + '“: Ø ' + kurz(x.hoch.wert) + ' bei „' + x.hoch.name + '“, Ø ' + kurz(x.tief.wert) + ' bei „' + x.tief.name + '“.'));
     });
     return saetze;
 }

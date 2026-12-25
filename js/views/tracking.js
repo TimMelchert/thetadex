@@ -305,23 +305,38 @@ export function render(container, ctx) {
         let datumManuell = false;
         const datum = kalenderBeiKlick(el('input', {
             attrs: { id: 'tracking-datum', type: 'date', value: heute(), required: true, autocomplete: 'off' },
-            on: { change: () => { datumManuell = true; } }
+            on: { change: () => { datumManuell = true; felderZeigen(); } }
         }));
         const wiederDa = () => {
             if (!datum.isConnected) { document.removeEventListener('visibilitychange', wiederDa); return; }
-            if (!document.hidden && !datumManuell) datum.value = heute();
+            if (!document.hidden && !datumManuell) { datum.value = heute(); felderZeigen(); }
         };
         document.addEventListener('visibilitychange', wiederDa);
 
-        // Felder nach Gruppe, in der Reihenfolge des Blatts
-        const gebaut = felder.map((f, i) => ({ f, ...baueFeld(f, i) }));
-        const gruppen = [];
-        for (const g of gebaut) {
-            const name = g.f.gruppe || 'Weiteres';
-            let gruppe = gruppen.find((x) => x.name === name);
-            if (!gruppe) gruppen.push(gruppe = { name, felder: [] });
-            gruppe.felder.push(g);
+        // Felder nach Gruppe, in der Reihenfolge des Blatts. Es erscheinen nur die Felder, die am gewählten Tag gelten
+        // (Spalten „ab“ und „bis“). Beim Wechsel des Datums bleiben schon eingetragene Werte stehen.
+        const alle = felder.map((f, i) => ({ f, ...baueFeld(f, i) }));
+        const felderBox = el('div');
+        let gebaut = [];
+        function felderZeigen() {
+            const tag = datum.value;
+            const neu = alle.filter(({ f }) => !tag || ((!f.ab || tag >= f.ab) && (!f.bis || tag <= f.bis)));
+            if (neu.length && neu.length === gebaut.length && neu.every((g, i) => g === gebaut[i])) return;
+            gebaut = neu;
+            const gruppen = new Map();
+            for (const g of gebaut) {
+                const name = g.f.gruppe || 'Weiteres';
+                if (!gruppen.has(name)) gruppen.set(name, []);
+                gruppen.get(name).push(g.box);
+            }
+            leeren(felderBox);
+            if (!gebaut.length) felderBox.append(el('p', { text: 'Für diesen Tag gelten keine Felder (Blatt „Einstellungen“, Spalten „ab“ und „bis“).' }));
+            felderBox.append(...[...gruppen].map(([name, boxen]) => el('fieldset', { class: 'karte tracking-gruppe' }, [
+                el('legend', { text: name }),
+                el('div', { class: 'tracking-raster' }, boxen)
+            ])));
         }
+        felderZeigen();
 
         const knopf = el('button', { class: 'knopf knopf-bereich', text: 'Speichern', attrs: { type: 'submit' } });
         let sendet = false;
@@ -345,9 +360,10 @@ export function render(container, ctx) {
                 status.textContent = '';
                 zeigeGespeichert(d.ersetzt ? 'Ersetzt' : 'Gespeichert', 'für ' + datumText(d.datum || datum.value));
                 uebersichtGeladen = false; // Übersicht beim nächsten Öffnen neu laden
-                gebaut.forEach((g) => g.zuruecksetzen());
+                alle.forEach((g) => g.zuruecksetzen());
                 datumManuell = false;
                 datum.value = heute();
+                felderZeigen();
             } catch (e) {
                 status.textContent = 'Nicht gespeichert: ' + e.message;
             } finally {
@@ -359,10 +375,7 @@ export function render(container, ctx) {
         const formular = el('form', { class: 'formular tracking-formular', attrs: { novalidate: true }, on: { submit: speichern } }, [
             el('label', { text: 'Datum', attrs: { for: 'tracking-datum' } }),
             datum,
-            ...gruppen.map((g) => el('fieldset', { class: 'karte tracking-gruppe' }, [
-                el('legend', { text: g.name }),
-                el('div', { class: 'tracking-raster' }, g.felder.map((x) => x.box))
-            ])),
+            felderBox,
             knopf
         ]);
         inhalt.append(formular);

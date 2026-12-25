@@ -8,7 +8,8 @@ var KOPFZEILE_ = 4;          // In dieser Zeile stehen die Spaltennamen
 var MAX_FELDER_ = 60;        // Höchstzahl Felder pro Eintrag
 var MAX_TEXT_ = 100;         // Höchstlänge eines Textwerts
 var BLATT_EINST_ = "Einstellungen";  // Felder des Formulars (siehe docs/STAND.md 7.2, Etappe 2)
-var EINST_KOPF_ = ["feld", "gruppe", "art", "vorgabe", "optionen", "schritt", "farben"];
+var EINST_KOPF_ = ["feld", "gruppe", "art", "vorgabe", "optionen", "schritt", "farben", "ab", "bis"];
+var MAX_ZEILEN_EINST_ = 150; // Höchstzahl Zeilen im Blatt "Einstellungen" (mehr als MAX_FELDER_, weil alte und neue Felder darin stehen)
 var ARTEN_ = ["haken", "zahl", "auswahl"];
 
 // --- 1. HILFSFUNKTIONEN FÜR ANTWORTEN & PASSWORT ---
@@ -173,7 +174,7 @@ function einrichten() {
     .filter(function (h) { return h && h !== "Datum"; });
 
   var blatt = ss.insertSheet(BLATT_EINST_);
-  var zeilen = [EINST_KOPF_].concat(kopf.map(function (h) { return [h, "", "zahl", "", "", "", ""]; }));
+  var zeilen = [EINST_KOPF_].concat(kopf.map(function (h) { return [h, "", "zahl", "", "", "", "", "", ""]; }));
   blatt.getRange(1, 1, zeilen.length, EINST_KOPF_.length).setNumberFormat("@").setValues(zeilen);
   blatt.setFrozenRows(1);
   Logger.log("Blatt '" + BLATT_EINST_ + "' angelegt mit " + kopf.length + " Feldern.");
@@ -199,7 +200,7 @@ function einstellungenLesen_() {
   var fehlend = [];
   werte.slice(1).forEach(function (z) {
     var feld = zelle(z, "feld");
-    if (!feld || felder.length >= MAX_FELDER_) return;
+    if (!feld || felder.length >= MAX_ZEILEN_EINST_) return;
     if (kopf.indexOf(feld) === -1) { fehlend.push(feld); return; }
     var art = zelle(z, "art").toLowerCase();
     if (ARTEN_.indexOf(art) === -1) art = "zahl";
@@ -216,10 +217,24 @@ function einstellungenLesen_() {
       vorgabe: zelle(z, "vorgabe"),
       optionen: art === "auswahl" ? optionen : [],
       schritt: isFinite(schritt) && schritt > 0 ? schritt : null,
-      farben: zelle(z, "farben").replace(/^'/, "")
+      farben: zelle(z, "farben").replace(/^'/, ""),
+      ab: tagText_(zelle(z, "ab")),
+      bis: tagText_(zelle(z, "bis"))
     });
   });
   return { felder: felder, fehlend: fehlend };
+}
+
+// "01.01.2027" oder "2027-01-01" → "2027-01-01", sonst leer (gilt dann ohne Grenze)
+function tagText_(text) {
+  var m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(text);
+  if (m) return m[3] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[1]).slice(-2);
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : "";
+}
+
+// Gilt das Feld an diesem Tag? (Spalten "ab" und "bis", beide Tage zählen mit)
+function feldGilt_(f, iso) {
+  return (!f.ab || iso >= f.ab) && (!f.bis || iso <= f.bis);
 }
 
 // --- 5. TABELLE (Übersicht eines Jahres) ---
@@ -235,11 +250,13 @@ function tabelleLesen_(jahrWunsch) {
   var kopf = sheet.getRange(KOPFZEILE_, 1, 1, lastCol).getValues()[0].map(function (h) { return String(h).trim(); });
   var datumSpalte = kopf.indexOf("Datum");
   if (datumSpalte === -1) return { error: "blatt", message: "Spalte 'Datum' nicht gefunden" };
-  var spalten = einst.felder.map(function (f) { return kopf.indexOf(f.feld); });
 
   var daten = lastRow > KOPFZEILE_ ? sheet.getRange(KOPFZEILE_ + 1, 1, lastRow - KOPFZEILE_, lastCol).getValues() : [];
   var jahre = {};
   var gesucht = Number(jahrWunsch) || new Date().getFullYear();
+  // Nur Felder, die in diesem Jahr gelten. So behält jedes Jahr seine eigene Wertung.
+  var felder = einst.felder.filter(function (f) { return (!f.ab || f.ab <= gesucht + "-12-31") && (!f.bis || f.bis >= gesucht + "-01-01"); });
+  var spalten = felder.map(function (f) { return kopf.indexOf(f.feld); });
   var zeilen = [];
   daten.forEach(function (z) {
     var d = z[datumSpalte];
@@ -250,8 +267,9 @@ function tabelleLesen_(jahrWunsch) {
     var iso = Utilities.formatDate(d, Session.getScriptTimeZone(), "yyyy-MM-dd");
     zeilen.push({
       datum: iso,
-      werte: spalten.map(function (i) {
+      werte: spalten.map(function (i, nr) {
         var v = z[i];
+        if (!feldGilt_(felder[nr], iso)) return null;
         if (v === "" || v === null) return null;
         if (v === true) return 1;
         if (v === false) return 0;
@@ -263,7 +281,7 @@ function tabelleLesen_(jahrWunsch) {
   return {
     jahr: gesucht,
     jahre: Object.keys(jahre).map(Number).sort(function (a, b) { return b - a; }),
-    felder: einst.felder,
+    felder: felder,
     zeilen: zeilen
   };
 }
