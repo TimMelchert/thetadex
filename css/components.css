@@ -576,6 +576,9 @@
 #tracking-uebersicht { padding-bottom: 90px; } /* damit die Karte die letzten Tage nicht verdeckt */
 .tracking-wert p { margin: 0; }
 .tracking-wert-text { font-size: 1.1rem; font-weight: 700; overflow-wrap: anywhere; }
+.tracking-wert .knopf { flex: 0 0 auto; margin: 0 0 0 auto; }
+.tracking-offen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.tracking-offen .knopf { margin: 0; }
 .tracking-wert-zu { flex: 0 0 auto; width: 44px; height: 44px; padding: 0; border: none; background: none; color: var(--schrift); font-size: 1.5rem; cursor: pointer; }
 /* Fazit für ein Jahr */
 .tracking-fazit .karte { margin-top: 12px; }

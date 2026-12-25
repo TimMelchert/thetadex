@@ -76,14 +76,14 @@ function doPost(e) {
     if (data.action === "einstellungen") return jsonOut_(einstellungenLesen_());
     if (data.action === "tabelle") return jsonOut_(tabelleLesen_(data.jahr));
 
-    if (data.action === "eintragen") {
+    if (data.action === "eintragen" || data.action === "nachtragen") {
       // Sperre: Es kann immer nur ein Eintrag gleichzeitig laufen
       var lock = LockService.getScriptLock();
       if (!lock.tryLock(20000)) {
         return jsonOut_({ error: "ausgelastet", message: "Script ausgelastet. Bitte gleich nochmal versuchen." });
       }
       try {
-        return jsonOut_(eintragSpeichern_(data));
+        return jsonOut_(data.action === "nachtragen" ? nachtragen_(data) : eintragSpeichern_(data));
       } finally {
         lock.releaseLock();
       }
@@ -142,6 +142,29 @@ function eintragSpeichern_(data) {
   SpreadsheetApp.flush();
 
   return { ok: true, datum: data.datum, ersetzt: vorhanden > 0 };
+}
+
+// Setzt an einem vorhandenen Tag nur ein Feld mit der Rolle "nachtragen" von 1 (offen) auf 2 (erledigt).
+// Alle anderen Werte des Tages bleiben unberührt.
+function nachtragen_(data) {
+  var iso = String(data.datum || "");
+  var name = String(data.feld || "").trim();
+  var einst = einstellungenLesen_();
+  if (einst.error) return einst;
+  var erlaubt = einst.felder.some(function (f) { return f.feld === name && f.rolle === "nachtragen" && feldGilt_(f, iso); });
+  if (!erlaubt) return { error: "eingabe", message: "Dieses Feld lässt sich nicht nachtragen" };
+
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(BLATT_);
+  var kopf = sheet.getRange(KOPFZEILE_, 1, 1, sheet.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); });
+  var datumSpalte = kopf.indexOf("Datum");
+  if (datumSpalte === -1) return { error: "blatt", message: "Spalte 'Datum' nicht gefunden" };
+  var zeile = zeileMitDatum_(sheet, datumSpalte + 1, iso);
+  if (!zeile) return { error: "eingabe", message: "Für diesen Tag gibt es keinen Eintrag" };
+  var zelle = sheet.getRange(zeile, kopf.indexOf(name) + 1);
+  if (Number(zelle.getValue()) !== 1) return { error: "geaendert", message: "Der Tag ist nicht mehr offen. Bitte neu laden." };
+  zelle.setValue(2);
+  SpreadsheetApp.flush();
+  return { ok: true, datum: iso };
 }
 
 // Zeile mit diesem Datum (JJJJ-MM-TT), 0 wenn es keine gibt. Steht der Tag mehrfach da, die letzte.
@@ -220,7 +243,7 @@ function einstellungenLesen_() {
       farben: zelle(z, "farben").replace(/^'/, ""),
       ab: tagText_(zelle(z, "ab")),
       bis: tagText_(zelle(z, "bis")),
-      rolle: zelle(z, "rolle").toLowerCase()  // "zyklus" oder "phase" (Fazit), sonst leer
+      rolle: zelle(z, "rolle").toLowerCase()  // "zyklus" oder "phase" (Fazit), "nachtragen" (1 = offen, 2 = erledigt), sonst leer
     });
   });
   return { felder: felder, fehlend: fehlend };

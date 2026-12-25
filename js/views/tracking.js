@@ -176,11 +176,30 @@ export function render(container, ctx) {
         // Tipp auf eine Zelle: Tag, Feld und Wert unten in einer kleinen Karte (Wunsch der Person, 25.12.2026).
         // Sie bleibt offen, damit man gleich die nächste Zelle antippen kann. Mit der Tastatur: Pfeiltasten in der Tabelle.
         const angaben = new WeakMap();
+        const offene = []; // Zellen, die noch nachzutragen sind
         let aktiv = null;
         const wertTag = el('p', { class: 'leise klein' });
         const wertZeile = el('p', { class: 'tracking-wert-text' });
+        const wertFehler = el('p', { class: 'klein' });
+        // Felder mit der Rolle „nachtragen“ (1 = offen, 2 = erledigt) lassen sich hier auf erledigt setzen
+        const wertKnopf = el('button', { class: 'knopf knopf-bereich', attrs: { type: 'button' }, on: { click: nachtragen } });
+        const istOffen = (f, roh) => f.rolle === 'nachtragen' && Number(roh) === 1;
+        async function nachtragen() {
+            const a = angaben.get(aktiv);
+            wertKnopf.disabled = true;
+            wertFehler.textContent = 'Speichere …';
+            try {
+                await api('tracking', 'nachtragen', { datum: a.datum, feld: a.f.feld });
+                zeigeGespeichert('Gespeichert', 'für ' + datumText(a.datum));
+                ladeTabelle(d.jahr);
+            } catch (e) {
+                wertFehler.textContent = 'Nicht gespeichert: ' + e.message;
+                wertKnopf.disabled = false;
+            }
+        }
         const wertKarte = el('div', { class: 'tracking-wert', attrs: { hidden: true } }, [
-            el('div', { attrs: { role: 'status', 'aria-live': 'polite' } }, [wertTag, wertZeile]),
+            el('div', { attrs: { role: 'status', 'aria-live': 'polite' } }, [wertTag, wertZeile, wertFehler]),
+            wertKnopf,
             el('button', { class: 'tracking-wert-zu', text: '×', attrs: { type: 'button', 'aria-label': 'Schließen' }, on: { click: () => zeigeWert(null) } })
         ]);
         function zeigeWert(zelle) {
@@ -192,6 +211,10 @@ export function render(container, ctx) {
             zelle.classList.add('ist-aktiv');
             wertTag.textContent = WOCHENTAGE[a.tag] + ', ' + datumText(a.datum);
             wertZeile.textContent = a.f.feld + ': ' + wertText(a.f, a.roh);
+            wertFehler.textContent = '';
+            wertKnopf.hidden = !istOffen(a.f, a.roh);
+            wertKnopf.disabled = false;
+            wertKnopf.textContent = (a.f.optionen.find((o) => o.wert === '2') || { text: 'Erledigt' }).text;
         }
         function tippen(ev) {
             const zelle = ev.target.closest('td');
@@ -228,6 +251,7 @@ export function render(container, ctx) {
                     attrs: { title: f.feld + ': ' + wertText(f, roh), tabindex: '-1' }
                 }, [el('span', { class: 'unsichtbar', text: wertText(f, roh) })]);
                 angaben.set(zelle, { datum: z.datum, tag: z.tag, f, roh });
+                if (istOffen(f, roh)) offene.push({ f, datum: z.datum, zelle });
                 if (farbe && farbe.farbe) zelle.style.backgroundColor = farbe.farbe;
                 return zelle;
             })
@@ -293,7 +317,23 @@ export function render(container, ctx) {
         ]);
         filter.value = String(gewaehlt);
         auswahlZeile.append(el('label', { text: 'Monat', attrs: { for: 'tracking-monat' } }), filter, neu);
-        uebersicht.append(hinweis, fazit, ...abschnitte.map(([, a]) => a), wertKarte);
+        // Offene Tage aus dem ganzen Jahr, damit keiner in einem früheren Monat vergessen wird
+        const offenZeile = offene.length ? el('div', { class: 'tracking-offen' }, [
+            el('span', { text: 'Noch offen:' }),
+            ...offene.map((o) => el('button', {
+                class: 'knopf knopf-zweit', text: o.datum.slice(8) + '.' + o.datum.slice(5, 7) + '.', attrs: { type: 'button', 'aria-label': o.f.feld + ' vom ' + datumText(o.datum) },
+                on: {
+                    click: () => {
+                        gewaehlt = Number(o.datum.slice(5, 7)) - 1;
+                        filter.value = String(gewaehlt);
+                        anwenden();
+                        zeigeWert(o.zelle);
+                        o.zelle.scrollIntoView({ block: 'center', inline: 'center' });
+                    }
+                }
+            }))
+        ]) : null;
+        uebersicht.append(...(offenZeile ? [offenZeile] : []), hinweis, fazit, ...abschnitte.map(([, a]) => a), wertKarte);
         anwenden();
     }
 
