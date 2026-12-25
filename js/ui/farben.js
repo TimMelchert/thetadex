@@ -5,11 +5,12 @@
 //   <7=rot  >10=gelb  <=2  >=2
 //   sonst=rot     alles andere (nicht bei leeren Zellen)
 //   skala 1-10    Farbverlauf rot → weiß → grün (ohne Zahlen: von Auswahl-Optionen oder 1 bis 10)
-// Farben: grün, hellgrün, dunkelgrün, rot, dunkelrot, gelb, blau, rosa, grau. Ohne Regel bleibt die Zelle farblos.
+// Farben: grün, hellgrün, dunkelgrün, rot, dunkelrot, gelb, blau, rosa, grau, ab 1.13.62 orange, violett. Ohne Regel bleibt die Zelle farblos.
 
 const FARBEN = {
     gruen: 'gruen', 'grün': 'gruen', hellgruen: 'hellgruen', 'hellgrün': 'hellgruen', dunkelgruen: 'dunkelgruen', 'dunkelgrün': 'dunkelgruen',
-    rot: 'rot', dunkelrot: 'dunkelrot', gelb: 'gelb', blau: 'blau', rosa: 'rosa', grau: 'grau'
+    rot: 'rot', dunkelrot: 'dunkelrot', gelb: 'gelb', blau: 'blau', rosa: 'rosa', grau: 'grau',
+    orange: 'orange', violett: 'violett', lila: 'violett'
 };
 const ZAHL = '(-?\\d+(?:[.,]\\d+)?)';
 const zahl = (t) => Number(String(t).trim().replace(',', '.'));

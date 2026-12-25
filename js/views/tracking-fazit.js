@@ -7,7 +7,7 @@ import { farbRegeln } from '../ui/farben.js';
 const MIN_TAGE = 5;       // so viele Tage braucht jede Seite eines Vergleichs
 const MIN_ABSTAND = 0.055; // Anteil an der Skala (1 bis 10: 0,5), kleinere Unterschiede zeigt das Fazit nicht
 const MAX_SAETZE = 5;     // so viele Verbindungen je Feld, die deutlichsten zuerst
-const REIHENFOLGE = ['dunkelgruen', 'gruen', 'hellgruen', 'blau', 'gelb', 'rosa', 'grau', 'rot', 'dunkelrot'];
+const REIHENFOLGE = ['dunkelgruen', 'gruen', 'hellgruen', 'blau', 'gelb', 'orange', 'rosa', 'violett', 'grau', 'rot', 'dunkelrot'];
 
 const schnitt = (werte) => werte.reduce((s, v) => s + v, 0) / werte.length;
 const kurz = (v) => v.toLocaleString('de-DE', { maximumFractionDigits: 1 });
