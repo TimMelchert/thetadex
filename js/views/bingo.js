@@ -83,7 +83,7 @@ function rahmenBild(volle) {
     return svg;
 }
 
-// Zuletzt geladenes Jahr { jahr, jahre, felder, projekte }, nur im Arbeitsspeicher
+// Zuletzt geladenes Jahr { jahr, jahre, felder, projekte, ziele }, nur im Arbeitsspeicher (ziele = Bucket List, ab 1.13.61)
 let daten = null;
 // Gezeigtes Jahr; leer = dieses Jahr (bestimmt das Skript)
 let jahr = 0;
@@ -96,6 +96,7 @@ export function bingoTeil({ oeffneDialog, dialog, ladeStatus }) {
 
     const feldAn = (nr) => daten && daten.felder.find((f) => f.feld === nr);
     const projektVon = (f) => (f && f.projekt && daten ? daten.projekte.find((p) => p.id === f.projekt) : null);
+    const zielVon = (f) => (f && f.bucket && daten && daten.ziele ? daten.ziele.find((z) => z.id === f.bucket) : null);
     const diesesJahr = () => new Date().getFullYear();
 
     // Gleich zeigen, was im Gerät liegt (nur das laufende Jahr)
@@ -152,6 +153,7 @@ export function bingoTeil({ oeffneDialog, dialog, ladeStatus }) {
     // --- Fenster: großes Bild, ganzer Text, Projekt, Bearbeiten ---
     function zeigeFeld(f) {
         const p = projektVon(f);
+        const z = zielVon(f);
         const kasten = el('input', { attrs: { type: 'checkbox', id: 'bingo-d-haken' } });
         kasten.checked = f.erledigt;
         kasten.addEventListener('change', () => { haken(f, kasten.checked); });
@@ -161,7 +163,11 @@ export function bingoTeil({ oeffneDialog, dialog, ladeStatus }) {
                 el('span', { text: 'Projekt: ' + p.titel + ' ' }),
                 el('span', { class: 'projekt-status ist-' + p.status, text: STATUS_TEXT[p.status] || '' })
             ]) : null,
-            p ? el('p', { class: 'leise', text: 'Wird das Projekt auf „Fertig“ gesetzt, bekommt das Feld den Haken.' }) : null,
+            z ? el('p', { text: 'Bucket List: ' + z.titel + (z.erreicht ? ' (erreicht)' : '') }) : null,
+            // Verbund (ab 1.13.61, Wunsch der Person, 25.12.2026): eins erledigt, alle erledigt; bei Bingo nur das laufende Jahr
+            (p || z) ? el('p', { class: 'leise', text: f.jahr === diesesJahr()
+                ? 'Gehören zusammen: Wird eins davon erledigt, werden die anderen mit erledigt.'
+                : 'Gehören zusammen. Erledigt sich das Projekt oder Ziel jetzt, bleibt diese Karte von ' + f.jahr + ' wie sie ist.' }) : null,
             el('p', { class: 'bingo-d-haken' }, [kasten, el('label', { text: 'Geschafft', attrs: { for: 'bingo-d-haken' } })]),
             el('div', { class: 'besitz-form-knoepfe' }, [
                 el('button', { class: 'knopf knopf-zweit', text: 'Bearbeiten', attrs: { type: 'button' }, on: { click: () => zeigeForm(f, f.feld) } })
@@ -179,6 +185,13 @@ export function bingoTeil({ oeffneDialog, dialog, ladeStatus }) {
             ...projekte.map((p) => el('option', { text: p.titel, attrs: { value: p.id } }))
         ]);
         wahl.value = f && projekte.some((p) => p.id === f.projekt) ? f.projekt : '';
+        // Ziel der Bucket List (ab 1.13.61): weitere Listen mit ihrem Namen davor
+        const ziele = (daten.ziele || []).slice().sort((a, b) => vergleiche(a.liste, b.liste) || vergleiche(a.titel, b.titel));
+        const zielWahl = el('select', { attrs: { id: 'bingo-f-bucket' } }, [
+            el('option', { text: 'kein Ziel', attrs: { value: '' } }),
+            ...ziele.map((z) => el('option', { text: (z.liste ? z.liste + ': ' : '') + z.titel + (z.erreicht ? ' ✓' : ''), attrs: { value: z.id } }))
+        ]);
+        zielWahl.value = f && ziele.some((z) => z.id === f.bucket) ? f.bucket : '';
 
         // Bild: undefined = bleibt, '' = weg, sonst das neue (schon verkleinert)
         let neuesBild;
@@ -216,7 +229,7 @@ export function bingoTeil({ oeffneDialog, dialog, ladeStatus }) {
             ev.preventDefault();
             const t = text.value.trim();
             if (!t) { status.textContent = 'Bitte das Ziel eingeben.'; text.focus(); return; }
-            const werte = { text: t, projekt: wahl.value };
+            const werte = { text: t, projekt: wahl.value, bucket: zielWahl.value };
             if (neuesBild !== undefined) werte.bild = neuesBild;
             if (f) { werte.id = f.id; werte.geaendert_am = f.geaendert_am; } else { werte.jahr = daten.jahr; werte.feld = nr; }
             const antwort = await senden(status, knoepfe, 'bingo_speichern', werte);
@@ -243,6 +256,7 @@ export function bingoTeil({ oeffneDialog, dialog, ladeStatus }) {
                 el('label', { text: 'Ziel', attrs: { for: 'bingo-f-text' } }), text,
                 el('label', { text: 'Bild', attrs: { for: 'bingo-f-bild' } }), datei, vorschau, weg,
                 el('label', { text: 'Projekt', attrs: { for: 'bingo-f-projekt' } }), wahl,
+                el('label', { text: 'Ziel der Bucket List', attrs: { for: 'bingo-f-bucket' } }), zielWahl,
                 el('div', { class: 'besitz-form-knoepfe' }, knoepfe),
                 status
             ])
@@ -313,7 +327,8 @@ export function bingoTeil({ oeffneDialog, dialog, ladeStatus }) {
                 jahr: d.jahr,
                 jahre: Array.isArray(d.jahre) ? d.jahre : [d.jahr],
                 felder: Array.isArray(d.felder) ? d.felder : [],
-                projekte: Array.isArray(d.projekte) ? d.projekte : []
+                projekte: Array.isArray(d.projekte) ? d.projekte : [],
+                ziele: Array.isArray(d.ziele) ? d.ziele : []
             };
             jahr = d.jahr;
             imGeraetMerken();
