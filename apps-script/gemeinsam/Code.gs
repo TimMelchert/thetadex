@@ -34,7 +34,7 @@ var BLAETTER_ = {
   // Bucket List (ab 1.6.0): erledigt_am leer = offen, sonst „erreicht am“ (JJJJ-MM-TT).
   // reihenfolge: kleine Zahl = weiter oben, offene und erreichte Ziele je für sich. bild: eine Drive-Kennung oder leer.
   // liste (ab 1.6.2): leer = die Hauptliste, sonst der Name einer weiteren Liste (eigener Unterreiter in der App)
-  // projekt (ab 1.13.59): leer oder die id eines Projekts (Verbund Projekt, Bucket-Ziel und Bingo-Karte, siehe verbundErledigt_)
+  // projekt (ab 1.13.61): leer oder die id eines Projekts (Verbund Projekt, Bucket-Ziel und Bingo-Karte, siehe verbundErledigt_)
   bucketlist: ["id", "titel", "notiz", "erledigt_am", "reihenfolge", "bild", "erstellt_am", "geaendert_am", "geloescht", "liste", "projekt"],
   // Projekte (ab 1.8.0): projekt leer = ein Projekt, sonst die id des Projekts, zu dem dieser Abschnitt gehört.
   // status: idee, laeuft, pausiert oder fertig. reihenfolge: kleine Zahl = weiter oben (Projekte für sich, Abschnitte je Projekt).
@@ -42,7 +42,7 @@ var BLAETTER_ = {
   // Bingo (ab 1.9.0): ein Feld je Zeile. jahr vierstellig, feld 0 bis 24 (Zeile für Zeile von links oben).
   // bild: leer oder ein kleines JPEG als Text (data:image/jpeg;base64,…), kein Drive. projekt: leer oder die id eines Projekts.
   // erledigt: TRUE oder leer. Wird ein verknüpftes Projekt „fertig“, setzt projektSpeichern_ den Haken; abhaken geht immer auch von Hand.
-  // bucket (ab 1.13.59): leer oder die id eines Ziels der Bucket List
+  // bucket (ab 1.13.61): leer oder die id eines Ziels der Bucket List
   bingo: ["id", "jahr", "feld", "text", "bild", "projekt", "erledigt", "erstellt_am", "geaendert_am", "geloescht", "bucket"]
 };
 // Spalten, die im Sheet reiner Text bleiben (kein Datum, keine Zahl)
@@ -1370,7 +1370,7 @@ function bucketSpeichern_(data) {
     datum = pruefeDatum_(data.erledigt_am, "„Erreicht am“", false);
     if (datum.fehler) return { error: "eingabe", message: datum.fehler };
   }
-  // projekt (ab 1.13.59): fehlt es in der Anfrage, bleibt es
+  // projekt (ab 1.13.61): fehlt es in der Anfrage, bleibt es
   var projekt = null;
   if ("projekt" in data) {
     projekt = String(data.projekt == null ? "" : data.projekt).trim();
@@ -1665,7 +1665,7 @@ function bingo_(data) {
     jahre[f.jahr] = true;
     if (f.jahr === jahr && f.feld >= 0 && f.feld < BINGO_FELDER_) felder.push(f);
   });
-  // Ziele der Bucket List für die Auswahl im Formular (ab 1.13.59)
+  // Ziele der Bucket List für die Auswahl im Formular (ab 1.13.61)
   var ziele = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("bucketlist")
     ? bucketZiele_().map(function (z) { return { id: z.id, titel: z.titel, liste: z.liste, erreicht: z.erledigt_am !== "" }; })
     : [];
@@ -1690,7 +1690,7 @@ function bingoSpeichern_(data) {
     if (k < 0 || text_(tp.zeilen[k], tp.sp, "projekt").trim() !== "") return { error: "fehlt", message: "Dieses Projekt gibt es nicht mehr. Bitte neu laden." };
   }
   var werte = { text: text.wert, projekt: projekt };
-  // bucket (ab 1.13.59): fehlt es in der Anfrage, bleibt es
+  // bucket (ab 1.13.61): fehlt es in der Anfrage, bleibt es
   var bucketErreicht = false;
   if ("bucket" in data) {
     var bucket = String(data.bucket == null ? "" : data.bucket).trim();
@@ -1734,7 +1734,7 @@ function bingoSpeichern_(data) {
   return { feld: bingoAus_(t, t.zeilen[i]) };
 }
 
-// Verbund (ab 1.13.59, Wunsch der Person, 25.12.2026): Projekt, Ziel der Bucket List und Bingo-Karte können zusammengehören.
+// Verbund (ab 1.13.61, Wunsch der Person, 25.12.2026): Projekt, Ziel der Bucket List und Bingo-Karte können zusammengehören.
 // Wird einer davon erledigt (Projekt „fertig“, Ziel erreicht, Karte abgehakt), werden die anderen mit erledigt.
 // Bingo: nur Karten des laufenden Jahres; eine alte, nicht geschaffte Karte bleibt offen (Wunsch der Person, 25.12.2026).
 // Haken abnehmen oder ein Projekt zurücksetzen wirkt nur dort, wo es passiert. Fehlt ein Blatt, wird es übersprungen.

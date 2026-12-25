@@ -7,6 +7,8 @@ import { api } from '../api.js';
 import { lesen } from '../store.js';
 import { zeigeGespeichert } from '../ui/overlay.js';
 import { farbRegeln } from '../ui/farben.js';
+import { zeichneFazit } from './tracking-fazit.js';
+import { zeichneZyklus } from './tracking-zyklus.js';
 
 function datumText(iso) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
@@ -32,6 +34,15 @@ export function vorladen() {
 }
 
 const istJa = (text) => /^(wahr|true|ja|x|1)$/i.test(String(text).trim());
+
+// Wert einer Zelle in Worten: Haken als Ja/Nein, Auswahl mit ihrem Text, Zahlen mit Komma
+function wertText(f, roh) {
+    if (roh == null || roh === '') return 'nichts eingetragen';
+    if (f.art === 'haken') return istJa(roh) ? 'Ja' : 'Nein';
+    const option = f.optionen.find((o) => o.wert === String(roh).trim());
+    if (option && option.text !== option.wert) return option.text + ' (' + option.wert + ')';
+    return String(roh).replace('.', ',');
+}
 const alsZahl = (text) => String(text).trim().replace(',', '.');
 
 // Baut ein Feld und gibt { box, lesen, zuruecksetzen } zurück.
@@ -78,6 +89,7 @@ export function render(container, ctx) {
     const inhalt = el('div', { attrs: { id: 'tracking-eingabe' } }, [el('p', { class: 'leise', text: 'Lädt …' })]);
     const uebersicht = el('div', { attrs: { id: 'tracking-uebersicht', hidden: true } });
     let uebersichtGeladen = false;
+    let gewaehlt = null; // Auswahl in der Übersicht: Monat (0–11), '' = alle, 'fazit'; null = neuester Monat
 
     // Umschalter Eingabe / Übersicht (wie Rangliste / Vergleich bei Döner)
     const ansichtKnoepfe = [['Eingabe', inhalt], ['Übersicht', uebersicht]].map(([text, box], i) => {
@@ -161,12 +173,74 @@ export function render(container, ctx) {
             for (const z of jeTag.get(iso) || [{ datum: iso, werte: [] }]) monate[t.getMonth()].push({ ...z, tag: t.getDay() });
         }
 
+        // Tipp auf eine Zelle: Tag, Feld und Wert unten in einer kleinen Karte (Wunsch der Person, 25.12.2026).
+        // Sie bleibt offen, damit man gleich die nächste Zelle antippen kann. Mit der Tastatur: Pfeiltasten in der Tabelle.
+        const angaben = new WeakMap();
+        const offene = []; // Zellen, die noch nachzutragen sind
+        let aktiv = null;
+        const wertTag = el('p', { class: 'leise klein' });
+        const wertZeile = el('p', { class: 'tracking-wert-text' });
+        const wertFehler = el('p', { class: 'klein' });
+        // Felder mit der Rolle „nachtragen“ (1 = offen, 2 = erledigt) lassen sich hier auf erledigt setzen
+        const wertKnopf = el('button', { class: 'knopf knopf-bereich', attrs: { type: 'button' }, on: { click: nachtragen } });
+        const istOffen = (f, roh) => f.rolle === 'nachtragen' && Number(roh) === 1;
+        async function nachtragen() {
+            const a = angaben.get(aktiv);
+            wertKnopf.disabled = true;
+            wertFehler.textContent = 'Speichere …';
+            try {
+                await api('tracking', 'nachtragen', { datum: a.datum, feld: a.f.feld });
+                zeigeGespeichert('Gespeichert', 'für ' + datumText(a.datum));
+                ladeTabelle(d.jahr);
+            } catch (e) {
+                wertFehler.textContent = 'Nicht gespeichert: ' + e.message;
+                wertKnopf.disabled = false;
+            }
+        }
+        const wertKarte = el('div', { class: 'tracking-wert', attrs: { hidden: true } }, [
+            el('div', { attrs: { role: 'status', 'aria-live': 'polite' } }, [wertTag, wertZeile, wertFehler]),
+            wertKnopf,
+            el('button', { class: 'tracking-wert-zu', text: '×', attrs: { type: 'button', 'aria-label': 'Schließen' }, on: { click: () => zeigeWert(null) } })
+        ]);
+        function zeigeWert(zelle) {
+            if (aktiv) aktiv.classList.remove('ist-aktiv');
+            aktiv = zelle;
+            wertKarte.hidden = !zelle;
+            if (!zelle) return;
+            const a = angaben.get(zelle);
+            zelle.classList.add('ist-aktiv');
+            wertTag.textContent = WOCHENTAGE[a.tag] + ', ' + datumText(a.datum);
+            wertZeile.textContent = a.f.feld + ': ' + wertText(a.f, a.roh);
+            wertFehler.textContent = '';
+            wertKnopf.hidden = !istOffen(a.f, a.roh);
+            wertKnopf.disabled = false;
+            wertKnopf.textContent = (a.f.optionen.find((o) => o.wert === '2') || { text: 'Erledigt' }).text;
+        }
+        function tippen(ev) {
+            const zelle = ev.target.closest('td');
+            if (zelle && angaben.has(zelle)) zeigeWert(zelle === aktiv ? null : zelle);
+        }
+        function tasten(ev) {
+            if (ev.key === 'Escape') { zeigeWert(null); return; }
+            const schritt = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[ev.key];
+            if (!schritt) return;
+            const reihen = ev.currentTarget.querySelectorAll('tbody tr');
+            const td = ev.target.closest('td');
+            const ziel = td
+                ? reihen[td.parentNode.sectionRowIndex + schritt[0]]?.cells[td.cellIndex + schritt[1]]
+                : reihen[0]?.cells[1];
+            ev.preventDefault();
+            if (!ziel || !angaben.has(ziel)) return;
+            ziel.focus();
+            zeigeWert(ziel);
+        }
+
         const regeln = felder.map((f) => farbRegeln(f.farben, f.optionen));
         const kopf = () => el('tr', {}, [
             el('th', { class: 'tracking-tab-datum', text: 'Tag', attrs: { scope: 'col' } }),
             ...felder.map((f) => el('th', { class: 'tracking-tab-feld', attrs: { scope: 'col' } }, [el('span', { text: f.feld })]))
         ]);
-        // Zahlen werden nicht gezeigt, nur Farben. Für Bildschirmleser und beim Drüberfahren steht der Wert im Titel.
+        // Zahlen werden nicht gezeigt, nur Farben. Den Wert zeigt ein Tipp auf die Zelle, dazu der Titel beim Drüberfahren.
         const zeile = (z) => el('tr', {}, [
             el('th', { class: 'tracking-tab-datum', text: z.datum.slice(8) + '. ' + WOCHENTAGE[z.tag], attrs: { scope: 'row' } }),
             ...felder.map((f, i) => {
@@ -174,8 +248,10 @@ export function render(container, ctx) {
                 const farbe = regeln[i](roh);
                 const zelle = el('td', {
                     class: farbe && farbe.klasse ? 'zelle-' + farbe.klasse : '',
-                    attrs: { title: f.feld + ': ' + (roh == null ? '–' : roh) }
-                }, [el('span', { class: 'unsichtbar', text: roh == null ? '–' : String(roh) })]);
+                    attrs: { title: f.feld + ': ' + wertText(f, roh), tabindex: '-1' }
+                }, [el('span', { class: 'unsichtbar', text: wertText(f, roh) })]);
+                angaben.set(zelle, { datum: z.datum, tag: z.tag, f, roh });
+                if (istOffen(f, roh)) offene.push({ f, datum: z.datum, zelle });
                 if (farbe && farbe.farbe) zelle.style.backgroundColor = farbe.farbe;
                 return zelle;
             })
@@ -187,7 +263,7 @@ export function render(container, ctx) {
             if (!tage) return;
             abschnitte.push([m, el('section', { class: 'tracking-monat' }, [
                 el('h2', { class: 'tracking-monat-titel', text: MONATE[m] + ' ' + d.jahr }),
-                el('div', { class: 'tracking-tabelle-box', attrs: { tabindex: '0', role: 'region', 'aria-label': MONATE[m] + ' ' + d.jahr } }, [
+                el('div', { class: 'tracking-tabelle-box', attrs: { tabindex: '0', role: 'region', 'aria-label': MONATE[m] + ' ' + d.jahr }, on: { click: tippen, keydown: tasten } }, [
                     el('table', { class: 'tracking-tabelle' }, [el('thead', {}, [kopf()]), el('tbody', {}, tage.map(zeile))])
                 ])
             ])]);
@@ -197,17 +273,68 @@ export function render(container, ctx) {
             return;
         }
 
+        // Auswahl: Fazit, alle Monate oder ein Monat. Beim Öffnen der neueste Monat (im laufenden Jahr der aktuelle).
+        // Beim Wechsel des Jahres und bei „Neu laden“ bleibt die Auswahl, wenn es sie dort gibt.
+        const neuester = abschnitte[abschnitte.length - 1][0];
+        if (gewaehlt === null || (typeof gewaehlt === 'number' && !abschnitte.some(([m]) => m === gewaehlt))) gewaehlt = neuester;
+        const laufend = String(d.jahr) === heute().slice(0, 4);
+        const fazit = zeichneFazit({ jahr: d.jahr, felder, zeilen }, laufend);
+        // Zyklus nur, wenn ein Feld diese Rolle hat. Er braucht auch das Jahr davor und lädt darum erst, wenn das Fazit offen ist.
+        let zyklusGeladen = !felder.some((f) => f.rolle === 'zyklus');
+        async function ladeZyklus() {
+            if (zyklusGeladen) return;
+            zyklusGeladen = true;
+            const platz = el('p', { class: 'leise', text: 'Lädt Zyklus …' });
+            fazit.append(platz);
+            try {
+                const vorjahr = jahre.includes(d.jahr - 1) ? await api('tracking', 'tabelle', { jahr: d.jahr - 1 }) : null;
+                platz.replaceWith(zeichneZyklus({ felder, zeilen }, vorjahr, laufend ? heute() : null));
+            } catch (e) {
+                zyklusGeladen = false;
+                platz.textContent = 'Zyklus nicht geladen: ' + e.message;
+            }
+        }
+        const hinweis = el('p', { class: 'leise klein', text: zeilen.length + ' Einträge im Jahr. Tippe auf ein Feld, um den Wert zu sehen.' });
+        const anwenden = () => {
+            zeigeWert(null);
+            fazit.hidden = gewaehlt !== 'fazit';
+            if (!fazit.hidden) ladeZyklus();
+            hinweis.hidden = gewaehlt === 'fazit';
+            abschnitte.forEach(([m, a]) => { a.hidden = gewaehlt !== '' && gewaehlt !== m; });
+        };
         const filter = el('select', {
             attrs: { id: 'tracking-monat' },
-            on: { change: () => abschnitte.forEach(([m, a]) => { a.hidden = filter.value !== '' && Number(filter.value) !== m; }) }
-        }, [el('option', { text: 'Alle Monate', attrs: { value: '' } }), ...abschnitte.map(([m]) => el('option', { text: MONATE[m], attrs: { value: String(m) } }))]);
-        auswahlZeile.append(el('label', { text: 'Monat', attrs: { for: 'tracking-monat' } }), filter);
-
-        auswahlZeile.append(neu);
-        uebersicht.append(
-            el('p', { class: 'leise klein', text: zeilen.length + ' Einträge. Die Farben stehen im Blatt „Einstellungen“, Spalte „farben“.' }),
-            ...abschnitte.map(([, a]) => a)
-        );
+            on: {
+                change: () => {
+                    gewaehlt = /^\d+$/.test(filter.value) ? Number(filter.value) : filter.value;
+                    anwenden();
+                }
+            }
+        }, [
+            el('option', { text: 'Fazit ' + d.jahr, attrs: { value: 'fazit' } }),
+            el('option', { text: 'Alle Monate', attrs: { value: '' } }),
+            ...abschnitte.map(([m]) => el('option', { text: MONATE[m], attrs: { value: String(m) } }))
+        ]);
+        filter.value = String(gewaehlt);
+        auswahlZeile.append(el('label', { text: 'Monat', attrs: { for: 'tracking-monat' } }), filter, neu);
+        // Offene Tage aus dem ganzen Jahr, damit keiner in einem früheren Monat vergessen wird
+        const offenZeile = offene.length ? el('div', { class: 'tracking-offen' }, [
+            el('span', { text: 'Noch offen:' }),
+            ...offene.map((o) => el('button', {
+                class: 'knopf knopf-zweit', text: o.datum.slice(8) + '.' + o.datum.slice(5, 7) + '.', attrs: { type: 'button', 'aria-label': o.f.feld + ' vom ' + datumText(o.datum) },
+                on: {
+                    click: () => {
+                        gewaehlt = Number(o.datum.slice(5, 7)) - 1;
+                        filter.value = String(gewaehlt);
+                        anwenden();
+                        zeigeWert(o.zelle);
+                        o.zelle.scrollIntoView({ block: 'center', inline: 'center' });
+                    }
+                }
+            }))
+        ]) : null;
+        uebersicht.append(...(offenZeile ? [offenZeile] : []), hinweis, fazit, ...abschnitte.map(([, a]) => a), wertKarte);
+        anwenden();
     }
 
     async function laden() {
@@ -236,23 +363,38 @@ export function render(container, ctx) {
         let datumManuell = false;
         const datum = kalenderBeiKlick(el('input', {
             attrs: { id: 'tracking-datum', type: 'date', value: heute(), required: true, autocomplete: 'off' },
-            on: { change: () => { datumManuell = true; } }
+            on: { change: () => { datumManuell = true; felderZeigen(); } }
         }));
         const wiederDa = () => {
             if (!datum.isConnected) { document.removeEventListener('visibilitychange', wiederDa); return; }
-            if (!document.hidden && !datumManuell) datum.value = heute();
+            if (!document.hidden && !datumManuell) { datum.value = heute(); felderZeigen(); }
         };
         document.addEventListener('visibilitychange', wiederDa);
 
-        // Felder nach Gruppe, in der Reihenfolge des Blatts
-        const gebaut = felder.map((f, i) => ({ f, ...baueFeld(f, i) }));
-        const gruppen = [];
-        for (const g of gebaut) {
-            const name = g.f.gruppe || 'Weiteres';
-            let gruppe = gruppen.find((x) => x.name === name);
-            if (!gruppe) gruppen.push(gruppe = { name, felder: [] });
-            gruppe.felder.push(g);
+        // Felder nach Gruppe, in der Reihenfolge des Blatts. Es erscheinen nur die Felder, die am gewählten Tag gelten
+        // (Spalten „ab“ und „bis“). Beim Wechsel des Datums bleiben schon eingetragene Werte stehen.
+        const alle = felder.map((f, i) => ({ f, ...baueFeld(f, i) }));
+        const felderBox = el('div');
+        let gebaut = [];
+        function felderZeigen() {
+            const tag = datum.value;
+            const neu = alle.filter(({ f }) => !tag || ((!f.ab || tag >= f.ab) && (!f.bis || tag <= f.bis)));
+            if (neu.length && neu.length === gebaut.length && neu.every((g, i) => g === gebaut[i])) return;
+            gebaut = neu;
+            const gruppen = new Map();
+            for (const g of gebaut) {
+                const name = g.f.gruppe || 'Weiteres';
+                if (!gruppen.has(name)) gruppen.set(name, []);
+                gruppen.get(name).push(g.box);
+            }
+            leeren(felderBox);
+            if (!gebaut.length) felderBox.append(el('p', { text: 'Für diesen Tag gelten keine Felder (Blatt „Einstellungen“, Spalten „ab“ und „bis“).' }));
+            felderBox.append(...[...gruppen].map(([name, boxen]) => el('fieldset', { class: 'karte tracking-gruppe' }, [
+                el('legend', { text: name }),
+                el('div', { class: 'tracking-raster' }, boxen)
+            ])));
         }
+        felderZeigen();
 
         const knopf = el('button', { class: 'knopf knopf-bereich', text: 'Speichern', attrs: { type: 'submit' } });
         let sendet = false;
@@ -274,11 +416,12 @@ export function render(container, ctx) {
             try {
                 const d = await api('tracking', 'eintragen', { datum: datum.value, values });
                 status.textContent = '';
-                zeigeGespeichert('Gespeichert', 'für ' + datumText(d.datum || datum.value));
+                zeigeGespeichert(d.ersetzt ? 'Ersetzt' : 'Gespeichert', 'für ' + datumText(d.datum || datum.value));
                 uebersichtGeladen = false; // Übersicht beim nächsten Öffnen neu laden
-                gebaut.forEach((g) => g.zuruecksetzen());
+                alle.forEach((g) => g.zuruecksetzen());
                 datumManuell = false;
                 datum.value = heute();
+                felderZeigen();
             } catch (e) {
                 status.textContent = 'Nicht gespeichert: ' + e.message;
             } finally {
@@ -290,10 +433,7 @@ export function render(container, ctx) {
         const formular = el('form', { class: 'formular tracking-formular', attrs: { novalidate: true }, on: { submit: speichern } }, [
             el('label', { text: 'Datum', attrs: { for: 'tracking-datum' } }),
             datum,
-            ...gruppen.map((g) => el('fieldset', { class: 'karte tracking-gruppe' }, [
-                el('legend', { text: g.name }),
-                el('div', { class: 'tracking-raster' }, g.felder.map((x) => x.box))
-            ])),
+            felderBox,
             knopf
         ]);
         inhalt.append(formular);

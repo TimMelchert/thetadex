@@ -83,7 +83,7 @@ function rahmenBild(volle) {
     return svg;
 }
 
-// Zuletzt geladenes Jahr { jahr, jahre, felder, projekte, ziele }, nur im Arbeitsspeicher (ziele = Bucket List, ab 1.13.59)
+// Zuletzt geladenes Jahr { jahr, jahre, felder, projekte, ziele }, nur im Arbeitsspeicher (ziele = Bucket List, ab 1.13.61)
 let daten = null;
 // Gezeigtes Jahr; leer = dieses Jahr (bestimmt das Skript)
 let jahr = 0;
@@ -164,7 +164,7 @@ export function bingoTeil({ oeffneDialog, dialog, ladeStatus }) {
                 el('span', { class: 'projekt-status ist-' + p.status, text: STATUS_TEXT[p.status] || '' })
             ]) : null,
             z ? el('p', { text: 'Bucket List: ' + z.titel + (z.erreicht ? ' (erreicht)' : '') }) : null,
-            // Verbund (ab 1.13.59, Wunsch der Person, 25.12.2026): eins erledigt, alle erledigt; bei Bingo nur das laufende Jahr
+            // Verbund (ab 1.13.61, Wunsch der Person, 25.12.2026): eins erledigt, alle erledigt; bei Bingo nur das laufende Jahr
             (p || z) ? el('p', { class: 'leise', text: f.jahr === diesesJahr()
                 ? 'Gehören zusammen: Wird eins davon erledigt, werden die anderen mit erledigt.'
                 : 'Gehören zusammen. Erledigt sich das Projekt oder Ziel jetzt, bleibt diese Karte von ' + f.jahr + ' wie sie ist.' }) : null,
@@ -185,7 +185,7 @@ export function bingoTeil({ oeffneDialog, dialog, ladeStatus }) {
             ...projekte.map((p) => el('option', { text: p.titel, attrs: { value: p.id } }))
         ]);
         wahl.value = f && projekte.some((p) => p.id === f.projekt) ? f.projekt : '';
-        // Ziel der Bucket List (ab 1.13.59): weitere Listen mit ihrem Namen davor
+        // Ziel der Bucket List (ab 1.13.61): weitere Listen mit ihrem Namen davor
         const ziele = (daten.ziele || []).slice().sort((a, b) => vergleiche(a.liste, b.liste) || vergleiche(a.titel, b.titel));
         const zielWahl = el('select', { attrs: { id: 'bingo-f-bucket' } }, [
             el('option', { text: 'kein Ziel', attrs: { value: '' } }),

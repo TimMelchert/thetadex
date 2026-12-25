@@ -206,7 +206,7 @@ export function render(container, ctx) {
         return el('div', { class: 'einkauf-rezept-inhalt' }, teile);
     }
 
-    // Projekt wird Bingo-Karte (ab 1.13.59, Wunsch der Person, 25.12.2026): neue Karte im Bingo dieses Jahres
+    // Projekt wird Bingo-Karte (ab 1.13.61, Wunsch der Person, 25.12.2026): neue Karte im Bingo dieses Jahres
     // auf einem zufälligen freien Feld, verknüpft mit dem Projekt (Verbund: eins erledigt, alle erledigt).
     async function alsBingoKarte(p, knopf, status) {
         knopf.disabled = true;

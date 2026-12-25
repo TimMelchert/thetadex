@@ -8,7 +8,8 @@ var KOPFZEILE_ = 4;          // In dieser Zeile stehen die Spaltennamen
 var MAX_FELDER_ = 60;        // Höchstzahl Felder pro Eintrag
 var MAX_TEXT_ = 100;         // Höchstlänge eines Textwerts
 var BLATT_EINST_ = "Einstellungen";  // Felder des Formulars (siehe docs/STAND.md 7.2, Etappe 2)
-var EINST_KOPF_ = ["feld", "gruppe", "art", "vorgabe", "optionen", "schritt", "farben"];
+var EINST_KOPF_ = ["feld", "gruppe", "art", "vorgabe", "optionen", "schritt", "farben", "ab", "bis", "rolle"];
+var MAX_ZEILEN_EINST_ = 150; // Höchstzahl Zeilen im Blatt "Einstellungen" (mehr als MAX_FELDER_, weil alte und neue Felder darin stehen)
 var ARTEN_ = ["haken", "zahl", "auswahl"];
 
 // --- 1. HILFSFUNKTIONEN FÜR ANTWORTEN & PASSWORT ---
@@ -75,14 +76,14 @@ function doPost(e) {
     if (data.action === "einstellungen") return jsonOut_(einstellungenLesen_());
     if (data.action === "tabelle") return jsonOut_(tabelleLesen_(data.jahr));
 
-    if (data.action === "eintragen") {
+    if (data.action === "eintragen" || data.action === "nachtragen") {
       // Sperre: Es kann immer nur ein Eintrag gleichzeitig laufen
       var lock = LockService.getScriptLock();
       if (!lock.tryLock(20000)) {
         return jsonOut_({ error: "ausgelastet", message: "Script ausgelastet. Bitte gleich nochmal versuchen." });
       }
       try {
-        return jsonOut_(eintragSpeichern_(data));
+        return jsonOut_(data.action === "nachtragen" ? nachtragen_(data) : eintragSpeichern_(data));
       } finally {
         lock.releaseLock();
       }
@@ -127,9 +128,11 @@ function eintragSpeichern_(data) {
     return { error: "eingabe", message: "Unbekannte Felder: " + unbekannt.join(", ") };
   }
 
+  // Gibt es den Tag schon, wird seine Zeile ersetzt (Wunsch der Person, 25.12.2026), sonst kommt eine neue Zeile dazu.
   // Nur die Zellen der übergebenen Felder schreiben (wie bisher),
   // damit Formeln in anderen Spalten unberührt bleiben
-  var zielZeile = Math.max(sheet.getLastRow() + 1, KOPFZEILE_ + 1);
+  var vorhanden = zeileMitDatum_(sheet, datumSpalte + 1, data.datum);
+  var zielZeile = vorhanden || Math.max(sheet.getLastRow() + 1, KOPFZEILE_ + 1);
   sheet.getRange(zielZeile, datumSpalte + 1).setValue(datum);
   namen.forEach(function (n) {
     var v = werte[n];
@@ -138,7 +141,43 @@ function eintragSpeichern_(data) {
   });
   SpreadsheetApp.flush();
 
-  return { ok: true, datum: data.datum };
+  return { ok: true, datum: data.datum, ersetzt: vorhanden > 0 };
+}
+
+// Setzt an einem vorhandenen Tag nur ein Feld mit der Rolle "nachtragen" von 1 (offen) auf 2 (erledigt).
+// Alle anderen Werte des Tages bleiben unberührt.
+function nachtragen_(data) {
+  var iso = String(data.datum || "");
+  var name = String(data.feld || "").trim();
+  var einst = einstellungenLesen_();
+  if (einst.error) return einst;
+  var erlaubt = einst.felder.some(function (f) { return f.feld === name && f.rolle === "nachtragen" && feldGilt_(f, iso); });
+  if (!erlaubt) return { error: "eingabe", message: "Dieses Feld lässt sich nicht nachtragen" };
+
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(BLATT_);
+  var kopf = sheet.getRange(KOPFZEILE_, 1, 1, sheet.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); });
+  var datumSpalte = kopf.indexOf("Datum");
+  if (datumSpalte === -1) return { error: "blatt", message: "Spalte 'Datum' nicht gefunden" };
+  var zeile = zeileMitDatum_(sheet, datumSpalte + 1, iso);
+  if (!zeile) return { error: "eingabe", message: "Für diesen Tag gibt es keinen Eintrag" };
+  var zelle = sheet.getRange(zeile, kopf.indexOf(name) + 1);
+  if (Number(zelle.getValue()) !== 1) return { error: "geaendert", message: "Der Tag ist nicht mehr offen. Bitte neu laden." };
+  zelle.setValue(2);
+  SpreadsheetApp.flush();
+  return { ok: true, datum: iso };
+}
+
+// Zeile mit diesem Datum (JJJJ-MM-TT), 0 wenn es keine gibt. Steht der Tag mehrfach da, die letzte.
+function zeileMitDatum_(sheet, spalte, iso) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow <= KOPFZEILE_) return 0;
+  var zone = Session.getScriptTimeZone();
+  var werte = sheet.getRange(KOPFZEILE_ + 1, spalte, lastRow - KOPFZEILE_, 1).getValues();
+  for (var i = werte.length - 1; i >= 0; i--) {
+    var d = werte[i][0];
+    if (d instanceof Date && Utilities.formatDate(d, zone, "yyyy-MM-dd") === iso) return KOPFZEILE_ + 1 + i;
+  }
+  return 0;
 }
 
 // --- 4. EINSTELLUNGEN (Felder des Formulars) ---
@@ -158,7 +197,7 @@ function einrichten() {
     .filter(function (h) { return h && h !== "Datum"; });
 
   var blatt = ss.insertSheet(BLATT_EINST_);
-  var zeilen = [EINST_KOPF_].concat(kopf.map(function (h) { return [h, "", "zahl", "", "", "", ""]; }));
+  var zeilen = [EINST_KOPF_].concat(kopf.map(function (h) { return [h, "", "zahl", "", "", "", "", "", "", ""]; }));
   blatt.getRange(1, 1, zeilen.length, EINST_KOPF_.length).setNumberFormat("@").setValues(zeilen);
   blatt.setFrozenRows(1);
   Logger.log("Blatt '" + BLATT_EINST_ + "' angelegt mit " + kopf.length + " Feldern.");
@@ -184,7 +223,7 @@ function einstellungenLesen_() {
   var fehlend = [];
   werte.slice(1).forEach(function (z) {
     var feld = zelle(z, "feld");
-    if (!feld || felder.length >= MAX_FELDER_) return;
+    if (!feld || felder.length >= MAX_ZEILEN_EINST_) return;
     if (kopf.indexOf(feld) === -1) { fehlend.push(feld); return; }
     var art = zelle(z, "art").toLowerCase();
     if (ARTEN_.indexOf(art) === -1) art = "zahl";
@@ -201,10 +240,25 @@ function einstellungenLesen_() {
       vorgabe: zelle(z, "vorgabe"),
       optionen: art === "auswahl" ? optionen : [],
       schritt: isFinite(schritt) && schritt > 0 ? schritt : null,
-      farben: zelle(z, "farben").replace(/^'/, "")
+      farben: zelle(z, "farben").replace(/^'/, ""),
+      ab: tagText_(zelle(z, "ab")),
+      bis: tagText_(zelle(z, "bis")),
+      rolle: zelle(z, "rolle").toLowerCase()  // "zyklus" oder "phase" (Fazit), "nachtragen" (1 = offen, 2 = erledigt), sonst leer
     });
   });
   return { felder: felder, fehlend: fehlend };
+}
+
+// "01.01.2027" oder "2027-01-01" → "2027-01-01", sonst leer (gilt dann ohne Grenze)
+function tagText_(text) {
+  var m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(text);
+  if (m) return m[3] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[1]).slice(-2);
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : "";
+}
+
+// Gilt das Feld an diesem Tag? (Spalten "ab" und "bis", beide Tage zählen mit)
+function feldGilt_(f, iso) {
+  return (!f.ab || iso >= f.ab) && (!f.bis || iso <= f.bis);
 }
 
 // --- 5. TABELLE (Übersicht eines Jahres) ---
@@ -220,11 +274,13 @@ function tabelleLesen_(jahrWunsch) {
   var kopf = sheet.getRange(KOPFZEILE_, 1, 1, lastCol).getValues()[0].map(function (h) { return String(h).trim(); });
   var datumSpalte = kopf.indexOf("Datum");
   if (datumSpalte === -1) return { error: "blatt", message: "Spalte 'Datum' nicht gefunden" };
-  var spalten = einst.felder.map(function (f) { return kopf.indexOf(f.feld); });
 
   var daten = lastRow > KOPFZEILE_ ? sheet.getRange(KOPFZEILE_ + 1, 1, lastRow - KOPFZEILE_, lastCol).getValues() : [];
   var jahre = {};
   var gesucht = Number(jahrWunsch) || new Date().getFullYear();
+  // Nur Felder, die in diesem Jahr gelten. So behält jedes Jahr seine eigene Wertung.
+  var felder = einst.felder.filter(function (f) { return (!f.ab || f.ab <= gesucht + "-12-31") && (!f.bis || f.bis >= gesucht + "-01-01"); });
+  var spalten = felder.map(function (f) { return kopf.indexOf(f.feld); });
   var zeilen = [];
   daten.forEach(function (z) {
     var d = z[datumSpalte];
@@ -235,8 +291,9 @@ function tabelleLesen_(jahrWunsch) {
     var iso = Utilities.formatDate(d, Session.getScriptTimeZone(), "yyyy-MM-dd");
     zeilen.push({
       datum: iso,
-      werte: spalten.map(function (i) {
+      werte: spalten.map(function (i, nr) {
         var v = z[i];
+        if (!feldGilt_(felder[nr], iso)) return null;
         if (v === "" || v === null) return null;
         if (v === true) return 1;
         if (v === false) return 0;
@@ -248,7 +305,7 @@ function tabelleLesen_(jahrWunsch) {
   return {
     jahr: gesucht,
     jahre: Object.keys(jahre).map(Number).sort(function (a, b) { return b - a; }),
-    felder: einst.felder,
+    felder: felder,
     zeilen: zeilen
   };
 }
