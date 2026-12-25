@@ -11,15 +11,15 @@ const REIHENFOLGE = ['dunkelgruen', 'gruen', 'hellgruen', 'blau', 'gelb', 'rosa'
 
 const schnitt = (werte) => werte.reduce((s, v) => s + v, 0) / werte.length;
 const kurz = (v) => v.toLocaleString('de-DE', { maximumFractionDigits: 1 });
-const prozent = (teil, ganz) => Math.round((teil / ganz) * 100) + ' %';
-const zahlOderNull = (roh) => {
+export const prozent = (teil, ganz) => Math.round((teil / ganz) * 100) + ' %';
+export const zahlOderNull = (roh) => {
     if (roh == null || roh === '') return null;
     const v = Number(String(roh).trim().replace(',', '.'));
     return isFinite(v) ? v : null;
 };
 
 // Balken: Anteil der Tage je Farbe, wie in der Tabelle. Tage ohne Farbe (neutral) bleiben leer.
-function balken(feld, rohwerte) {
+export function balken(feld, rohwerte) {
     const regel = farbRegeln(feld.farben, feld.optionen);
     const teile = new Map();
     for (const roh of rohwerte) {
@@ -40,7 +40,7 @@ function balken(feld, rohwerte) {
 }
 
 // Ein Feld in Worten: { wert (rechts neben dem Namen), zusatz (kleine Zeile darunter) }
-function inWorten(feld, rohwerte) {
+export function inWorten(feld, rohwerte) {
     const n = rohwerte.length;
     const zahlen = rohwerte.map(zahlOderNull).filter((v) => v != null);
     if (feld.art === 'haken') {

@@ -580,6 +580,7 @@
 /* Fazit für ein Jahr */
 .tracking-fazit .karte { margin-top: 12px; }
 .tracking-fazit h3 { margin: 0 0 8px; font-size: 1.05rem; }
+.tracking-fazit h4 { margin: 16px 0 8px; font-size: 1rem; }
 .tracking-fazit-liste { list-style: none; margin: 0; padding: 0; }
 .tracking-fazit-liste li + li { margin-top: 14px; }
 .tracking-fazit-liste p { margin: 4px 0 0; }

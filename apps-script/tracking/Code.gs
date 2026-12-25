@@ -8,7 +8,7 @@ var KOPFZEILE_ = 4;          // In dieser Zeile stehen die Spaltennamen
 var MAX_FELDER_ = 60;        // Höchstzahl Felder pro Eintrag
 var MAX_TEXT_ = 100;         // Höchstlänge eines Textwerts
 var BLATT_EINST_ = "Einstellungen";  // Felder des Formulars (siehe docs/STAND.md 7.2, Etappe 2)
-var EINST_KOPF_ = ["feld", "gruppe", "art", "vorgabe", "optionen", "schritt", "farben", "ab", "bis"];
+var EINST_KOPF_ = ["feld", "gruppe", "art", "vorgabe", "optionen", "schritt", "farben", "ab", "bis", "rolle"];
 var MAX_ZEILEN_EINST_ = 150; // Höchstzahl Zeilen im Blatt "Einstellungen" (mehr als MAX_FELDER_, weil alte und neue Felder darin stehen)
 var ARTEN_ = ["haken", "zahl", "auswahl"];
 
@@ -174,7 +174,7 @@ function einrichten() {
     .filter(function (h) { return h && h !== "Datum"; });
 
   var blatt = ss.insertSheet(BLATT_EINST_);
-  var zeilen = [EINST_KOPF_].concat(kopf.map(function (h) { return [h, "", "zahl", "", "", "", "", "", ""]; }));
+  var zeilen = [EINST_KOPF_].concat(kopf.map(function (h) { return [h, "", "zahl", "", "", "", "", "", "", ""]; }));
   blatt.getRange(1, 1, zeilen.length, EINST_KOPF_.length).setNumberFormat("@").setValues(zeilen);
   blatt.setFrozenRows(1);
   Logger.log("Blatt '" + BLATT_EINST_ + "' angelegt mit " + kopf.length + " Feldern.");
@@ -219,7 +219,8 @@ function einstellungenLesen_() {
       schritt: isFinite(schritt) && schritt > 0 ? schritt : null,
       farben: zelle(z, "farben").replace(/^'/, ""),
       ab: tagText_(zelle(z, "ab")),
-      bis: tagText_(zelle(z, "bis"))
+      bis: tagText_(zelle(z, "bis")),
+      rolle: zelle(z, "rolle").toLowerCase()  // "zyklus" oder "phase" (Fazit), sonst leer
     });
   });
   return { felder: felder, fehlend: fehlend };

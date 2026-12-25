@@ -8,6 +8,7 @@ import { lesen } from '../store.js';
 import { zeigeGespeichert } from '../ui/overlay.js';
 import { farbRegeln } from '../ui/farben.js';
 import { zeichneFazit } from './tracking-fazit.js';
+import { zeichneZyklus } from './tracking-zyklus.js';
 
 function datumText(iso) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
@@ -252,11 +253,28 @@ export function render(container, ctx) {
         // Beim Wechsel des Jahres und bei „Neu laden“ bleibt die Auswahl, wenn es sie dort gibt.
         const neuester = abschnitte[abschnitte.length - 1][0];
         if (gewaehlt === null || (typeof gewaehlt === 'number' && !abschnitte.some(([m]) => m === gewaehlt))) gewaehlt = neuester;
-        const fazit = zeichneFazit({ jahr: d.jahr, felder, zeilen }, String(d.jahr) === heute().slice(0, 4));
+        const laufend = String(d.jahr) === heute().slice(0, 4);
+        const fazit = zeichneFazit({ jahr: d.jahr, felder, zeilen }, laufend);
+        // Zyklus nur, wenn ein Feld diese Rolle hat. Er braucht auch das Jahr davor und lädt darum erst, wenn das Fazit offen ist.
+        let zyklusGeladen = !felder.some((f) => f.rolle === 'zyklus');
+        async function ladeZyklus() {
+            if (zyklusGeladen) return;
+            zyklusGeladen = true;
+            const platz = el('p', { class: 'leise', text: 'Lädt Zyklus …' });
+            fazit.append(platz);
+            try {
+                const vorjahr = jahre.includes(d.jahr - 1) ? await api('tracking', 'tabelle', { jahr: d.jahr - 1 }) : null;
+                platz.replaceWith(zeichneZyklus({ felder, zeilen }, vorjahr, laufend ? heute() : null));
+            } catch (e) {
+                zyklusGeladen = false;
+                platz.textContent = 'Zyklus nicht geladen: ' + e.message;
+            }
+        }
         const hinweis = el('p', { class: 'leise klein', text: zeilen.length + ' Einträge im Jahr. Tippe auf ein Feld, um den Wert zu sehen.' });
         const anwenden = () => {
             zeigeWert(null);
             fazit.hidden = gewaehlt !== 'fazit';
+            if (!fazit.hidden) ladeZyklus();
             hinweis.hidden = gewaehlt === 'fazit';
             abschnitte.forEach(([m, a]) => { a.hidden = gewaehlt !== '' && gewaehlt !== m; });
         };
