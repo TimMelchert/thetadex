@@ -127,9 +127,11 @@ function eintragSpeichern_(data) {
     return { error: "eingabe", message: "Unbekannte Felder: " + unbekannt.join(", ") };
   }
 
+  // Gibt es den Tag schon, wird seine Zeile ersetzt (Wunsch der Person, 25.12.2026), sonst kommt eine neue Zeile dazu.
   // Nur die Zellen der übergebenen Felder schreiben (wie bisher),
   // damit Formeln in anderen Spalten unberührt bleiben
-  var zielZeile = Math.max(sheet.getLastRow() + 1, KOPFZEILE_ + 1);
+  var vorhanden = zeileMitDatum_(sheet, datumSpalte + 1, data.datum);
+  var zielZeile = vorhanden || Math.max(sheet.getLastRow() + 1, KOPFZEILE_ + 1);
   sheet.getRange(zielZeile, datumSpalte + 1).setValue(datum);
   namen.forEach(function (n) {
     var v = werte[n];
@@ -138,7 +140,20 @@ function eintragSpeichern_(data) {
   });
   SpreadsheetApp.flush();
 
-  return { ok: true, datum: data.datum };
+  return { ok: true, datum: data.datum, ersetzt: vorhanden > 0 };
+}
+
+// Zeile mit diesem Datum (JJJJ-MM-TT), 0 wenn es keine gibt. Steht der Tag mehrfach da, die letzte.
+function zeileMitDatum_(sheet, spalte, iso) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow <= KOPFZEILE_) return 0;
+  var zone = Session.getScriptTimeZone();
+  var werte = sheet.getRange(KOPFZEILE_ + 1, spalte, lastRow - KOPFZEILE_, 1).getValues();
+  for (var i = werte.length - 1; i >= 0; i--) {
+    var d = werte[i][0];
+    if (d instanceof Date && Utilities.formatDate(d, zone, "yyyy-MM-dd") === iso) return KOPFZEILE_ + 1 + i;
+  }
+  return 0;
 }
 
 // --- 4. EINSTELLUNGEN (Felder des Formulars) ---
