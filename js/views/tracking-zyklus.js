@@ -1,9 +1,9 @@
 // Zyklus im Jahres-Fazit (ab 1.13.58, Wunsch der Person, 25.12.2026).
 // Welche Felder das sind, steht nur im Blatt „Einstellungen“, Spalte „rolle“: „zyklus“ = Haken an jedem Tag der Periode,
-// „phase“ = Felder, die je Phase verglichen werden. Gerechnet wird nur im Gerät, gespeichert wird nichts.
+// „phase“ = Felder, die je Phase verglichen werden. Dahinter stehen die schwierigen Werte, zum Beispiel „phase: a, b“,
+// denn die Farben sind dort ohne Wertung (ab 1.13.62). Gerechnet wird nur im Gerät, gespeichert wird nichts.
 
 import { el, datumText } from '../ui/dom.js';
-import { farbRegeln } from '../ui/farben.js';
 import { balken, inWorten, prozent, zahlOderNull } from './tracking-fazit.js';
 
 const TAG = 24 * 60 * 60 * 1000;
@@ -11,7 +11,6 @@ const PAUSE = 10;              // so viele Tage ohne Haken, dann ist der nächst
 const KURZ = 18, LANG = 45;    // Abstände außerhalb zählen nicht: Da fehlt wahrscheinlich ein Eintrag
 const MIN_TAGE = 5;
 const MIN_ABSTAND = 0.2;       // Anteil der Tage, ab dem ein Unterschied genannt wird
-const SCHWIERIG = ['gelb', 'blau', 'rosa', 'rot', 'dunkelrot'];
 
 const alsNr = (iso) => Math.round(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8))) / TAG);
 const alsIso = (nr) => new Date(nr * TAG).toISOString().slice(0, 10);
@@ -50,8 +49,9 @@ function jePhase(f, i, zeilen, starts, laenge) {
     const belegt = [...gruppen].filter(([, w]) => w.length);
     if (!belegt.length) return [];
 
-    const regel = farbRegeln(f.farben, f.optionen);
-    const schwierig = (w) => w.filter((roh) => SCHWIERIG.includes((regel(roh) || {}).klasse)).length;
+    const liste = f.rolle.slice(f.rolle.indexOf(':') + 1).split(',').map((t) => t.trim()).filter(Boolean);
+    const namen = f.optionen.filter((o) => liste.includes(o.wert.toLowerCase())).map((o) => o.text);
+    const schwierig = (w) => w.filter((roh) => liste.includes(String(roh).trim().toLowerCase())).length;
     const vor = gruppen.get(PHASEN[4]);
     const sonst = [1, 2, 3].flatMap((n) => gruppen.get(PHASEN[n]));
     let urteil = 'Ob das typische Muster passt, lässt sich noch nicht sagen. Es braucht mindestens ' + MIN_TAGE + ' Tage vor der Periode und ' + MIN_TAGE + ' Tage dazwischen.';
@@ -72,8 +72,8 @@ function jePhase(f, i, zeilen, starts, laenge) {
                 zusatz ? el('p', { class: 'leise klein', text: zusatz }) : null
             ]);
         })),
-        el('p', { text: urteil }),
-        el('p', { class: 'leise klein', text: 'Schwierig heißt: gelb, blau, rosa oder rot. In Studien zeigt sich das typische Muster nur bei einem Teil.' })
+        ...(namen.length ? [el('p', { text: urteil }),
+        el('p', { class: 'leise klein', text: 'Schwierig heißt hier: ' + namen.join(', ') + '. In Studien zeigt sich das typische Muster nur bei einem Teil.' })] : [])
     ];
 }
 
@@ -104,6 +104,6 @@ export function zeichneZyklus(d, vorjahr, heuteIso) {
             }), el('p', { class: 'leise klein', text: 'Das ist nur eine grobe Schätzung und taugt nicht zur Verhütung.' }));
         }
     }
-    d.felder.forEach((f, i) => { if (f.rolle === 'phase') kinder.push(...jePhase(f, i, d.zeilen, starts, laenge)); });
+    d.felder.forEach((f, i) => { if (/^phase\b/.test(f.rolle || '')) kinder.push(...jePhase(f, i, d.zeilen, starts, laenge)); });
     return el('div', { class: 'karte tracking-zyklus' }, kinder);
 }

@@ -606,6 +606,8 @@
 .zelle-gelb { background: var(--zelle-gelb); }
 .zelle-blau { background: var(--zelle-blau); }
 .zelle-rosa { background: var(--zelle-rosa); }
+.zelle-orange { background: var(--zelle-orange); }
+.zelle-violett { background: var(--zelle-violett); }
 .zelle-grau { background: var(--zelle-grau); }
 
 /* Bestätigung „Gespeichert“ mit grünem Haken (js/ui/overlay.js) */

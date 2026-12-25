@@ -61,6 +61,8 @@
     --besitz-unklar: #F6E6A0;
     --zelle-blau: #8FB3E0;
     --zelle-rosa: #F2B8D2;
+    --zelle-orange: #F0A05A;
+    --zelle-violett: #B497DC;
     --zelle-grau: #C9C5BE;
     --plus-schrift: #2E7D32;
     --minus-schrift: #B3261E;
@@ -120,6 +122,8 @@
     --besitz-unklar: #4D4220;
     --zelle-blau: #5A80B0;
     --zelle-rosa: #C47FA0;
+    --zelle-orange: #C4722F;
+    --zelle-violett: #7E62A8;
     --zelle-grau: #6E6A64;
     --plus-schrift: #81C784;
     --minus-schrift: #F28B82;
@@ -150,6 +154,8 @@
         --besitz-unklar: #4D4220;
         --zelle-blau: #5A80B0;
         --zelle-rosa: #C47FA0;
+        --zelle-orange: #C4722F;
+        --zelle-violett: #7E62A8;
         --zelle-grau: #6E6A64;
         --plus-schrift: #81C784;
         --minus-schrift: #F28B82;
