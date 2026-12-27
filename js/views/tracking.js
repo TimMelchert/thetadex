@@ -234,7 +234,11 @@ export function render(container, ctx) {
                 const roh = a.werte[i];
                 if (roh == null || roh === '') return;
                 const farbe = regeln[i](roh);
-                const punkt = el('span', { class: 'tracking-wert-punkt' + (farbe && farbe.klasse ? ' zelle-' + farbe.klasse : ''), attrs: { 'aria-hidden': 'true' } });
+                // Ohne Farbe steht ein Strich statt eines leeren Kreises
+                const punkt = el('span', {
+                    class: 'tracking-wert-punkt' + (!farbe ? ' ist-leer' : farbe.klasse ? ' zelle-' + farbe.klasse : ''),
+                    text: farbe ? '' : '–', attrs: { 'aria-hidden': 'true' }
+                });
                 if (farbe && farbe.farbe) punkt.style.backgroundColor = farbe.farbe;
                 wertReihe.append(el('li', { class: f === a.f ? 'ist-aktiv' : '' }, [
                     punkt, el('span', { text: f.feld }), el('strong', { text: wertText(f, roh).replace(/ \(-?\d+\)$/, '') })
