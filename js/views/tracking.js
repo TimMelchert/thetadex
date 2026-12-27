@@ -15,6 +15,9 @@ function datumText(iso) {
     return m ? m[3] + '.' + m[2] + '.' + m[1] : iso;
 }
 
+// Breiten in der Übersicht in Pixeln (TAG_SPALTE wie .tracking-spalte-tag in css/components.css)
+const TAG_SPALTE = 48, SPALTE = 26, SPALTE_MIT_NAME = 14;
+
 const WOCHENTAGE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 
 // Die Felder bleiben nur im Arbeitsspeicher (nie im Gerät gespeichert) und gelten 10 Minuten.
@@ -174,23 +177,27 @@ export function render(container, ctx) {
             for (const z of jeTag.get(iso) || [{ datum: iso, werte: [] }]) monate[t.getMonth()].push({ ...z, tag: t.getDay() });
         }
 
-        // Tipp auf eine Zelle: Tag, Feld und Wert unten in einer kleinen Karte (Wunsch der Person, 25.12.2026).
-        // Sie bleibt offen, damit man gleich die nächste Zelle antippen kann. Mit der Tastatur: Pfeiltasten in der Tabelle.
+        const regeln = felder.map((f) => farbRegeln(f.farben, f.optionen));
+        // Tipp auf eine Zelle: unten eine Karte mit dem Feld und darunter der ganzen Reihe, also allen Werten des Tages
+        // (Wunsch der Person, 27.12.2026). Sie bleibt offen, damit man gleich den nächsten Tag antippen kann.
+        // Mit der Tastatur: Pfeiltasten in der Tabelle.
         const angaben = new WeakMap();
         const offene = []; // Zellen, die noch nachzutragen sind
         let aktiv = null;
         const wertTag = el('p', { class: 'leise klein' });
         const wertZeile = el('p', { class: 'tracking-wert-text' });
         const wertFehler = el('p', { class: 'klein' });
+        const wertReihe = el('ul', { class: 'tracking-wert-reihe' });
         // Felder mit der Rolle „nachtragen“ (1 = offen, 2 = erledigt) lassen sich hier auf erledigt setzen
         const wertKnopf = el('button', { class: 'knopf knopf-bereich', attrs: { type: 'button' }, on: { click: nachtragen } });
         const istOffen = (f, roh) => f.rolle === 'nachtragen' && Number(roh) === 1;
+        const offenesFeld = (werte) => felder.find((f, i) => istOffen(f, werte[i]));
         async function nachtragen() {
             const a = angaben.get(aktiv);
             wertKnopf.disabled = true;
             wertFehler.textContent = 'Speichere …';
             try {
-                await api('tracking', 'nachtragen', { datum: a.datum, feld: a.f.feld });
+                await api('tracking', 'nachtragen', { datum: a.datum, feld: offenesFeld(a.werte).feld });
                 zeigeGespeichert('Gespeichert', 'für ' + datumText(a.datum));
                 ladeTabelle(d.jahr);
             } catch (e) {
@@ -199,23 +206,50 @@ export function render(container, ctx) {
             }
         }
         const wertKarte = el('div', { class: 'tracking-wert', attrs: { hidden: true } }, [
-            el('div', { attrs: { role: 'status', 'aria-live': 'polite' } }, [wertTag, wertZeile, wertFehler]),
-            wertKnopf,
-            el('button', { class: 'tracking-wert-zu', text: '×', attrs: { type: 'button', 'aria-label': 'Schließen' }, on: { click: () => zeigeWert(null) } })
+            el('div', { class: 'tracking-wert-kopf' }, [
+                el('div', { attrs: { role: 'status', 'aria-live': 'polite' } }, [wertTag, wertZeile, wertFehler]),
+                el('button', { class: 'tracking-wert-zu', text: '×', attrs: { type: 'button', 'aria-label': 'Schließen' }, on: { click: () => zeigeWert(null) } })
+            ]),
+            wertReihe,
+            wertKnopf
         ]);
         function zeigeWert(zelle) {
-            if (aktiv) aktiv.classList.remove('ist-aktiv');
+            if (aktiv) {
+                aktiv.classList.remove('ist-aktiv');
+                aktiv.parentNode.classList.remove('ist-aktiv');
+            }
             aktiv = zelle;
             wertKarte.hidden = !zelle;
+            uebersicht.style.paddingBottom = '';
             if (!zelle) return;
             const a = angaben.get(zelle);
             zelle.classList.add('ist-aktiv');
+            zelle.parentNode.classList.add('ist-aktiv');
             wertTag.textContent = WOCHENTAGE[a.tag] + ', ' + datumText(a.datum);
             wertZeile.textContent = a.f.feld + ': ' + wertText(a.f, a.roh);
             wertFehler.textContent = '';
-            wertKnopf.hidden = !istOffen(a.f, a.roh);
+            // Felder ohne Eintrag fehlen in der Reihe
+            leeren(wertReihe);
+            felder.forEach((f, i) => {
+                const roh = a.werte[i];
+                if (roh == null || roh === '') return;
+                const farbe = regeln[i](roh);
+                const punkt = el('span', { class: 'tracking-wert-punkt' + (farbe && farbe.klasse ? ' zelle-' + farbe.klasse : ''), attrs: { 'aria-hidden': 'true' } });
+                if (farbe && farbe.farbe) punkt.style.backgroundColor = farbe.farbe;
+                wertReihe.append(el('li', { class: f === a.f ? 'ist-aktiv' : '' }, [
+                    punkt, el('span', { text: f.feld }), el('strong', { text: wertText(f, roh).replace(/ \(-?\d+\)$/, '') })
+                ]));
+            });
+            wertReihe.scrollTop = 0;
+            const offen = offenesFeld(a.werte);
+            wertKnopf.hidden = !offen;
             wertKnopf.disabled = false;
-            wertKnopf.textContent = (a.f.optionen.find((o) => o.wert === '2') || { text: 'Erledigt' }).text;
+            if (offen) wertKnopf.textContent = offen.feld + ': ' + (offen.optionen.find((o) => o.wert === '2') || { text: 'Erledigt' }).text;
+            // Platz unter der Tabelle, und die Reihe nicht hinter der Karte verstecken
+            const karte = wertKarte.getBoundingClientRect();
+            uebersicht.style.paddingBottom = Math.round(karte.height + 40) + 'px';
+            const zuTief = zelle.getBoundingClientRect().bottom + 8 - karte.top;
+            if (zuTief > 0) window.scrollBy(0, zuTief);
         }
         function tippen(ev) {
             const zelle = ev.target.closest('td');
@@ -236,11 +270,20 @@ export function render(container, ctx) {
             zeigeWert(ziel);
         }
 
-        const regeln = felder.map((f) => farbRegeln(f.farben, f.optionen));
-        const kopf = () => el('tr', {}, [
-            el('th', { class: 'tracking-tab-datum', text: 'Tag', attrs: { scope: 'col' } }),
-            ...felder.map((f) => el('th', { class: 'tracking-tab-feld', attrs: { scope: 'col' } }, [el('span', { text: f.feld })]))
-        ]);
+        // Gruppen, die nebeneinander stehen: Sind die Spalten zu schmal für die Feldnamen, steht oben nur die Gruppe
+        const gruppen = [];
+        felder.forEach((f) => {
+            const letzte = gruppen[gruppen.length - 1];
+            if (letzte && letzte.name === f.gruppe) letzte.anzahl++;
+            else gruppen.push({ name: f.gruppe, anzahl: 1 });
+        });
+        const gruppenEnde = felder.map((f, i) => i === felder.length - 1 || felder[i + 1].gruppe !== f.gruppe);
+        const spaltenkopf = (name, klasse, breit) => el('th', { class: 'tracking-tab-feld' + klasse, attrs: { scope: breit ? 'colgroup' : 'col', colspan: String(breit || 1) } }, [el('span', { text: name })]);
+        const tagKopf = () => el('th', { class: 'tracking-tab-datum', text: 'Tag', attrs: { scope: 'col' } });
+        const kopf = () => [
+            el('tr', { class: 'tracking-kopf-felder' }, [tagKopf(), ...felder.map((f, i) => spaltenkopf(f.feld, gruppenEnde[i] ? ' ist-ende' : ''))]),
+            el('tr', { class: 'tracking-kopf-gruppen' }, [tagKopf(), ...gruppen.map((g) => spaltenkopf(g.name.replace(/ \(.*\)$/, ''), ' ist-ende', g.anzahl))])
+        ];
         // Zahlen werden nicht gezeigt, nur Farben. Den Wert zeigt ein Tipp auf die Zelle, dazu der Titel beim Drüberfahren.
         const zeile = (z) => el('tr', {}, [
             el('th', { class: 'tracking-tab-datum', text: z.datum.slice(8) + '. ' + WOCHENTAGE[z.tag], attrs: { scope: 'row' } }),
@@ -248,10 +291,10 @@ export function render(container, ctx) {
                 const roh = Array.isArray(z.werte) && z.werte[i] != null ? z.werte[i] : null;
                 const farbe = regeln[i](roh);
                 const zelle = el('td', {
-                    class: farbe && farbe.klasse ? 'zelle-' + farbe.klasse : '',
+                    class: (farbe && farbe.klasse ? 'zelle-' + farbe.klasse : '') + (gruppenEnde[i] ? ' ist-ende' : ''),
                     attrs: { title: f.feld + ': ' + wertText(f, roh), tabindex: '-1' }
                 }, [el('span', { class: 'unsichtbar', text: wertText(f, roh) })]);
-                angaben.set(zelle, { datum: z.datum, tag: z.tag, f, roh });
+                angaben.set(zelle, { datum: z.datum, tag: z.tag, f, roh, werte: z.werte || [] });
                 if (istOffen(f, roh)) offene.push({ f, datum: z.datum, zelle });
                 if (farbe && farbe.farbe) zelle.style.backgroundColor = farbe.farbe;
                 return zelle;
@@ -265,7 +308,10 @@ export function render(container, ctx) {
             abschnitte.push([m, el('section', { class: 'tracking-monat' }, [
                 el('h2', { class: 'tracking-monat-titel', text: MONATE[m] + ' ' + d.jahr }),
                 el('div', { class: 'tracking-tabelle-box', attrs: { tabindex: '0', role: 'region', 'aria-label': MONATE[m] + ' ' + d.jahr }, on: { click: tippen, keydown: tasten } }, [
-                    el('table', { class: 'tracking-tabelle' }, [el('thead', {}, [kopf()]), el('tbody', {}, tage.map(zeile))])
+                    el('table', { class: 'tracking-tabelle' }, [
+                        el('colgroup', {}, [el('col', { class: 'tracking-spalte-tag' }), ...felder.map(() => el('col'))]),
+                        el('thead', {}, kopf()), el('tbody', {}, tage.map(zeile))
+                    ])
                 ])
             ])]);
         });
@@ -306,7 +352,7 @@ export function render(container, ctx) {
                 zeige(el('p', { class: 'leise', text: 'Zyklus nicht geladen: ' + e.message }));
             }
         }
-        const hinweis = el('p', { class: 'leise klein', text: zeilen.length + ' Einträge im Jahr. Tippe auf ein Feld, um den Wert zu sehen.' });
+        const hinweis = el('p', { class: 'leise klein', text: zeilen.length + ' Einträge im Jahr. Tippe auf einen Tag, um alle Werte zu sehen.' });
         const anwenden = () => {
             zeigeWert(null);
             fazit.hidden = gewaehlt !== 'fazit';
@@ -349,6 +395,17 @@ export function render(container, ctx) {
         ]) : null;
         uebersicht.append(zyklusOben, ...(offenZeile ? [offenZeile] : []), hinweis, fazit, ...abschnitte.map(([, a]) => a), wertKarte);
         anwenden();
+
+        // Alle Spalten passen auf den Bildschirm: höchstens SPALTE breit, sonst so schmal wie nötig
+        const tabellen = abschnitte.map(([, a]) => a.querySelector('table'));
+        tabellen.forEach((t) => { t.parentNode.style.maxWidth = TAG_SPALTE + felder.length * SPALTE + 2 + 'px'; });
+        const passeAn = () => {
+            if (!tabellen[0].isConnected) { window.removeEventListener('resize', passeAn); return; }
+            const schmal = (uebersicht.clientWidth - TAG_SPALTE) / felder.length < SPALTE_MIT_NAME;
+            tabellen.forEach((t) => t.classList.toggle('ist-schmal', schmal));
+        };
+        window.addEventListener('resize', passeAn);
+        passeAn();
     }
 
     async function laden() {
