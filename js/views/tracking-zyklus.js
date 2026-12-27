@@ -53,15 +53,34 @@ function phase(tag, starts, laenge, dauer) {
     return rest <= 7 ? PHASEN[4] : rest <= 11 ? PHASEN[3] : rest <= 16 ? PHASEN[2] : PHASEN[1];
 }
 
-function jePhase(f, i, zeilen, starts, laenge, dauer) {
+const istPhasenFeld = (f) => /^phase\b/.test(f.rolle || '');
+
+// Werte eines Felds nach Phase sortiert: Map Phase → Werte. Doppelte Tage zählen einmal.
+function nachPhase(f, antworten, starts, laenge, dauer) {
     const gruppen = new Map(PHASEN.map((p) => [p, []]));
-    for (const z of new Map(zeilen.map((x) => [x.datum, x])).values()) {
-        const roh = z.werte[i];
-        const p = roh == null || roh === '' ? null : phase(alsNr(z.datum), starts, laenge, dauer);
-        if (p) gruppen.get(p).push(roh);
+    for (const d of antworten) {
+        const i = d.felder.findIndex((x) => x.feld === f.feld && istPhasenFeld(x));
+        if (i === -1) continue;
+        for (const z of new Map(d.zeilen.map((x) => [x.datum, x])).values()) {
+            const roh = z.werte[i];
+            const p = roh == null || roh === '' ? null : phase(alsNr(z.datum), starts, laenge, dauer);
+            if (p) gruppen.get(p).push(roh);
+        }
     }
+    return gruppen;
+}
+
+// Die zwei häufigsten Werte einer Phase in Worten, erst ab MIN_TAGE Tagen
+function meist(f, werte) {
+    if (werte.length < MIN_TAGE) return null;
+    const oben = f.optionen.map((o) => [o.text, werte.filter((r) => String(r).trim() === o.wert).length])
+        .filter(([, n]) => n).sort((a, b) => b[1] - a[1]).slice(0, 2);
+    return oben.length ? f.feld + ': meist ' + oben.map(([text]) => '„' + text + '“').join(', dann ') : null;
+}
+
+function jePhase(f, gruppen) {
     const belegt = [...gruppen].filter(([, w]) => w.length);
-    if (!belegt.length) return [];
+    if (!belegt.length) return [el('h4', { text: f.feld + ' je Phase' }), el('p', { class: 'leise', text: 'Noch keine Tage eingetragen.' })];
 
     const schwere = f.rolle.slice(f.rolle.indexOf(':') + 1).split(',').map((t) => t.trim()).filter(Boolean);
     const namen = f.optionen.filter((o) => schwere.includes(o.wert.toLowerCase())).map((o) => o.text);
@@ -97,7 +116,7 @@ const datumLang = (nr) => WOCHENTAGE[nr % 7] + ', ' + datum(nr);
 const inTagen = (n) => (n === 0 ? 'heute' : n === 1 ? 'morgen' : 'in ' + n + ' Tagen');
 const zeile = (links, rechts, zusatz) => el('li', {}, [
     el('div', { class: 'tracking-fazit-zeile' }, [el('span', { text: links }), el('strong', { text: rechts })]),
-    zusatz ? el('p', { class: 'leise klein', text: zusatz }) : null
+    ...[].concat(zusatz || []).map((text) => el('p', { class: 'leise klein', text }))
 ]);
 const liste = (kinder) => el('ul', { class: 'tracking-fazit-liste' }, kinder);
 
@@ -130,7 +149,7 @@ function phasenBalken(phasen, start, ende, heute) {
 }
 
 // Oben groß, wann die nächste Blutung kommt, dann der Balken, dann heute, nächste Phase und die Durchschnittswerte
-function vorhersage(start, laengen, laenge, dauerListe, dauer, heute) {
+function vorhersage(start, laengen, laenge, dauerListe, dauer, heute, stimmung) {
     const ende = start + (laenge || ANNAHME);
     if (heute - start > LANG) {
         return [el('p', { text: 'Seit dem letzten eingetragenen Beginn sind ' + (heute - start) + ' Tage vergangen. Für eine Vorhersage fehlt der letzte Beginn.' })];
@@ -141,8 +160,8 @@ function vorhersage(start, laengen, laenge, dauerListe, dauer, heute) {
     const rest = ende - heute;
     const tage = (n) => (n === 1 ? '1 Tag' : n + ' Tage');
 
-    const werte = [zeile('Heute', 'Tag ' + (heute - start + 1), jetzt === -1 ? null : phasen[jetzt].name)];
-    if (danach) werte.push(zeile('Nächste Phase', datumLang(danach.von), danach.name + ', ' + inTagen(danach.von - heute)));
+    const werte = [zeile('Heute', 'Tag ' + (heute - start + 1), jetzt === -1 ? null : [phasen[jetzt].name, ...stimmung(phasen[jetzt].name)])];
+    if (danach) werte.push(zeile('Nächste Phase', datumLang(danach.von), [danach.name + ', ' + inTagen(danach.von - heute), ...stimmung(danach.name)]));
     const min = Math.min(...laengen), max = Math.max(...laengen);
     werte.push(
         zeile('Zyklus im Durchschnitt', tage(ende - start), !laenge ? 'angenommen, bis zwei Beginne eingetragen sind' : min === max ? null : 'bisher ' + min + ' bis ' + max + ' Tage'),
@@ -177,12 +196,16 @@ export function zeichneZyklus(d, vorjahr, heuteIso) {
     const dauerListe = dauern(tage, starts, heuteIso ? alsNr(heuteIso) : null);
     const dauer = dauerListe.length ? Math.round(schnitt(dauerListe)) : DAUER;
     const letzter = starts[starts.length - 1];
+    // Im laufenden Jahr zählen auch die Tage aus dem Vorjahr, sonst wäre im Januar alles leer
+    const quellen = heuteIso && vorjahr ? [vorjahr, d] : [d];
+    const phasenFelder = d.felder.filter(istPhasenFeld).map((f) => [f, nachPhase(f, quellen, starts, laenge, dauer)]);
     if (heuteIso) {
-        kinder.push(...vorhersage(letzter, laengen, laenge, dauerListe, dauer, alsNr(heuteIso)));
+        const stimmung = (name) => phasenFelder.map(([f, g]) => meist(f, g.get(name))).filter(Boolean);
+        kinder.push(...vorhersage(letzter, laengen, laenge, dauerListe, dauer, alsNr(heuteIso), stimmung));
     } else {
         kinder.push(el('p', { text: 'Letzter Beginn: ' + datum(letzter) + '.' }));
         if (laenge) kinder.push(el('p', { text: 'Länge: im Schnitt ' + laenge + ' Tage (aus ' + (laengen.length === 1 ? 'einem Zyklus' : laengen.length + ' Zyklen') + ').' }));
     }
-    d.felder.forEach((f, i) => { if (/^phase\b/.test(f.rolle || '')) kinder.push(...jePhase(f, i, d.zeilen, starts, laenge, dauer)); });
+    phasenFelder.forEach(([f, g]) => kinder.push(...jePhase(f, g)));
     return box();
 }
