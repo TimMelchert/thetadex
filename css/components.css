@@ -593,10 +593,16 @@
 .tracking-zyklus .tracking-fazit-liste + p { margin-top: 16px; }
 .tracking-zyklus .tracking-fazit-zeile strong { white-space: nowrap; }
 #tracking-zyklus { margin-top: 12px; }
-.tracking-phasen { position: relative; margin: 12px 0 18px; }
-.tracking-phasen .tracking-fazit-balken { height: 26px; margin: 0; }
+.tracking-naechste { display: flex; flex-direction: column; margin: 4px 0 12px; }
+.tracking-naechste strong { font-size: 2.2rem; line-height: 1.2; }
+.tracking-phasen { position: relative; margin: 0 0 20px; padding-top: 26px; }
+.tracking-phasen-wort { position: absolute; top: 0; transform: translateX(-50%); font-size: 0.8rem; font-weight: 700; }
+.tracking-phasen-streifen { position: relative; }
+.tracking-phasen .tracking-fazit-balken { height: 30px; margin: 0; }
+.tracking-blutung { background: var(--blutung); }
 .tracking-phasen-heute { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--schrift); }
-.tracking-phase-punkt { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border: 1px solid var(--linie); border-radius: 50%; }
+.tracking-phasen-namen { display: flex; margin-top: 8px; font-size: 0.7rem; line-height: 1.3; }
+.tracking-phasen-namen > span { flex: 1 1 0; display: flex; flex-direction: column; min-width: 0; padding-right: 3px; }
 .tracking-fazit-balken { display: flex; height: 12px; margin-top: 4px; overflow: hidden; border: 1px solid var(--linie); border-radius: 6px; }
 .tracking-fazit-balken span { flex: 0 1 0; }
 .tracking-tabelle thead th { position: sticky; top: 0; z-index: 2; background: var(--kachel); }

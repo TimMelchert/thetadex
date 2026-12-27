@@ -28,18 +28,19 @@ function hakenTage(antworten) {
 }
 const beginne = (tage) => tage.filter((t, i) => !i || t - tage[i - 1] > PAUSE);
 
-// Dauer der letzten sechs Perioden: vom ersten bis zum letzten Haken. Ein einzelner Haken zählt nicht,
+// Dauer aller Perioden aus diesem Jahr und dem Vorjahr: vom ersten bis zum letzten Haken. Ein einzelner Haken zählt nicht,
 // eine vielleicht noch laufende Periode auch nicht.
 function dauern(tage, starts, heute) {
     return starts.map((s, i) => tage.filter((t) => t >= s && (starts[i + 1] == null || t < starts[i + 1])).pop() - s + 1)
-        .filter((n, i) => n > 1 && n <= PAUSE && !(heute != null && heute - starts[i] < PAUSE)).slice(-6);
+        .filter((n, i) => n > 1 && n <= PAUSE && !(heute != null && heute - starts[i] < PAUSE));
 }
 const schnitt = (zahlen) => zahlen.reduce((s, n) => s + n, 0) / zahlen.length;
 
 // Phase eines Tages. Die Zeit nach dem Eisprung dauert etwa 14 Tage, darum zählt der Abstand zum nächsten Beginn.
-const PHASEN = ['Periode', 'Nach der Periode', 'Rund um den Eisprung', 'Nach dem Eisprung', 'Letzte 7 Tage vor der Periode'];
-// Die Farben im Balken haben keine Wertung.
-const PHASEN_FARBEN = ['rosa', 'gelb', 'hellgruen', 'blau', 'violett'];
+const PHASEN = ['Blutung', 'Nach der Blutung', 'Rund um den Eisprung', 'Nach dem Eisprung', 'Letzte 7 Tage vor der Blutung'];
+const PHASEN_KURZ = ['Blutung', 'Nach der Blutung', 'Eisprung', 'Nach dem Eisprung', 'Vor der Blutung']; // unter dem Balken
+// Die Farben im Balken haben keine Wertung. Die Blutung ist blutrot (Wunsch der Person).
+const PHASEN_FARBEN = ['tracking-blutung', 'zelle-gelb', 'zelle-hellgruen', 'zelle-blau', 'zelle-violett'];
 function phase(tag, starts, laenge, dauer) {
     let i = starts.length - 1;
     while (i >= 0 && starts[i] > tag) i--;
@@ -52,15 +53,34 @@ function phase(tag, starts, laenge, dauer) {
     return rest <= 7 ? PHASEN[4] : rest <= 11 ? PHASEN[3] : rest <= 16 ? PHASEN[2] : PHASEN[1];
 }
 
-function jePhase(f, i, zeilen, starts, laenge, dauer) {
+const istPhasenFeld = (f) => /^phase\b/.test(f.rolle || '');
+
+// Werte eines Felds nach Phase sortiert: Map Phase → Werte. Doppelte Tage zählen einmal.
+function nachPhase(f, antworten, starts, laenge, dauer) {
     const gruppen = new Map(PHASEN.map((p) => [p, []]));
-    for (const z of new Map(zeilen.map((x) => [x.datum, x])).values()) {
-        const roh = z.werte[i];
-        const p = roh == null || roh === '' ? null : phase(alsNr(z.datum), starts, laenge, dauer);
-        if (p) gruppen.get(p).push(roh);
+    for (const d of antworten) {
+        const i = d.felder.findIndex((x) => x.feld === f.feld && istPhasenFeld(x));
+        if (i === -1) continue;
+        for (const z of new Map(d.zeilen.map((x) => [x.datum, x])).values()) {
+            const roh = z.werte[i];
+            const p = roh == null || roh === '' ? null : phase(alsNr(z.datum), starts, laenge, dauer);
+            if (p) gruppen.get(p).push(roh);
+        }
     }
+    return gruppen;
+}
+
+// Die zwei häufigsten Werte einer Phase in Worten, erst ab MIN_TAGE Tagen
+function meist(f, werte) {
+    if (werte.length < MIN_TAGE) return null;
+    const oben = f.optionen.map((o) => [o.text, werte.filter((r) => String(r).trim() === o.wert).length])
+        .filter(([, n]) => n).sort((a, b) => b[1] - a[1]).slice(0, 2);
+    return oben.length ? f.feld + ': meist ' + oben.map(([text]) => '„' + text + '“').join(', dann ') : null;
+}
+
+function jePhase(f, gruppen) {
     const belegt = [...gruppen].filter(([, w]) => w.length);
-    if (!belegt.length) return [];
+    if (!belegt.length) return [el('h4', { text: f.feld + ' je Phase' }), el('p', { class: 'leise', text: 'Noch keine Tage eingetragen.' })];
 
     const schwere = f.rolle.slice(f.rolle.indexOf(':') + 1).split(',').map((t) => t.trim()).filter(Boolean);
     const namen = f.optionen.filter((o) => schwere.includes(o.wert.toLowerCase())).map((o) => o.text);
@@ -94,37 +114,42 @@ const WOCHENTAGE = ['Do', 'Fr', 'Sa', 'So', 'Mo', 'Di', 'Mi']; // Tag 0 (1.1.197
 const datum = (nr) => datumText(alsIso(nr));
 const datumLang = (nr) => WOCHENTAGE[nr % 7] + ', ' + datum(nr);
 const inTagen = (n) => (n === 0 ? 'heute' : n === 1 ? 'morgen' : 'in ' + n + ' Tagen');
-const punkt = (farbe) => el('span', { class: 'tracking-phase-punkt zelle-' + farbe, attrs: { 'aria-hidden': 'true' } });
-const zeile = (links, rechts, zusatz, farbe) => el('li', {}, [
-    el('div', { class: 'tracking-fazit-zeile' }, [el('span', {}, [farbe ? punkt(farbe) : null, links]), el('strong', { text: rechts })]),
-    zusatz ? el('p', { class: 'leise klein', text: zusatz }) : null
+const zeile = (links, rechts, zusatz) => el('li', {}, [
+    el('div', { class: 'tracking-fazit-zeile' }, [el('span', { text: links }), el('strong', { text: rechts })]),
+    ...[].concat(zusatz || []).map((text) => el('p', { class: 'leise klein', text }))
 ]);
 const liste = (kinder) => el('ul', { class: 'tracking-fazit-liste' }, kinder);
 
 // Zeiträume der Phasen von einem Beginn bis zum nächsten, nach denselben Regeln wie phase()
 function zeitraeume(start, ende, dauer) {
     return [[start, start + dauer - 1], [start + dauer, ende - 17], [ende - 16, ende - 12], [ende - 11, ende - 8], [ende - 7, ende - 1]]
-        .map(([von, bis], i) => ({ name: PHASEN[i], farbe: PHASEN_FARBEN[i], von: i ? Math.max(von, start + dauer) : von, bis }))
+        .map(([von, bis], i) => ({ name: PHASEN[i], kurz: PHASEN_KURZ[i], farbe: PHASEN_FARBEN[i], von: i ? Math.max(von, start + dauer) : von, bis }))
         .filter((z) => z.bis >= z.von);
 }
 
-// Ein Balken für den ganzen Zyklus: jede Phase so breit wie ihre Tage, der Strich steht bei heute
-function phasenBalken(phasen, start, ende, heute, name) {
-    const tag = heute - start + 1;
-    const strich = el('span', { class: 'tracking-phasen-heute' });
-    strich.style.left = Math.min(100, (tag - 0.5) / (ende - start) * 100) + '%';
-    return el('div', { class: 'tracking-phasen', attrs: { role: 'img', 'aria-label': 'Heute Tag ' + tag + ' von ' + (ende - start) + (name ? ': ' + name : '') } }, [
-        el('div', { class: 'tracking-fazit-balken' }, phasen.map((z) => {
-            const teil = el('span', { class: 'zelle-' + z.farbe });
-            teil.style.flexGrow = String(z.bis - z.von + 1);
-            return teil;
-        })),
-        strich
+// Ein Balken für den ganzen Zyklus: jede Phase so breit wie ihre Tage, darunter erster Tag und Name, der Strich steht bei heute
+function phasenBalken(phasen, start, ende, heute) {
+    const stelle = Math.min(100, (heute - start + 0.5) / (ende - start) * 100);
+    const strich = el('span', { class: 'tracking-phasen-heute', attrs: { 'aria-hidden': 'true' } });
+    strich.style.left = stelle + '%';
+    const wort = el('span', { class: 'tracking-phasen-wort', text: 'Heute' });
+    wort.style.left = Math.min(94, Math.max(6, stelle)) + '%';
+    const breit = (knoten, z) => { knoten.style.flexGrow = String(z.bis - z.von + 1); return knoten; };
+    return el('div', { class: 'tracking-phasen' }, [
+        wort,
+        el('div', { class: 'tracking-phasen-streifen' }, [
+            el('div', { class: 'tracking-fazit-balken', attrs: { 'aria-hidden': 'true' } }, phasen.map((z) => breit(el('span', { class: z.farbe }), z))),
+            strich
+        ]),
+        // Für sehr kurze Phasen ist kein Platz, dort bleibt die Beschriftung weg
+        el('div', { class: 'tracking-phasen-namen' }, phasen.map((z) => breit(el('span', {}, z.bis - z.von < 2 ? [] : [
+            el('strong', { text: datum(z.von).slice(0, 6) }), el('span', { text: z.kurz })
+        ]), z)))
     ]);
 }
 
-// Heute, nächste Phase, nächste Periode und die Rechnung dazu
-function vorhersage(start, laengen, laenge, dauerListe, dauer, heute) {
+// Oben groß, wann die nächste Blutung kommt, dann der Balken, dann heute, nächste Phase und die Durchschnittswerte
+function vorhersage(start, laengen, laenge, dauerListe, dauer, heute, stimmung) {
     const ende = start + (laenge || ANNAHME);
     if (heute - start > LANG) {
         return [el('p', { text: 'Seit dem letzten eingetragenen Beginn sind ' + (heute - start) + ' Tage vergangen. Für eine Vorhersage fehlt der letzte Beginn.' })];
@@ -132,33 +157,25 @@ function vorhersage(start, laengen, laenge, dauerListe, dauer, heute) {
     const phasen = zeitraeume(start, ende, dauer);
     const jetzt = phasen.findIndex((z) => heute >= z.von && heute <= z.bis);
     const danach = jetzt === -1 ? null : phasen[jetzt + 1];
-    const wann = [zeile('Heute', 'Tag ' + (heute - start + 1), jetzt === -1 ? null : phasen[jetzt].name)];
-    if (danach) wann.push(zeile('Nächste Phase', datumLang(danach.von), danach.name + ', ' + inTagen(danach.von - heute)));
-    wann.push(zeile('Nächste Periode', datumLang(ende), heute > ende
-        ? 'seit ' + (heute - ende === 1 ? 'einem Tag' : (heute - ende) + ' Tagen') + ' erwartet, vielleicht fehlt ein Eintrag'
-        : inTagen(ende - heute)));
+    const rest = ende - heute;
+    const tage = (n) => (n === 1 ? '1 Tag' : n + ' Tage');
 
-    const komma = (n) => String(Math.round(n * 10) / 10).replace('.', ',') + (Number.isInteger(n) ? '' : ', gerundet ' + Math.round(n));
-    const rechnung = [];
-    if (!laenge) rechnung.push('Länge: ' + ANNAHME + ' Tage angenommen, bis zwei Beginne eingetragen sind');
-    else if (laengen.length === 1) rechnung.push('Länge: ' + laenge + ' Tage (ein Zyklus)');
-    else rechnung.push('Länge: (' + laengen.join(' + ') + ') : ' + laengen.length + ' = ' + komma(schnitt(laengen)) + ' Tage');
-    rechnung.push(dauerListe.length
-        ? 'Dauer der Periode: ' + (dauerListe.length > 1 ? '(' + dauerListe.join(' + ') + ') : ' + dauerListe.length + ' = ' : '') + komma(schnitt(dauerListe)) + ' Tage'
-        : 'Dauer der Periode: ' + DAUER + ' Tage angenommen, bis bei einer Periode auch der letzte Tag angehakt ist');
-    rechnung.push('Nächste Periode: ' + datum(start) + ' + ' + (ende - start) + ' Tage = ' + datum(ende));
-    rechnung.push('Eisprung etwa: ' + datum(ende) + ' − 14 Tage = ' + datum(ende - 14));
+    const werte = [zeile('Heute', 'Tag ' + (heute - start + 1), jetzt === -1 ? null : [phasen[jetzt].name, ...stimmung(phasen[jetzt].name)])];
+    if (danach) werte.push(zeile('Nächste Phase', datumLang(danach.von), [danach.name + ', ' + inTagen(danach.von - heute), ...stimmung(danach.name)]));
     const min = Math.min(...laengen), max = Math.max(...laengen);
-    if (laengen.length > 1 && min !== max) rechnung.push('Spanne: Die Zyklen dauerten ' + min + ' bis ' + max + ' Tage, also ' + datum(start + min) + ' bis ' + datum(start + max));
-
+    werte.push(
+        zeile('Zyklus im Durchschnitt', tage(ende - start), !laenge ? 'angenommen, bis zwei Beginne eingetragen sind' : min === max ? null : 'bisher ' + min + ' bis ' + max + ' Tage'),
+        zeile('Blutung im Durchschnitt', tage(dauer), dauerListe.length ? null : 'angenommen, bis bei einer Blutung auch der letzte Tag angehakt ist'),
+        zeile('Nächste Blutung wahrscheinlich', datumLang(ende), laenge && min !== max ? 'möglich vom ' + datum(start + min).slice(0, 6) + ' bis ' + datum(start + max).slice(0, 6) : null)
+    );
     return [
-        phasenBalken(phasen, start, ende, heute, jetzt === -1 ? '' : phasen[jetzt].name),
-        liste(wann),
-        el('h4', { text: 'Rechnung' }),
-        el('ul', { class: 'tracking-fazit-saetze' }, rechnung.map((text) => el('li', { text }))),
-        el('h4', { text: 'Dieser Zyklus' }),
-        liste([...phasen.map((z, i) => zeile(z.name + (i === jetzt ? ' (heute)' : ''), datum(z.von).slice(0, 6) + ' bis ' + datum(z.bis).slice(0, 6), null, z.farbe)),
-            zeile('Nächste Periode', datum(ende).slice(0, 6) + ' bis ' + datum(ende + dauer - 1).slice(0, 6), null, PHASEN_FARBEN[0])])
+        el('p', { class: 'tracking-naechste' }, [
+            el('span', { text: 'Nächste Blutung' }),
+            el('strong', { text: rest < 0 ? 'seit ' + (rest === -1 ? '1 Tag' : -rest + ' Tagen') + ' erwartet' : inTagen(rest) }),
+            el('span', { text: datumLang(ende) + (rest < 0 ? ', vielleicht fehlt ein Eintrag' : '') })
+        ]),
+        phasenBalken(phasen, start, ende, heute),
+        liste(werte)
     ];
 }
 
@@ -174,17 +191,21 @@ export function zeichneZyklus(d, vorjahr, heuteIso) {
         return box();
     }
 
-    const laengen = starts.slice(1).map((s, i) => s - starts[i]).filter((l) => l >= KURZ && l <= LANG).slice(-6);
+    const laengen = starts.slice(1).map((s, i) => s - starts[i]).filter((l) => l >= KURZ && l <= LANG);
     const laenge = laengen.length ? Math.round(schnitt(laengen)) : null;
     const dauerListe = dauern(tage, starts, heuteIso ? alsNr(heuteIso) : null);
     const dauer = dauerListe.length ? Math.round(schnitt(dauerListe)) : DAUER;
     const letzter = starts[starts.length - 1];
+    // Im laufenden Jahr zählen auch die Tage aus dem Vorjahr, sonst wäre im Januar alles leer
+    const quellen = heuteIso && vorjahr ? [vorjahr, d] : [d];
+    const phasenFelder = d.felder.filter(istPhasenFeld).map((f) => [f, nachPhase(f, quellen, starts, laenge, dauer)]);
     if (heuteIso) {
-        kinder.push(...vorhersage(letzter, laengen, laenge, dauerListe, dauer, alsNr(heuteIso)));
+        const stimmung = (name) => phasenFelder.map(([f, g]) => meist(f, g.get(name))).filter(Boolean);
+        kinder.push(...vorhersage(letzter, laengen, laenge, dauerListe, dauer, alsNr(heuteIso), stimmung));
     } else {
         kinder.push(el('p', { text: 'Letzter Beginn: ' + datum(letzter) + '.' }));
         if (laenge) kinder.push(el('p', { text: 'Länge: im Schnitt ' + laenge + ' Tage (aus ' + (laengen.length === 1 ? 'einem Zyklus' : laengen.length + ' Zyklen') + ').' }));
     }
-    d.felder.forEach((f, i) => { if (/^phase\b/.test(f.rolle || '')) kinder.push(...jePhase(f, i, d.zeilen, starts, laenge, dauer)); });
+    phasenFelder.forEach(([f, g]) => kinder.push(...jePhase(f, g)));
     return box();
 }
