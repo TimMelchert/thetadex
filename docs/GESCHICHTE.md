@@ -472,3 +472,4 @@ Prüfung gegen die Grundsätze (1.2):
 - **1.13.64** Tracking (Wunsch der Person, 27.12.2026): Im Zyklus steht oben groß, wann die nächste Blutung kommt, darunter der Balken mit Beschriftung. Statt Rechenweg und Liste nur noch Durchschnittswerte und der wahrscheinliche Termin.
 - **1.13.65** Tracking (Meldung der Person, 27.12.2026): In der Übersicht war die Seite breiter als der Bildschirm. Ursache waren die unsichtbaren Texte in den Zellen (`.unsichtbar`, `position: absolute`), die aus dem scrollbaren Kasten ragten. Der Kasten hat jetzt `position: relative`.
 - **1.13.66** Tracking (Wunsch der Person, 27.12.2026): Die Spalten der Übersicht sind so schmal, dass man nicht mehr seitlich schieben muss. Ist kein Platz für die Feldnamen, steht oben die Gruppe. Ein Tipp zeigt alle Werte des Tages.
+- **1.13.67** Tracking (Wunsch der Person, 28.12.2026): In der Karte des Tages steht bei Werten ohne Farbe ein Strich statt eines leeren Kreises.

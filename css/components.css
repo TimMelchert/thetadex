@@ -589,6 +589,7 @@
 .tracking-wert-reihe strong { text-align: right; }
 .tracking-wert-reihe .ist-aktiv { text-decoration: underline; text-underline-offset: 3px; }
 .tracking-wert-punkt { flex: 0 0 auto; width: 10px; height: 10px; border: 1px solid var(--linie); border-radius: 50%; }
+.tracking-wert-punkt.ist-leer { height: auto; border: 0; border-radius: 0; color: var(--schrift-leise); text-align: center; }
 .tracking-wert .knopf { flex: 0 0 auto; align-self: flex-start; margin: 0; }
 .tracking-offen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .tracking-offen .knopf { margin: 0; }
