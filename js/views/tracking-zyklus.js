@@ -28,11 +28,11 @@ function hakenTage(antworten) {
 }
 const beginne = (tage) => tage.filter((t, i) => !i || t - tage[i - 1] > PAUSE);
 
-// Dauer der letzten sechs Perioden: vom ersten bis zum letzten Haken. Ein einzelner Haken zählt nicht,
+// Dauer aller Perioden aus diesem Jahr und dem Vorjahr: vom ersten bis zum letzten Haken. Ein einzelner Haken zählt nicht,
 // eine vielleicht noch laufende Periode auch nicht.
 function dauern(tage, starts, heute) {
     return starts.map((s, i) => tage.filter((t) => t >= s && (starts[i + 1] == null || t < starts[i + 1])).pop() - s + 1)
-        .filter((n, i) => n > 1 && n <= PAUSE && !(heute != null && heute - starts[i] < PAUSE)).slice(-6);
+        .filter((n, i) => n > 1 && n <= PAUSE && !(heute != null && heute - starts[i] < PAUSE));
 }
 const schnitt = (zahlen) => zahlen.reduce((s, n) => s + n, 0) / zahlen.length;
 
@@ -172,7 +172,7 @@ export function zeichneZyklus(d, vorjahr, heuteIso) {
         return box();
     }
 
-    const laengen = starts.slice(1).map((s, i) => s - starts[i]).filter((l) => l >= KURZ && l <= LANG).slice(-6);
+    const laengen = starts.slice(1).map((s, i) => s - starts[i]).filter((l) => l >= KURZ && l <= LANG);
     const laenge = laengen.length ? Math.round(schnitt(laengen)) : null;
     const dauerListe = dauern(tage, starts, heuteIso ? alsNr(heuteIso) : null);
     const dauer = dauerListe.length ? Math.round(schnitt(dauerListe)) : DAUER;
