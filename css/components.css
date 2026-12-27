@@ -583,13 +583,20 @@
 /* Fazit für ein Jahr */
 .tracking-fazit .karte { margin-top: 12px; }
 .tracking-fazit h3 { margin: 0 0 8px; font-size: 1.05rem; }
-.tracking-fazit h4 { margin: 16px 0 8px; font-size: 1rem; }
+.tracking-fazit h4, .tracking-zyklus h4 { margin: 16px 0 8px; font-size: 1rem; }
 .tracking-fazit-liste { list-style: none; margin: 0; padding: 0; }
 .tracking-fazit-liste li + li { margin-top: 14px; }
 .tracking-fazit-liste p { margin: 4px 0 0; }
 .tracking-fazit-saetze { margin: 0; padding-left: 20px; }
 .tracking-fazit-zeile { display: flex; justify-content: space-between; gap: 12px; }
 .tracking-fazit-zeile strong { text-align: right; }
+.tracking-zyklus .tracking-fazit-liste + p { margin-top: 16px; }
+.tracking-zyklus .tracking-fazit-zeile strong { white-space: nowrap; }
+#tracking-zyklus { margin-top: 12px; }
+.tracking-phasen { position: relative; margin: 12px 0 18px; }
+.tracking-phasen .tracking-fazit-balken { height: 26px; margin: 0; }
+.tracking-phasen-heute { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--schrift); }
+.tracking-phase-punkt { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border: 1px solid var(--linie); border-radius: 50%; }
 .tracking-fazit-balken { display: flex; height: 12px; margin-top: 4px; overflow: hidden; border: 1px solid var(--linie); border-radius: 6px; }
 .tracking-fazit-balken span { flex: 0 1 0; }
 .tracking-tabelle thead th { position: sticky; top: 0; z-index: 2; background: var(--kachel); }

@@ -89,6 +89,7 @@ export function render(container, ctx) {
     const inhalt = el('div', { attrs: { id: 'tracking-eingabe' } }, [el('p', { class: 'leise', text: 'Lädt …' })]);
     const uebersicht = el('div', { attrs: { id: 'tracking-uebersicht', hidden: true } });
     let uebersichtGeladen = false;
+    let zyklusOffen = false; // Bereich „Zyklus“ oben in der Übersicht
     let gewaehlt = null; // Auswahl in der Übersicht: Monat (0–11), '' = alle, 'fazit'; null = neuester Monat
 
     // Umschalter Eingabe / Übersicht (wie Rangliste / Vergleich bei Döner)
@@ -279,26 +280,39 @@ export function render(container, ctx) {
         if (gewaehlt === null || (typeof gewaehlt === 'number' && !abschnitte.some(([m]) => m === gewaehlt))) gewaehlt = neuester;
         const laufend = String(d.jahr) === heute().slice(0, 4);
         const fazit = zeichneFazit({ jahr: d.jahr, felder, zeilen }, laufend);
-        // Zyklus nur, wenn ein Feld diese Rolle hat. Er braucht auch das Jahr davor und lädt darum erst, wenn das Fazit offen ist.
-        let zyklusGeladen = !felder.some((f) => f.rolle === 'zyklus');
+        // Zyklus nur, wenn ein Feld diese Rolle hat. Er steht im laufenden Jahr oben zum Aufklappen und immer im Fazit.
+        // Er braucht auch das Jahr davor und lädt darum erst, wenn er zu sehen ist.
+        const mitZyklus = felder.some((f) => f.rolle === 'zyklus');
+        const zyklusInhalt = el('div');
+        const zyklusOben = el('details', { class: 'karte finanz-aufklapp', attrs: { id: 'tracking-zyklus' } }, [el('summary', { text: 'Zyklus' })]);
+        const zyklusFazit = el('div', { class: 'karte' }, [el('h3', { text: 'Zyklus' })]);
+        zyklusOben.open = zyklusOffen;
+        zyklusOben.addEventListener('toggle', () => {
+            zyklusOffen = zyklusOben.open;
+            if (zyklusOffen) ladeZyklus();
+        });
+        if (mitZyklus) fazit.append(zyklusFazit);
+        let zyklusGeladen = false;
         async function ladeZyklus() {
-            if (zyklusGeladen) return;
+            if (zyklusGeladen || !mitZyklus) return;
             zyklusGeladen = true;
-            const platz = el('p', { class: 'leise', text: 'Lädt Zyklus …' });
-            fazit.append(platz);
+            const zeige = (kind) => { leeren(zyklusInhalt); zyklusInhalt.append(kind); };
+            zeige(el('p', { class: 'leise', text: 'Lädt Zyklus …' }));
             try {
                 const vorjahr = jahre.includes(d.jahr - 1) ? await api('tracking', 'tabelle', { jahr: d.jahr - 1 }) : null;
-                platz.replaceWith(zeichneZyklus({ felder, zeilen }, vorjahr, laufend ? heute() : null));
+                zeige(zeichneZyklus({ felder, zeilen }, vorjahr, laufend ? heute() : null));
             } catch (e) {
                 zyklusGeladen = false;
-                platz.textContent = 'Zyklus nicht geladen: ' + e.message;
+                zeige(el('p', { class: 'leise', text: 'Zyklus nicht geladen: ' + e.message }));
             }
         }
         const hinweis = el('p', { class: 'leise klein', text: zeilen.length + ' Einträge im Jahr. Tippe auf ein Feld, um den Wert zu sehen.' });
         const anwenden = () => {
             zeigeWert(null);
             fazit.hidden = gewaehlt !== 'fazit';
-            if (!fazit.hidden) ladeZyklus();
+            zyklusOben.hidden = !mitZyklus || !laufend || !fazit.hidden;
+            (fazit.hidden ? zyklusOben : zyklusFazit).append(zyklusInhalt);
+            if (!fazit.hidden || (zyklusOffen && !zyklusOben.hidden)) ladeZyklus();
             hinweis.hidden = gewaehlt === 'fazit';
             abschnitte.forEach(([m, a]) => { a.hidden = gewaehlt !== '' && gewaehlt !== m; });
         };
@@ -333,7 +347,7 @@ export function render(container, ctx) {
                 }
             }))
         ]) : null;
-        uebersicht.append(...(offenZeile ? [offenZeile] : []), hinweis, fazit, ...abschnitte.map(([, a]) => a), wertKarte);
+        uebersicht.append(zyklusOben, ...(offenZeile ? [offenZeile] : []), hinweis, fazit, ...abschnitte.map(([, a]) => a), wertKarte);
         anwenden();
     }
 
