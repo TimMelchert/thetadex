@@ -565,7 +565,8 @@
 .tracking-jahr-zeile { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; }
 .formular.tracking-jahr-zeile label { margin-top: 0; }
 .formular.tracking-jahr-zeile .knopf { margin-top: 0; }
-.tracking-tabelle-box { width: fit-content; max-width: 100%; overflow-x: auto; margin-top: 8px; border: 1px solid var(--linie); border-radius: var(--rund); }
+/* relative: sonst zählen die unsichtbaren Texte in den Zellen zur Breite der ganzen Seite, und sie lässt sich seitlich wischen */
+.tracking-tabelle-box { position: relative; width: fit-content; max-width: 100%; overflow-x: auto; margin-top: 8px; border: 1px solid var(--linie); border-radius: var(--rund); }
 .tracking-tabelle { border-collapse: separate; border-spacing: 0; font-size: 0.8rem; }
 .tracking-tabelle th, .tracking-tabelle td { border-right: 1px solid var(--linie); border-bottom: 1px solid var(--linie); }
 .tracking-tabelle td { min-width: 26px; height: 26px; padding: 0; cursor: pointer; }
