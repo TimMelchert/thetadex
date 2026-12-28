@@ -643,6 +643,7 @@ export function amrumTeil() {
             // Während des Ladens neu dazugekommene warten weiter
             gaenge = [...vomSkript, ...gaenge.filter((g) => g.offen && !ids.has(g.id))];
             schreiben('amrum', gaenge);
+            for (const id of antwort.neu || []) await auswertenHochgeladen(id);
             if (vorher !== gaenge.map((g) => g.id).join()) rechnen();
         } catch (e) {
             driveFehler = e.message;
@@ -652,6 +653,25 @@ export function amrumTeil() {
         }
         zeigeDrive(driveFehler);
         if (!driveFehler && gaenge.some((g) => g.offen)) abgleichen();
+    }
+
+    // Von der App „Amrum Spuren“ hochgeladen: GPX holen, auswerten, Spur ins Sheet schreiben.
+    // „-“ heißt: zählt nicht mit (nicht auf Amrum, von Hand schon geladen, zu lang). Die GPX-Datei bleibt in Drive.
+    async function auswertenHochgeladen(id) {
+        driveText.textContent = 'Werte neue Spaziergänge aus …';
+        let g = null;
+        try {
+            const { gpx } = await api('amrum', 'gpx_lesen', { id });
+            try { g = gpxLesen(gpx); } catch (e) { /* nichts auf Amrum */ }
+        } catch (e) {
+            if (e.code === 'fehlt') return;
+            if (e.code !== 'datei') throw e;
+        }
+        if (g && (g.spur.length > MAX_SPUR || gaenge.some((x) => x.start === g.start && x.ende === g.ende && x.spur === g.spur))) g = null;
+        await api('amrum', 'spur_ergaenzen', g ? { id, ...g } : { id, spur: '-' });
+        if (!g) return;
+        gaenge = [...gaenge, { id, ...g, ergebnis: auswerten(g.spur) }];
+        schreiben('amrum', gaenge);
     }
 
     function zeigeDrive(fehler) {

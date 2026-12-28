@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.14.5** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.14.6** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -499,7 +499,9 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
     - **Speichern** (ab 1.14.3, Wunsch der Person, 28.12.2026): Skript `amrum`, eigenes Sheet „Amrum“, `APP_PIN`. Die unveränderte GPX-Datei liegt im privaten Drive-Ordner „Thetadex Amrum“ (Kennung in der Skripteigenschaft `GPX_ORDNER`; `einrichten` nimmt den eigenen Ordner mit diesem Namen oder legt ihn an).
       Blatt `spaziergaenge`: `id`, `start`, `ende` (Millisekunden, leer = Datei ohne Zeit), `spur`, `datei` (Drive-Kennung), `erstellt_am`, `geloescht`. Kilometer und Abschnitte stehen nicht im Sheet, die App rechnet sie aus der Spur.
       `spur` ist die auf 3 m vereinfachte Linie in ganzen Metern ab der Kartenecke, als kurzer Text (`s1:` am Anfang, Teile mit `.` getrennt, Zahlen wie bei Source Maps; höchstens 49.000 Zeichen, eine Zelle fasst 50.000). Ändern sich `lon0`, `lat0`, `mx` oder `my` der Karte, passen alte Spuren nicht mehr.
-      Aktionen: `ping`, `spaziergaenge`, `spaziergang_speichern` (dieselbe `id` nochmal ändert nichts), `spaziergang_loeschen` (weich, GPX-Datei in den Papierkorb von Drive).
+      Aktionen: `ping`, `spaziergaenge`, `spaziergang_speichern` (dieselbe `id` nochmal ändert nichts), `spaziergang_loeschen` (weich, GPX-Datei in den Papierkorb von Drive), dazu die drei unten.
+    - **Automatisch hochladen** (ab 1.14.6, Entscheidung der Person, 28.12.2026): „Amrum Spuren“ ab 1.2 schickt fertige Spaziergänge selbst an das Skript (`spaziergang_hochladen`), sobald Internet da ist. Sie nutzt ein zweites Passwort `AUFNAHME_PIN`, das nur diese Aktion und `ping` darf, nichts lesen und nichts löschen. Es steht im Handy außerhalb von Thetadex, darum nie `APP_PIN` nehmen. Ein richtiges `AUFNAHME_PIN` setzt die Fehlversuche nicht zurück.
+      Hochgeladene Zeilen haben eine leere `spur`. Thetadex wertet sie beim nächsten Öffnen von Amrum aus (`gpx_lesen`, `spur_ergaenzen`). `spur` = `-` heißt: zählt nicht mit (nicht auf Amrum, schon von Hand geladen, zu lang), die GPX-Datei bleibt in Drive.
     - **Ausnahme von „Keine Offline-Schreibzugriffe“ (1.5):** Auf der Insel ist das Netz oft schlecht. Neue Spaziergänge liegen erst im Gerät (`thetadex_amrum`, GPX-Text in `thetadex_amrum_gpx_<id>`) und gehen beim nächsten Öffnen oder mit „Mit Drive abgleichen“ ins Skript, erst danach verschwindet der GPX-Text aus dem Gerät. „Abmelden“ warnt, solange etwas wartet. Löschen geht nur mit Netz.
     - **Geplant für die Familie** (Entscheidung der Person, 28.12.2026): alle dürfen die Spuren von allen sehen. Zweites Passwort `FAMILIE_PIN` im Skript `amrum`, nie ohne Passwort, weil Standorte sehr privat sind.
   - Datenschutz: Reisen stehen nur im Sheet und im Arbeitsspeicher, nichts im Gerät, keine besuchten Länder im Repo. Amrum-Spaziergänge stehen im Sheet „Amrum“, in Drive und als Kopie im Gerät, nie im Repo; der Standort geht an keinen Kartendienst.
@@ -864,3 +866,4 @@ Letzte Versionen:
 - **1.14.3** Amrum: Abschnitte von 250 m, GPX-Dateien in Drive, Spuren im neuen Sheet „Amrum“.
 - **1.14.4** Urlaube: Symbol des Reiters ist ein Flugzeug.
 - **1.14.5** Urlaube: Stadt- und Zwergstaaten, die noch fehlen, stehen als leerer Kreis auf der Karte.
+- **1.14.6** Amrum: „Amrum Spuren“ lädt Spaziergänge selbst hoch, Thetadex wertet sie beim Öffnen aus.

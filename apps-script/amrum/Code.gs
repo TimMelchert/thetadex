@@ -1,6 +1,7 @@
 // =====================================================
 // AMRUM – Apps Script (Etappe 22, Schritt 22.2)
-// An das Sheet „Amrum“ gebunden. Passwort steht NICHT hier, sondern in den Skripteigenschaften (APP_PIN).
+// An das Sheet „Amrum“ gebunden. Passwörter stehen NICHT hier, sondern in den Skripteigenschaften:
+// APP_PIN (Thetadex, darf alles) und AUFNAHME_PIN (Android-App „Amrum Spuren“, darf nur Spaziergänge hochladen, nichts lesen).
 // Je Spaziergang eine Zeile mit der verkleinerten Spur, die ganze GPX-Datei liegt im privaten Drive-Ordner „Thetadex Amrum“.
 // Festlegungen: docs/STAND.md, Abschnitt 4 „Urlaube“
 // =====================================================
@@ -30,7 +31,12 @@ function einrichten() {
     Logger.log("Blatt '" + BLATT_ + "' ist vollständig.");
   }
   Logger.log("Drive-Ordner: " + ordner_().getName());
-  if (!PropertiesService.getScriptProperties().getProperty("APP_PIN")) Logger.log("ACHTUNG: Skripteigenschaft APP_PIN fehlt.");
+  var props = PropertiesService.getScriptProperties();
+  var app = props.getProperty("APP_PIN"), aufnahme = props.getProperty("AUFNAHME_PIN");
+  if (!app) Logger.log("ACHTUNG: Skripteigenschaft APP_PIN fehlt.");
+  if (!aufnahme) Logger.log("Hinweis: Ohne die Skripteigenschaft AUFNAHME_PIN lädt die Android-App nichts hoch.");
+  else if (aufnahme === app) Logger.log("ACHTUNG: AUFNAHME_PIN muss anders sein als APP_PIN.");
+  else if (aufnahme.length < 10) Logger.log("ACHTUNG: AUFNAHME_PIN ist kurz. Besser mindestens 10 Zeichen.");
   Logger.log("Fertig.");
 }
 
@@ -57,19 +63,24 @@ function jsonOut_(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-// Prüft das Passwort und sperrt nach 5 Fehlversuchen für 15 Minuten
+// Prüft das Passwort und sperrt nach 5 Fehlversuchen für 15 Minuten. Liefert 'person', 'aufnahme', 'falsch' oder 'gesperrt'.
 function pruefePin_(pin) {
   var cache = CacheService.getScriptCache();
   var fehler = Number(cache.get('pin_fehler') || 0);
   if (fehler >= 5) return 'gesperrt';
 
-  var soll = PropertiesService.getScriptProperties().getProperty('APP_PIN');
-  if (!soll || String(pin == null ? "" : pin) !== soll) {
-    cache.put('pin_fehler', String(fehler + 1), 900);
-    return 'falsch';
+  var props = PropertiesService.getScriptProperties();
+  var ist = String(pin == null ? "" : pin);
+  var app = props.getProperty('APP_PIN');
+  if (app && ist === app) {
+    cache.remove('pin_fehler');
+    return 'person';
   }
-  cache.remove('pin_fehler');
-  return 'ok';
+  // Setzt die Fehlversuche nicht zurück: Sonst könnte man damit APP_PIN unbegrenzt durchprobieren
+  var aufnahme = props.getProperty('AUFNAHME_PIN');
+  if (aufnahme && ist === aufnahme) return 'aufnahme';
+  cache.put('pin_fehler', String(fehler + 1), 900);
+  return 'falsch';
 }
 
 // Spaltennummer (ab 0) je Name aus der Kopfzeile
@@ -125,14 +136,17 @@ function doPost(e) {
 
   var status = pruefePin_(data.pin);
   if (status === 'gesperrt') return jsonOut_({ error: "gesperrt", message: "Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen." });
-  if (status !== 'ok') return jsonOut_({ error: "pin", message: "Passwort falsch" });
+  if (status !== 'person' && status !== 'aufnahme') return jsonOut_({ error: "pin", message: "Passwort falsch" });
 
   try {
     var aktion = String(data.action || "");
-    if (aktion === "ping") return jsonOut_({ ok: true, rolle: "person" });
-    if (aktion === "spaziergaenge") return jsonOut_(spaziergaenge_());
+    if (aktion === "ping") return jsonOut_({ ok: true, rolle: status });
+    if (status === 'person' && aktion === "spaziergaenge") return jsonOut_(spaziergaenge_());
+    if (status === 'person' && aktion === "gpx_lesen") return jsonOut_(gpxLesen_(data));
 
-    var aktionen = { spaziergang_speichern: speichern_, spaziergang_loeschen: loeschen_ };
+    var aktionen = status === 'person'
+      ? { spaziergang_speichern: speichern_, spaziergang_loeschen: loeschen_, spur_ergaenzen: ergaenzen_, spaziergang_hochladen: hochladen_ }
+      : { spaziergang_hochladen: hochladen_ };
     if (!Object.prototype.hasOwnProperty.call(aktionen, aktion)) return jsonOut_({ error: "aktion", message: "Unbekannte Aktion" });
 
     // Schreiben: Es kann immer nur ein Schreibzugriff gleichzeitig laufen
@@ -150,25 +164,37 @@ function doPost(e) {
 
 // --- 4. SPAZIERGÄNGE ---
 
+// Spalte spur: „s1:…“ = ausgewertet, leer = von der Android-App hochgeladen und noch nicht ausgewertet, „-“ = zählt nicht mit
 function spaziergaenge_() {
   var t = tabelle_();
+  var da = t.zeilen.filter(function (z) {
+    return ID_MUSTER_.test(String(z[t.sp.id])) && !istWahr_(z[t.sp.geloescht]);
+  });
   return {
-    spaziergaenge: t.zeilen.filter(function (z) {
-      return ID_MUSTER_.test(String(z[t.sp.id])) && !istWahr_(z[t.sp.geloescht]);
-    }).map(function (z) {
+    spaziergaenge: da.filter(function (z) { return SPUR_MUSTER_.test(String(z[t.sp.spur])); }).map(function (z) {
       return { id: String(z[t.sp.id]), start: Number(z[t.sp.start]) || null, ende: Number(z[t.sp.ende]) || null, spur: String(z[t.sp.spur]) };
-    })
+    }),
+    neu: da.filter(function (z) { return String(z[t.sp.spur]) === ""; }).map(function (z) { return String(z[t.sp.id]); })
   };
 }
 
-// Legt die GPX-Datei in Drive ab und schreibt die Zeile. Kommt dieselbe id noch einmal (Antwort ging verloren), passiert nichts.
+// Aus Thetadex: GPX-Datei samt fertiger Spur
 function speichern_(data) {
+  if (!SPUR_MUSTER_.test(String(data.spur || ""))) return { error: "eingabe", message: "Die Spur ist zu lang oder beschädigt." };
+  return ablegen_(data, String(data.spur));
+}
+
+// Aus der Android-App: nur die GPX-Datei. Die Spur ergänzt Thetadex beim nächsten Öffnen der Karte.
+function hochladen_(data) {
+  return ablegen_(data, "");
+}
+
+// Legt die GPX-Datei in Drive ab und schreibt die Zeile. Kommt dieselbe id noch einmal (Antwort ging verloren), passiert nichts.
+function ablegen_(data, spur) {
   var id = String(data.id || "");
-  var spur = String(data.spur || "");
   var gpx = String(data.gpx || "");
   var start = zeit_(data.start), ende = zeit_(data.ende);
   if (!ID_MUSTER_.test(id) || start === null || ende === null) return { error: "eingabe", message: "Ungültiger Spaziergang." };
-  if (!SPUR_MUSTER_.test(spur)) return { error: "eingabe", message: "Die Spur ist zu lang oder beschädigt." };
   if (gpx.length > MAX_GPX_) return { error: "eingabe", message: "Die GPX-Datei ist zu groß." };
   if (!/<(\w+:)?gpx[\s>]/.test(gpx.substring(0, 5000))) return { error: "eingabe", message: "Das ist keine GPX-Datei." };
 
@@ -188,6 +214,35 @@ function speichern_(data) {
     datei.setTrashed(true);   // keine Datei ohne Zeile zurücklassen
     throw e;
   }
+  return { ok: true };
+}
+
+// Die GPX-Datei eines hochgeladenen Spaziergangs. Nur Dateien, die im Blatt stehen, nie beliebige aus dem Drive.
+function gpxLesen_(data) {
+  var t = tabelle_();
+  var i = index_(t, String(data.id || ""));
+  if (i < 0 || istWahr_(t.zeilen[i][t.sp.geloescht])) return { error: "fehlt", message: "Diesen Spaziergang gibt es nicht mehr." };
+  try {
+    return { gpx: DriveApp.getFileById(String(t.zeilen[i][t.sp.datei])).getBlob().getDataAsString("UTF-8") };
+  } catch (e) {
+    return { error: "datei", message: "Die GPX-Datei liegt nicht mehr in Drive." };
+  }
+}
+
+// Schreibt die ausgewertete Spur zu einem hochgeladenen Spaziergang. „-“ = zählt nicht mit (nicht auf Amrum, doppelt, zu lang).
+function ergaenzen_(data) {
+  var spur = String(data.spur || "");
+  var start = zeit_(data.start), ende = zeit_(data.ende);
+  if ((spur !== "-" && !SPUR_MUSTER_.test(spur)) || start === null || ende === null) return { error: "eingabe", message: "Ungültige Spur." };
+  var t = tabelle_();
+  var i = index_(t, String(data.id || ""));
+  if (i < 0) return { error: "fehlt", message: "Diesen Spaziergang gibt es nicht mehr." };
+  if (String(t.zeilen[i][t.sp.spur]) !== "") return { ok: true };   // ein anderes Gerät war schneller
+  if (spur !== "-") {
+    t.sheet.getRange(i + 2, t.sp.start + 1).setValue(start);
+    t.sheet.getRange(i + 2, t.sp.ende + 1).setValue(ende);
+  }
+  t.sheet.getRange(i + 2, t.sp.spur + 1).setValue(spur === "-" ? "'-" : spur);
   return { ok: true };
 }
 
