@@ -26,6 +26,8 @@ let teil = 'laender'; // zuletzt offener Unterreiter, nur im Arbeitsspeicher
 // Karten der Kontinente (icons/karten/<id>.json), je Karte nur einmal geladen: { breite, hoehe, laender: { DE: { d, p } } }.
 // d = Umriss, p = Mitte eines sehr kleinen Landes (bekommt einen grünen Punkt, sonst sähe man es nicht).
 const karten = new Map();
+// Stadt- und Zwergstaaten: Ist einer noch nicht besucht, zeigt die Karte ihn als leeren Kreis (Wunsch der Person, 28.12.2026)
+const KLEINE_STAATEN = ['AD', 'LI', 'MT', 'MC', 'SM', 'VA', 'SG'];
 const GB_TEILE = ['GB-ENG', 'GB-SCT', 'GB-WLS', 'GB-NIR'];
 
 // Zuletzt geladene Reisen, nur im Arbeitsspeicher. Beim Öffnen sofort zeigen, dann frisch laden.
@@ -152,12 +154,15 @@ export function render(container, ctx) {
         const ohneKarte = laender.filter((l) => l !== 'GB' && !karte.laender[l]).map((l) => LAENDER.get(l).name);
         const bild = svg('svg', { viewBox: '0 0 ' + karte.breite + ' ' + karte.hoehe, role: 'img', 'aria-label': 'Karte ' + k.name + '. Besucht: ' + namen.join(', ') }, [
             ...eintraege.map(([l, land]) => svg('path', { d: land.d, class: alle.has(l) ? 'ist-besucht' : '' })),
-            ...eintraege.filter(([l, land]) => land.p && alle.has(l)).map(([, land]) => svg('circle', { cx: land.p[0], cy: land.p[1], r: 6, class: 'ist-besucht' }))
+            ...eintraege.filter(([l, land]) => land.p && (alle.has(l) || KLEINE_STAATEN.includes(l)))
+                .map(([l, land]) => svg('circle', { cx: land.p[0], cy: land.p[1], r: 6, class: alle.has(l) ? 'ist-besucht' : 'ist-leer' }))
         ]);
         box.replaceChildren(
             bild,
             el('p', { class: 'leise', text: anzahl(laender.length, 'besuchtes Land', 'besuchte Länder') + ' in Grün' })
         );
+        const fehlen = KLEINE_STAATEN.filter((l) => karte.laender[l] && !alle.has(l)).map((l) => LAENDER.get(l).name).sort(vergleiche);
+        if (fehlen.length) box.append(el('p', { class: 'leise', text: 'Leere Kreise, hier warst du noch nicht: ' + fehlen.join(', ') }));
         if (ohneKarte.length) box.append(el('p', { class: 'leise', text: 'Nicht auf der Karte: ' + ohneKarte.join(', ') }));
     }
 

@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.14.4** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.14.5** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -486,7 +486,7 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
   - Datenschutz: Trauminhalte sind sehr privat. Nur im Sheet „Leben“, das mit niemandem geteilt wird; in der App nur im Arbeitsspeicher, nichts im Gerät. Keine Trauminhalte im Repo, in Beispielen oder Pull-Request-Texten. Wer das entsperrte Handy mit eingeloggter App hat, kann die Träume lesen (wie Tracking; eine eigene Sperre will die Person nicht).
 - **Urlaube, Sheet „Leben“** (Etappe 22, Wunsch der Person, 28.12.2026). Reiter `#/urlaube`, Skript `leben`, nur die Person (`APP_PIN`), kein Teilen. Am Handy nur als Kachel, am PC auch in der Seitenleiste (`nurBreit`).
   - **Unterreiter Länder:** oben „n Länder auf n Kontinenten“, darunter je besuchtem Kontinent Umriss, Name und die Flaggen A–Z. Ein Tipp auf eine Flagge zeigt alle Reisen in das Land (wann und wo, neueste zuerst) mit „Ändern“ und „+ Weitere Reise“. Weitere Unterreiter kommen in `TEILE` in `js/views/urlaube.js`.
-  - **Karte je Kontinent** (ab 1.14.1, Wunsch der Person, 28.12.2026): Ein Tipp auf den Umriss oder Namen des Kontinents öffnet ein Fenster mit allen Ländern als Umriss, besuchte grün gefüllt (`--erfolg`), die anderen leer. Sehr kleine besuchte Länder bekommen einen grünen Punkt. Daten in `icons/karten/<kontinent>.json` (Natural Earth 1:50 Mio., vereinfacht), nicht in `HUELLE`, geladen beim ersten Öffnen. Russland steht auf den Karten Europa und Asien. Fehlt ein besuchtes Land auf der Karte (zum Beispiel Gibraltar), nennt es das Fenster darunter.
+  - **Karte je Kontinent** (ab 1.14.1, Wunsch der Person, 28.12.2026): Ein Tipp auf den Umriss oder Namen des Kontinents öffnet ein Fenster mit allen Ländern als Umriss, besuchte grün gefüllt (`--erfolg`), die anderen leer. Sehr kleine besuchte Länder bekommen einen grünen Punkt. Stadt- und Zwergstaaten, die noch fehlen (Andorra, Liechtenstein, Malta, Monaco, San Marino, Vatikan, Singapur; `KLEINE_STAATEN`), bekommen einen leeren Kreis und stehen mit Namen darunter (ab 1.14.5, Wunsch der Person, 28.12.2026). Daten in `icons/karten/<kontinent>.json` (Natural Earth 1:50 Mio., vereinfacht), nicht in `HUELLE`, geladen beim ersten Öffnen. Russland steht auf den Karten Europa und Asien. Fehlt ein besuchtes Land auf der Karte (zum Beispiel Gibraltar), nennt es das Fenster darunter.
   - **Blatt `reisen`:** `id, land, ort, von, bis, erstellt_am, geaendert_am, geloescht`. Eine Zeile je Reise in ein Land. `land` = Kürzel (`NL`, `GB-SCT`), `ort` Freitext (200, auch mehrere Orte). `von` und `bis` als Text so genau wie bekannt: `JJJJ`, `JJJJ-MM` oder `JJJJ-MM-TT`; leer = unbekannt. Keine Reisen in der Zukunft. Höchstens 2000 Zeilen. Fehlende `id` ergänzt das Laden.
   - **Aktionen** (Schreiben mit `LockService`): `reisen`, `reise_speichern` (ohne `id` neu, sonst mit `geaendert_am`), `reise_loeschen` (weich).
   - **Länderliste** fest in `js/ui/laender.js`, jedes Land zählt zu genau einem Kontinent (Russland und Zypern Europa, Türkei und Georgien Asien, Mittelamerika und Karibik Nordamerika). England, Schottland, Wales und Nordirland gibt es zusätzlich zum Vereinigten Königreich, jedes zählt als eigenes Land.
@@ -863,3 +863,4 @@ Letzte Versionen:
 - **1.14.2** Urlaube: Unterreiter „Amrum“ mit Inselkarte, GPX-Dateien laden, zählen, wie oft wo gelaufen.
 - **1.14.3** Amrum: Abschnitte von 250 m, GPX-Dateien in Drive, Spuren im neuen Sheet „Amrum“.
 - **1.14.4** Urlaube: Symbol des Reiters ist ein Flugzeug.
+- **1.14.5** Urlaube: Stadt- und Zwergstaaten, die noch fehlen, stehen als leerer Kreis auf der Karte.
