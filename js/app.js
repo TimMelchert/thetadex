@@ -54,6 +54,8 @@ ANSICHTEN.pnp = dsa;
 ANSICHTEN.karte = karte;
 ANSICHTEN.visitenkarte = visitenkarte;
 ANSICHTEN.herbarium = herbarium;
+// Karteikarten (ab 1.13.68): eigener Reiter, dieselbe Datei wie das Herbarium (gleiche Daten und Formulare)
+ANSICHTEN.karteikarten = herbarium;
 // Bucket List ab 1.13.53 im Reiter „Projekte & Bucket“: alte Adresse (Lesezeichen) weiterleiten
 ANSICHTEN.bucketlist = { render: () => location.replace('#/projekte/bucket') };
 ANSICHTEN.packlisten = packlisten;

@@ -17,6 +17,8 @@
     --farbe-visitenkarte: #A8AE6E;
     /* Herbarium (Wunsch der Person, 22.11.2026): Moosgrün, nur im Reiter Herbarium, nicht im Icon. Kontrast 5,1:1 zur Schrift */
     --farbe-herbarium: #7A9455;
+    /* Karteikarten (ab 1.13.68): Taubenblau, nur im Reiter Karteikarten, nicht im Icon. Kontrast 6,2:1 zur Schrift */
+    --farbe-karteikarten: #7F9DC4;
     /* Bucket List (Wunsch der Person, 23.11.2026): Rosé, nur im Reiter Bucket List, nicht im Icon. Kontrast 6,7:1 zur Schrift */
     --farbe-bucketlist: #D98C9A;
     /* Packlisten (Wunsch der Person, 23.11.2026): Flieder, nur im Reiter Packlisten, nicht im Icon. Kontrast 6,7:1 zur Schrift */
@@ -180,6 +182,7 @@
 /* Visitenkarte: eigene Farbe Lavendel, die sieben Register im Icon bleiben (Wunsch der Person, 4.11.2026) */
 [data-bereich="visitenkarte"] { --bereich: var(--farbe-visitenkarte); }
 [data-bereich="herbarium"] { --bereich: var(--farbe-herbarium); }
+[data-bereich="karteikarten"] { --bereich: var(--farbe-karteikarten); }
 [data-bereich="bucketlist"] { --bereich: var(--farbe-bucketlist); }
 [data-bereich="packlisten"] { --bereich: var(--farbe-packlisten); }
 [data-bereich="projekte"] { --bereich: var(--farbe-projekte); }

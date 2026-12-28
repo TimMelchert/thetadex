@@ -1,4 +1,6 @@
-// Reiter Herbarium (Etappe 13, docs/STAND.md 4 „Herbarium“). Unterreiter Herbarium (die Pflanzen) und Karten (lernen mit 5 Fächern, ab 13.3).
+// Reiter Herbarium (Etappe 13) und Reiter Karteikarten (ab 1.13.68), docs/STAND.md 4 „Herbarium“ und „Karteikarten“. Eine Datei für beide,
+// weil sie dieselben Daten, Fenster und Formulare nutzen; welcher Reiter offen ist, steht in ctx.bereich.id.
+// Karteikarten: Übersicht der Fachbereiche (Pflanzen, Tiere und eigene), je Fachbereich lernen mit 5 Fächern.
 // Herbarium: Pflanzen suchen und filtern, ansehen, „Im Herbarium“ mit Nummer, Funddatum und Fundort anhaken, anlegen, ändern, löschen.
 // Daten aus dem Skript „leben“ (Sheet „Leben“, Blätter „arten“ und „karten“). Nur mit Passwort, nur im Arbeitsspeicher.
 
@@ -11,8 +13,6 @@ import { plusTage } from '../ui/kalender.js';
 
 // Zuletzt geladene Daten { arten, karten }, nur im Arbeitsspeicher. Beim Öffnen sofort zeigen, dann frisch laden.
 let daten = null;
-// Gewählter Unterreiter. Bleibt, solange die Seite offen ist.
-let teil = 'herbarium';
 // Schon geladene Bilder (Drive-Kennung → data:-Bild), nur im Arbeitsspeicher
 const bilder = bildSpeicher('leben');
 const MAX_BILDER = 5;
@@ -21,7 +21,13 @@ const WARTEN_TAGE = { 1: 0, 2: 1, 3: 3, 4: 7, 5: 14 };
 // Dran: noch nie gelernt, Fach 1, oder die Wartezeit des Fachs ist um
 const istDran = (k) => !k.gelernt_am || (k.fach || 1) <= 1 || plusTage(k.gelernt_am, WARTEN_TAGE[k.fach] || 0) <= heute();
 // Gewählter Fachbereich und Lernstand der laufenden Runde. Bleiben, solange die Seite offen ist.
-let fachbereich = 'pflanzen';
+// null = Übersicht aller Fachbereiche, '#flora' = Pflanzen, '#fauna' = Tiere, sonst eine Kategorie aus dem Blatt „karten“.
+let fachbereich = null;
+// Die zwei festen Fachbereiche aus dem Blatt „arten“ (Spalte „reich“). „#“ davor, damit sie nie wie eine eigene Kategorie heißen.
+const REICHE = {
+    '#flora': { reich: 'flora', titel: 'Pflanzen', eins: 'Pflanze', neu: '+ Neue Pflanze', neuTitel: 'Neue Pflanze', leer: 'Noch keine Pflanzen. Tippe auf „+ Neue Pflanze“.', keine: 'Keine Pflanze passt zum Filter.' },
+    '#fauna': { reich: 'fauna', titel: 'Tiere', eins: 'Tier', neu: '+ Neues Tier', neuTitel: 'Neues Tier', leer: 'Noch keine Tiere. Tippe auf „+ Neues Tier“.', keine: 'Kein Tier passt zum Filter.' }
+};
 let runde = null;   // { karten: [...], i, umgedreht, gewusst, nicht }
 // Antworten, die das Skript noch nicht bestätigt hat: { blatt, id, gewusst }
 const offeneAntworten = [];
@@ -38,7 +44,9 @@ const gattung = (p) => String(p.latein || '').trim().split(/\s+/)[0] || '';
 const gruppenVon = (t) => String(t || '').split(',').map((x) => x.trim()).filter(Boolean);
 // „im Herbarium · Nr. 12“ oder „fehlt noch“
 const herbarText = (p) => (p.im_herbar ? 'im Herbarium' + (p.herbar_nr ? ' · Nr. ' + p.herbar_nr : '') : 'fehlt noch');
-const pflanzen = () => (daten ? daten.arten.filter((p) => p.reich === 'flora') : []);
+const arten = (reich) => (daten ? daten.arten.filter((p) => p.reich === reich) : []);
+const pflanzen = () => arten('flora');
+const istTier = (p) => p.reich === 'fauna';
 
 // Ein Vorschaubild als Knopf. src = schon bekanntes Bild (zum Beispiel gerade gewählt), sonst lädt es über das Skript.
 function vorschauBild(id, src, label, beiTipp) {
@@ -55,6 +63,7 @@ function vorschauBild(id, src, label, beiTipp) {
 }
 
 export function render(container, ctx) {
+    const karteiReiter = ctx.bereich.id === 'karteikarten';
     const dialog = el('dialog', { class: 'besitz-dialog', attrs: { 'aria-labelledby': 'herbar-dialog-titel' } });
     let sendet = false; // gegen doppeltes Senden durch mehrfaches Tippen
 
@@ -118,13 +127,13 @@ export function render(container, ctx) {
             ['Notiz', p.notiz]
         ].filter(([, w]) => w);
         oeffneDialog(p.name, [
-            el('p', { class: 'herbar-marke' + (p.im_herbar ? ' ist-drin' : ''), text: herbarText(p) }),
+            istTier(p) ? null : el('p', { class: 'herbar-marke' + (p.im_herbar ? ' ist-drin' : ''), text: herbarText(p) }),
             fotos.length ? gross : null,
             leiste,
             angaben.length ? el('dl', { class: 'besitz-angaben' }, angaben.flatMap(([n, w]) => [el('dt', { text: n }), el('dd', { text: w })])) : null,
-            herbarAendern(p),
+            istTier(p) ? null : herbarAendern(p),
             el('div', { class: 'besitz-form-knoepfe' }, [
-                el('button', { class: 'knopf knopf-bereich', text: 'Bearbeiten', attrs: { type: 'button' }, on: { click: () => zeigeForm(p) } }),
+                el('button', { class: 'knopf knopf-bereich', text: 'Bearbeiten', attrs: { type: 'button' }, on: { click: () => zeigeForm(p, p.reich) } }),
                 el('button', { class: 'knopf knopf-zweit', text: 'Schließen', attrs: { type: 'button' }, on: { click: () => dialog.close() } })
             ])
         ].filter(Boolean));
@@ -283,8 +292,11 @@ export function render(container, ctx) {
         return neu;
     }
 
-    // --- Pflanze anlegen oder ändern ---
-    function zeigeForm(p) {
+    // --- Pflanze oder Tier anlegen oder ändern. Tiere haben dieselben Felder, nur ohne „Im Herbarium“. ---
+    function zeigeForm(p, reich) {
+        const art = REICHE['#' + reich];
+        const tier = reich === 'fauna';
+        const bekannte = arten(reich);
         const status = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' } });
         const feld = (id, max, wert, extra = {}) => el('input', { attrs: { id, type: 'text', maxlength: max, autocomplete: 'off', value: wert || '', ...extra } });
         const text = (id, wert, platz) => {
@@ -293,17 +305,17 @@ export function render(container, ctx) {
             return t;
         };
         const name = feld('herbar-f-name', 80, p && p.name);
-        const latein = feld('herbar-f-latein', 80, p && p.latein, { placeholder: 'zum Beispiel Bellis perennis', spellcheck: 'false' });
+        const latein = feld('herbar-f-latein', 80, p && p.latein, { placeholder: tier ? 'zum Beispiel Erinaceus europaeus' : 'zum Beispiel Bellis perennis', spellcheck: 'false' });
         const familie = auswahlFeld({ id: 'herbar-f-familie', maxlength: 80, placeholder: 'wählen oder eintippen' });
         familie.feld.value = p ? p.familie : '';
-        familie.setzeEintraege([...new Set(pflanzen().map((x) => x.familie).filter(Boolean))].sort(vergleiche));
-        const gruppen = feld('herbar-f-gruppen', 200, p && p.gruppen, { placeholder: 'zum Beispiel Frühblüher, Heilpflanze' });
+        familie.setzeEintraege([...new Set(bekannte.map((x) => x.familie).filter(Boolean))].sort(vergleiche));
+        const gruppen = feld('herbar-f-gruppen', 200, p && p.gruppen, { placeholder: tier ? 'zum Beispiel Säugetiere, Wald' : 'zum Beispiel Frühblüher, Heilpflanze' });
         // Bekannte Gruppen zum Antippen: Tipp hängt die Gruppe an
         const gruppenVorschlag = el('div', { class: 'herbar-vorschlaege' });
         function zeigeGruppenVorschlag() {
             leeren(gruppenVorschlag);
             const schon = new Set(gruppenVon(gruppen.value).map((x) => x.toLocaleLowerCase('de')));
-            const alle = [...new Set(pflanzen().flatMap((x) => gruppenVon(x.gruppen)))].sort(vergleiche)
+            const alle = [...new Set(bekannte.flatMap((x) => gruppenVon(x.gruppen)))].sort(vergleiche)
                 .filter((g) => !schon.has(g.toLocaleLowerCase('de')));
             alle.forEach((g) => gruppenVorschlag.append(el('button', {
                 class: 'herbar-vorschlag', text: '+ ' + g, attrs: { type: 'button', 'aria-label': 'Gruppe ' + g + ' dazu' },
@@ -313,10 +325,10 @@ export function render(container, ctx) {
         }
         gruppen.addEventListener('input', zeigeGruppenVorschlag);
         zeigeGruppenVorschlag();
-        const eigenschaften = text('herbar-f-eigenschaften', p && p.eigenschaften, 'freiwillig, zum Beispiel Blütezeit, Standort, Verwendung');
-        const merkmale = text('herbar-f-merkmale', p && p.merkmale, 'freiwillig, woran man sie erkennt');
+        const eigenschaften = text('herbar-f-eigenschaften', p && p.eigenschaften, tier ? 'freiwillig, zum Beispiel Lebensraum, Nahrung, Größe' : 'freiwillig, zum Beispiel Blütezeit, Standort, Verwendung');
+        const merkmale = text('herbar-f-merkmale', p && p.merkmale, tier ? 'freiwillig, woran man es erkennt' : 'freiwillig, woran man sie erkennt');
         const notiz = text('herbar-f-notiz', p && p.notiz, 'freiwillig');
-        const herbar = herbarFelder(p, 'herbar-f');
+        const herbar = tier ? null : herbarFelder(p, 'herbar-f');
 
         const bt = bilderTeil(p ? p.bilder : [], 'herbar-f');
 
@@ -328,16 +340,16 @@ export function render(container, ctx) {
         async function absenden(ev) {
             ev.preventDefault();
             const werte = {
-                reich: 'flora',
+                reich,
                 name: name.value.trim(), latein: latein.value.trim(), familie: familie.feld.value.trim(), gruppen: gruppenVon(gruppen.value).join(', '),
                 eigenschaften: eigenschaften.value, merkmale: merkmale.value, notiz: notiz.value,
-                ...herbar.werte()
+                ...(herbar ? herbar.werte() : {})
             };
             if (!werte.name) { status.textContent = 'Bitte den deutschen Namen eingeben.'; name.focus(); return; }
             if (werte.gruppen.length > 200) { status.textContent = 'Gruppen sind zu lang (höchstens 200 Zeichen).'; gruppen.focus(); return; }
             if (datumFehler(werte)) { status.textContent = datumFehler(werte); herbar.datum.focus(); return; }
             const warNeu = !p;
-            const neu = await speichereMitBildern('arten', p, werte, bt, status, knoepfe, 'Pflanze', (x) => { p = x; });
+            const neu = await speichereMitBildern('arten', p, werte, bt, status, knoepfe, art.eins, (x) => { p = x; });
             if (!neu) return;
             zeigeGespeichert(warNeu ? 'Gespeichert' : 'Geändert', neu.name);
             zeigeAlles();
@@ -355,7 +367,7 @@ export function render(container, ctx) {
             zeigeAlles();
         }
 
-        oeffneDialog(p ? 'Pflanze ändern' : 'Neue Pflanze', [
+        oeffneDialog(p ? art.eins + ' ändern' : art.neuTitel, [
             el('form', { class: 'formular', attrs: { novalidate: true }, on: { submit: absenden, input: () => { if (!sendet) status.textContent = ''; } } }, [
                 el('label', { text: 'Deutscher Name (Vorderseite der Karte)', attrs: { for: 'herbar-f-name' } }), name,
                 el('label', { text: 'Lateinischer Name', attrs: { for: 'herbar-f-latein' } }), latein,
@@ -366,7 +378,7 @@ export function render(container, ctx) {
                 el('label', { text: 'Bestimmungsmerkmale', attrs: { for: 'herbar-f-merkmale' } }), merkmale,
                 el('label', { text: 'Notiz', attrs: { for: 'herbar-f-notiz' } }), notiz,
                 ...bt.elemente,
-                el('h3', { text: 'Herbarium' }), ...herbar.elemente,
+                ...(herbar ? [el('h3', { text: 'Herbarium' }), ...herbar.elemente] : []),
                 el('div', { class: 'besitz-form-knoepfe' }, knoepfe),
                 status
             ])
@@ -444,18 +456,18 @@ export function render(container, ctx) {
         ]))));
     }
 
-    // --- Karten: Fachbereich wählen, Fächer sehen, lernen (13.3) ---
-    // Fachbereiche: Pflanzen und jede Kategorie aus dem Blatt „karten“ (13.4). „+ Neuer Fachbereich“ öffnet eine neue Karte.
-    const fachbereichWahl = el('select', {
-        attrs: { id: 'herbar-fachbereich' },
-        on: { change: () => {
-            if (fachbereichWahl.value === '__neu') { fachbereichWahl.value = fachbereich; zeigeKartenForm(null, ''); return; }
-            fachbereich = fachbereichWahl.value;
-            zeigeKarten();
-        } }
-    });
+    // --- Reiter Karteikarten: Übersicht der Fachbereiche, darin Fächer sehen und lernen (13.3, eigener Reiter ab 1.13.68) ---
+    // Fachbereiche: Pflanzen, Tiere und jede Kategorie aus dem Blatt „karten“ (13.4). Ein neuer entsteht mit seiner ersten Karte.
+    function waehleFachbereich(id) {
+        fachbereich = id;
+        [kGruppe, kFamilie, kGattung, kDrin].forEach((f) => { f.value = ''; });
+        alleHaken.checked = false;
+        zeigeKarten();
+        window.scrollTo(0, 0);
+        (id === null ? kartenTitel : fachTitel).focus({ preventScroll: true });
+    }
     const kategorien = () => (daten ? [...new Set(daten.karten.map((k) => k.kategorie).filter(Boolean))].sort(vergleiche) : []);
-    const istPflanzen = () => fachbereich === 'pflanzen';
+    const reichJetzt = () => REICHE[fachbereich] || null;   // Pflanzen oder Tiere, sonst null
     const kGruppe = el('select', { attrs: { id: 'herbar-k-gruppe' }, on: { change: () => zeigeKarten() } });
     const kFamilie = el('select', { attrs: { id: 'herbar-k-familie' }, on: { change: () => zeigeKarten() } });
     const kGattung = el('select', { attrs: { id: 'herbar-k-gattung' }, on: { change: () => zeigeKarten() } });
@@ -464,23 +476,29 @@ export function render(container, ctx) {
         el('option', { text: 'Im Herbarium', attrs: { value: 'ja' } }),
         el('option', { text: 'Fehlt noch', attrs: { value: 'nein' } })
     ]);
-    const pflanzenFilter = el('div', { class: 'besitz-filter' }, [
+    const drinFeld = el('div', {}, [el('label', { text: 'Herbarium', attrs: { for: 'herbar-k-drin' } }), kDrin]);
+    const artenFilter = el('div', { class: 'besitz-filter' }, [
         el('div', {}, [el('label', { text: 'Gruppe', attrs: { for: 'herbar-k-gruppe' } }), kGruppe]),
         el('div', {}, [el('label', { text: 'Familie', attrs: { for: 'herbar-k-familie' } }), kFamilie]),
         el('div', {}, [el('label', { text: 'Gattung', attrs: { for: 'herbar-k-gattung' } }), kGattung]),
-        el('div', {}, [el('label', { text: 'Herbarium', attrs: { for: 'herbar-k-drin' } }), kDrin])
+        drinFeld
     ]);
     const alleHaken = el('input', { attrs: { id: 'herbar-k-alle', type: 'checkbox' }, on: { change: () => zeigeKarten() } });
     const faecherBox = el('div', { class: 'herbar-faecher' });
     const lernenKnopf = el('button', { class: 'knopf knopf-bereich', text: 'Lernen', attrs: { type: 'button' }, on: { click: () => starteRunde() } });
-    const kNeuKnopf = el('button', { class: 'knopf knopf-zweit', text: '+ Neue Pflanze', attrs: { type: 'button' }, on: { click: () => (istPflanzen() ? zeigeForm(null) : zeigeKartenForm(null, fachbereich)) } });
+    const kNeuKnopf = el('button', { class: 'knopf knopf-zweit', text: '+ Neue Pflanze', attrs: { type: 'button' }, on: { click: () => (reichJetzt() ? zeigeForm(null, reichJetzt().reich) : zeigeKartenForm(null, fachbereich)) } });
     const kListe = el('div', { class: 'herbar-liste' });
     const sendeStatus = el('p', { class: 'meldung herbar-sende', attrs: { role: 'status', 'aria-live': 'polite' } });
     const nochmalKnopf = el('button', { class: 'knopf knopf-zweit', text: 'Nochmal senden', attrs: { type: 'button', hidden: true }, on: { click: () => sendeAntworten(true) } });
+    const kartenTitel = el('h2', { class: 'besitz-ort', text: 'Fachbereiche', attrs: { tabindex: -1 } });
+    const bereicheListe = el('div', { class: 'herbar-liste' });
+    const uebersichtBox = el('div', {}, [kartenTitel, bereicheListe]);
+    const fachTitel = el('h2', { class: 'kartei-titel', attrs: { tabindex: -1 } });
     const wahlBox = el('div', {}, [
+        el('button', { class: 'knopf knopf-zweit kartei-zurueck', text: '← Alle Fachbereiche', attrs: { type: 'button' }, on: { click: () => waehleFachbereich(null) } }),
+        fachTitel,
         el('div', { class: 'formular besitz-suche' }, [
-            el('label', { text: 'Fachbereich', attrs: { for: 'herbar-fachbereich' } }), fachbereichWahl,
-            pflanzenFilter,
+            artenFilter,
             el('label', { class: 'besitz-schnell-haken herbar-haken', attrs: { for: 'herbar-k-alle' } }, [alleHaken, el('span', { text: 'Alle Karten lernen, auch die noch nicht dran sind' })])
         ]),
         faecherBox,
@@ -491,39 +509,58 @@ export function render(container, ctx) {
     ]);
     const lernBox = el('div', { class: 'herbar-lernen', attrs: { hidden: true } });
 
-    // Karten des gewählten Fachbereichs (bei Pflanzen mit Filter)
+    // Karten des gewählten Fachbereichs (bei Pflanzen und Tieren mit Filter)
     function kartenAuswahl() {
         if (!daten) return [];
-        if (!istPflanzen()) return daten.karten.filter((k) => k.kategorie === fachbereich);
+        if (!reichJetzt()) return daten.karten.filter((k) => k.kategorie === fachbereich);
         const gr = kGruppe.value, fa = kFamilie.value, ga = kGattung.value, drin = kDrin.value;
-        return pflanzen().filter((p) => (!gr || gruppenVon(p.gruppen).includes(gr))
+        return arten(reichJetzt().reich).filter((p) => (!gr || gruppenVon(p.gruppen).includes(gr))
             && (!fa || p.familie === fa)
             && (!ga || gattung(p) === ga)
             && (!drin || (drin === 'ja') === Boolean(p.im_herbar)));
     }
 
+    // Übersicht: je Fachbereich eine Zeile mit Zahl der Karten und wie viele heute dran sind
+    function zeigeUebersicht() {
+        leeren(bereicheListe);
+        if (!daten) return;
+        const zeilen = [
+            ...Object.entries(REICHE).map(([id, r]) => [id, r.titel, arten(r.reich)]),
+            ...kategorien().map((k) => [k, k, daten.karten.filter((x) => x.kategorie === k)])
+        ];
+        bereicheListe.append(el('ul', { class: 'einkauf-liste' }, zeilen.map(([id, titel, karten]) => {
+            const dran = karten.filter(istDran).length;
+            return el('li', { class: 'einkauf-zeile einkauf-lm' }, [
+                el('button', { class: 'einkauf-lm-wahl', attrs: { type: 'button' }, on: { click: () => waehleFachbereich(id) } }, [
+                    el('span', { class: 'einkauf-lm-name', text: titel }),
+                    el('span', { class: 'leise einkauf-klein', text: karten.length === 1 ? '1 Karte' : karten.length + ' Karten' })
+                ]),
+                el('span', { class: 'herbar-nr' + (dran ? '' : ' leise'), text: dran + ' dran' })
+            ]);
+        })), el('p', { class: 'leise', text: 'Ein neuer Fachbereich entsteht mit seiner ersten Karte: „+ Neue Karte“ und den Namen eintippen.' }));
+    }
+
     function zeigeKarten() {
-        // Gibt es den Fachbereich nicht mehr (zum Beispiel letzte Karte gelöscht), zurück zu Pflanzen
-        const kats = kategorien();
-        if (!istPflanzen() && daten && !kats.includes(fachbereich)) fachbereich = 'pflanzen';
-        leeren(fachbereichWahl);
-        fachbereichWahl.append(
-            el('option', { text: 'Pflanzen', attrs: { value: 'pflanzen' } }),
-            ...kats.map((k) => el('option', { text: k, attrs: { value: k } })),
-            el('option', { text: '+ Neuer Fachbereich …', attrs: { value: '__neu' } })
-        );
-        fachbereichWahl.value = fachbereich;
-        pflanzenFilter.hidden = !istPflanzen();
-        kNeuKnopf.textContent = istPflanzen() ? '+ Neue Pflanze' : '+ Neue Karte';
+        if (!karteiReiter) return;
+        // Gibt es den Fachbereich nicht mehr (zum Beispiel letzte Karte gelöscht), zurück zur Übersicht
+        if (fachbereich !== null && !reichJetzt() && daten && !kategorien().includes(fachbereich)) fachbereich = null;
+        const reich = reichJetzt();
+        fachTitel.textContent = reich ? reich.titel : (fachbereich || '');
+        artenFilter.hidden = !reich;
+        drinFeld.hidden = fachbereich !== '#flora';
+        kNeuKnopf.textContent = reich ? reich.neu : '+ Neue Karte';
         leeren(faecherBox);
         leeren(kListe);
         lernBox.hidden = !runde;
-        wahlBox.hidden = Boolean(runde);
+        uebersichtBox.hidden = Boolean(runde) || fachbereich !== null;
+        wahlBox.hidden = Boolean(runde) || fachbereich === null;
+        neuKnopf.hidden = Boolean(runde) || fachbereich !== null;
         neuLaden.hidden = Boolean(runde);
         if (runde) { zeigeKarte(); return; }
-        wahlBox.append(sendeStatus, nochmalKnopf);
+        (fachbereich === null ? uebersichtBox : wahlBox).append(sendeStatus, nochmalKnopf);
+        if (fachbereich === null) { zeigeUebersicht(); return; }
         if (!daten) return;
-        const alle = pflanzen();
+        const alle = reich ? arten(reich.reich) : [];
         fuelleFilter(kGruppe, 'Alle Gruppen', [...new Set(alle.flatMap((p) => gruppenVon(p.gruppen)))].sort(vergleiche));
         fuelleFilter(kFamilie, 'Alle Familien', [...new Set(alle.map((p) => p.familie).filter(Boolean))].sort(vergleiche));
         fuelleFilter(kGattung, 'Alle Gattungen', [...new Set(alle.map(gattung).filter(Boolean))].sort(vergleiche));
@@ -541,7 +578,7 @@ export function render(container, ctx) {
         const zahl = alleHaken.checked ? auswahl.length : auswahl.filter(istDran).length;
         lernenKnopf.textContent = 'Lernen (' + zahl + ')';
         lernenKnopf.disabled = !zahl;
-        if (!istPflanzen()) {
+        if (!reich) {
             kListe.append(el('ul', { class: 'einkauf-liste' }, auswahl.slice().sort((a, b) => vergleiche(a.vorne, b.vorne)).map((k) => el('li', { class: 'einkauf-zeile einkauf-lm' }, [
                 el('button', { class: 'einkauf-lm-wahl', attrs: { type: 'button' }, on: { click: () => zeigeKarteEintrag(k) } }, [
                     el('span', { class: 'einkauf-lm-name', text: k.vorne + ((k.bilder || []).length ? ' · 📷' : '') })
@@ -551,13 +588,13 @@ export function render(container, ctx) {
             return;
         }
         if (!auswahl.length) {
-            kListe.append(el('p', { class: 'leise', text: alle.length ? 'Keine Pflanze passt zum Filter.' : 'Noch keine Pflanzen. Tippe auf „+ Neue Pflanze“.' }));
+            kListe.append(el('p', { class: 'leise', text: alle.length ? reich.keine : reich.leer }));
             return;
         }
         kListe.append(el('ul', { class: 'einkauf-liste' }, auswahl.slice().sort((a, b) => vergleiche(a.name, b.name)).map((p) => el('li', { class: 'einkauf-zeile einkauf-lm' }, [
             el('button', { class: 'einkauf-lm-wahl', attrs: { type: 'button' }, on: { click: () => zeigePflanze(p) } }, [
                 el('span', { class: 'einkauf-lm-name', text: p.name }),
-                el('span', { class: 'leise einkauf-klein', text: herbarText(p) })
+                el('span', { class: 'leise einkauf-klein' + (istTier(p) ? ' herbar-latein' : ''), text: istTier(p) ? p.latein : herbarText(p) })
             ]),
             el('span', { class: 'herbar-nr leise', text: 'Fach ' + (p.fach || 1) + (istDran(p) ? ' · dran' : '') })
         ]))));
@@ -592,7 +629,7 @@ export function render(container, ctx) {
     // Karte anlegen oder ändern: Fachbereich, Vorderseite, Rückseite, Bilder
     function zeigeKartenForm(k, kat) {
         const status = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' } });
-        const bereich = auswahlFeld({ id: 'herbar-kf-bereich', maxlength: 40, placeholder: 'wählen oder neu eintippen, zum Beispiel Geographie' });
+        const bereich = auswahlFeld({ id: 'herbar-kf-bereich', maxlength: 40, placeholder: 'wählen oder neu eintippen' });
         bereich.feld.value = k ? k.kategorie : (kat || '');
         bereich.setzeEintraege(kategorien());
         const vorne = el('textarea', { attrs: { id: 'herbar-kf-vorne', maxlength: 300, rows: 2, placeholder: 'Frage oder Begriff' } });
@@ -609,6 +646,9 @@ export function render(container, ctx) {
             ev.preventDefault();
             const werte = { kategorie: bereich.feld.value.replace(/\s+/g, ' ').trim(), vorne: vorne.value.replace(/\s+/g, ' ').trim(), hinten: hinten.value };
             if (!werte.kategorie) { status.textContent = 'Bitte einen Fachbereich wählen oder eintippen.'; bereich.feld.focus(); return; }
+            // „Pflanzen“ und „Tiere“ gibt es schon fest, mit eigenem Formular. Eine zweite Kategorie mit dem Namen würde verwirren.
+            const fest = Object.values(REICHE).find((r) => r.titel.toLocaleLowerCase('de') === werte.kategorie.toLocaleLowerCase('de'));
+            if (fest && !(k && k.kategorie === werte.kategorie)) { status.textContent = 'Den Fachbereich „' + fest.titel + '“ gibt es schon. Öffne ihn in der Übersicht und tippe dort auf „' + fest.neu + '“.'; bereich.feld.focus(); return; }
             if (!werte.vorne) { status.textContent = 'Bitte die Vorderseite ausfüllen.'; vorne.focus(); return; }
             const warNeu = !k;
             const neu = await speichereMitBildern('karten', k, werte, bt, status, knoepfe, 'Karte', (x) => { k = x; });
@@ -648,11 +688,11 @@ export function render(container, ctx) {
         const auswahl = kartenAuswahl().filter((k) => alleHaken.checked || istDran(k));
         if (!auswahl.length) return;
         const gemischt = auswahl.map((k) => [k, Math.random()]).sort((a, b) => (a[0].fach || 1) - (b[0].fach || 1) || a[1] - b[1]).map(([k]) => k);
-        runde = { blatt: istPflanzen() ? 'arten' : 'karten', karten: gemischt, i: 0, umgedreht: false, gewusst: 0, nicht: 0 };
+        runde = { blatt: reichJetzt() ? 'arten' : 'karten', karten: gemischt, i: 0, umgedreht: false, gewusst: 0, nicht: 0 };
         zeigeKarten();
     }
 
-    // Eine Karte: vorne der deutsche Name, nach „Umdrehen“ alle Angaben. Die Marke „im Herbarium · Nr.“ steht auf beiden Seiten.
+    // Eine Karte: vorne der deutsche Name, nach „Umdrehen“ alle Angaben. Bei Pflanzen steht die Marke „im Herbarium · Nr.“ auf beiden Seiten.
     function zeigeKarte() {
         leeren(lernBox);
         const beenden = el('button', { class: 'knopf knopf-zweit', text: 'Beenden', attrs: { type: 'button' }, on: { click: () => { runde = null; zeigeKarten(); } } });
@@ -669,20 +709,20 @@ export function render(container, ctx) {
             return;
         }
         const p = runde.karten[runde.i];
-        const pflanze = runde.blatt === 'arten';
+        const ausArten = runde.blatt === 'arten';   // Pflanze oder Tier
         const karte = el('div', { class: 'herbar-karte', attrs: { 'aria-live': 'polite' } }, [
             el('p', { class: 'leise herbar-karte-fach', text: 'Karte ' + (runde.i + 1) + ' von ' + runde.karten.length + ' · Fach ' + (p.fach || 1) }),
-            el('p', { class: 'herbar-karte-vorne', text: pflanze ? p.name : p.vorne }),
-            pflanze ? el('p', { class: 'herbar-marke' + (p.im_herbar ? ' ist-drin' : ''), text: herbarText(p) }) : null
+            el('p', { class: 'herbar-karte-vorne', text: ausArten ? p.name : p.vorne }),
+            ausArten && !istTier(p) ? el('p', { class: 'herbar-marke' + (p.im_herbar ? ' ist-drin' : ''), text: herbarText(p) }) : null
         ]);
-        if (runde.umgedreht && !pflanze) {
+        if (runde.umgedreht && !ausArten) {
             karte.append(...[
                 bilderLeiste(p.bilder, p.vorne),
                 p.hinten ? el('p', { class: 'herbar-hinten', text: p.hinten })
                     : el('p', { class: 'leise', text: 'Noch nichts auf der Rückseite. Tippe in der Liste auf die Karte und dann auf „Bearbeiten“.' })
             ].flat().filter(Boolean));
         }
-        if (runde.umgedreht && pflanze) {
+        if (runde.umgedreht && ausArten) {
             const angaben = [
                 ['Lateinisch', p.latein], ['Familie', p.familie], ['Gattung', gattung(p)], ['Gruppen', gruppenVon(p.gruppen).join(', ')],
                 ['Eigenschaften', p.eigenschaften], ['Bestimmungs­merkmale', p.merkmale], ['Notiz', p.notiz],
@@ -699,7 +739,7 @@ export function render(container, ctx) {
                         gross.src = src;
                     }))) : null,
                 angaben.length ? el('dl', { class: 'besitz-angaben' }, angaben.flatMap(([n, w]) => [el('dt', { text: n }), el('dd', { text: w })]))
-                    : el('p', { class: 'leise', text: 'Noch keine Angaben auf der Rückseite. Tippe in der Liste auf die Pflanze und dann auf „Bearbeiten“.' })
+                    : el('p', { class: 'leise', text: 'Noch keine Angaben auf der Rückseite. Tippe in der Liste auf den Namen und dann auf „Bearbeiten“.' })
             ].filter(Boolean));
         }
         const knoepfe = runde.umgedreht
@@ -751,28 +791,14 @@ export function render(container, ctx) {
         if (!runde) zeigeKarten();
     }
 
-    // --- Unterreiter ---
-    const neuKnopf = el('button', { class: 'knopf knopf-bereich', text: '+ Neue Pflanze', attrs: { type: 'button' }, on: { click: () => zeigeForm(null) } });
-    const herbarTeil = el('div', { attrs: { id: 'herbar-teil-herbarium' } }, [suchBox, listeBox]);
-    const kartenTeil = el('div', { attrs: { id: 'herbar-teil-karten' } }, [wahlBox, lernBox]);
-    const teilKnoepfe = [['herbarium', 'Herbarium', herbarTeil], ['karten', 'Karten', kartenTeil]].map(([id, text, box]) => [
-        id,
-        el('button', { class: 'ansicht', text, attrs: { type: 'button', 'aria-controls': box.id }, on: { click: () => zeigeTeil(id) } }),
-        box
-    ]);
-    function zeigeTeil(id) {
-        teil = id;
-        teilKnoepfe.forEach(([k, knopf, box]) => {
-            knopf.setAttribute('aria-pressed', k === id ? 'true' : 'false');
-            box.hidden = k !== id;
-        });
-        neuKnopf.hidden = id !== 'herbarium';
-        neuLaden.hidden = id === 'karten' && Boolean(runde);
-    }
+    // Knopf oben rechts: im Herbarium eine Pflanze, in der Übersicht der Karteikarten eine Karte
+    const neuKnopf = karteiReiter
+        ? el('button', { class: 'knopf knopf-bereich', text: '+ Neue Karte', attrs: { type: 'button' }, on: { click: () => zeigeKartenForm(null, '') } })
+        : el('button', { class: 'knopf knopf-bereich', text: '+ Neue Pflanze', attrs: { type: 'button' }, on: { click: () => zeigeForm(null, 'flora') } });
 
     function zeigeAlles() {
-        zeigeListe();
-        if (!runde) zeigeKarten();
+        if (!karteiReiter) zeigeListe();
+        else if (!runde) zeigeKarten();
     }
 
     // --- Laden ---
@@ -797,21 +823,17 @@ export function render(container, ctx) {
     container.append(
         el('div', { class: 'besitz-kopf' }, [
             el('h1', { class: 'bereich-titel titel-mit-emoji' }, [
-                el('span', { class: 'titel-emoji', text: '🌿', attrs: { 'aria-hidden': 'true' } }),
+                el('span', { class: 'titel-emoji', text: karteiReiter ? '🗂️' : '🌿', attrs: { 'aria-hidden': 'true' } }),
                 el('span', { text: ctx.bereich.titel })
             ]),
             neuKnopf
         ]),
-        el('div', { class: 'ansichten', attrs: { 'data-unterreiter': true } }, teilKnoepfe.map(([, knopf]) => knopf)),
         ladeStatus,
-        herbarTeil,
-        kartenTeil,
+        ...(karteiReiter ? [uebersichtBox, wahlBox, lernBox] : [suchBox, listeBox]),
         neuLaden,
         dialog
     );
-    zeigeTeil(teil);
-    zeigeAlles();
-    if (runde) zeigeKarten();
+    if (karteiReiter) zeigeKarten(); else zeigeListe();
     laden();
     // Noch offene Antworten (zum Beispiel nach einem Wechsel des Reiters) weiter senden
     if (offeneAntworten.length) sendeAntworten(false);
