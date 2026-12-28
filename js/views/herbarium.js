@@ -1,6 +1,6 @@
 // Reiter Herbarium (Etappe 13) und Reiter Karteikarten (ab 1.13.68), docs/STAND.md 4 „Herbarium“ und „Karteikarten“. Eine Datei für beide,
 // weil sie dieselben Daten, Fenster und Formulare nutzen; welcher Reiter offen ist, steht in ctx.bereich.id.
-// Karteikarten: Übersicht der Fachbereiche (Pflanzen, Tiere und eigene), je Fachbereich lernen mit 5 Fächern.
+// Karteikarten: Übersicht der Fachbereiche (SRE, Flora, Fauna und eigene) mit Unterbereichen, gemischt lernen mit 5 Fächern.
 // Herbarium: Pflanzen suchen und filtern, ansehen, „Im Herbarium“ mit Nummer, Funddatum und Fundort anhaken, anlegen, ändern, löschen.
 // Daten aus dem Skript „leben“ (Sheet „Leben“, Blätter „arten“ und „karten“). Nur mit Passwort, nur im Arbeitsspeicher.
 
@@ -20,16 +20,28 @@ const MAX_BILDER = 5;
 const WARTEN_TAGE = { 1: 0, 2: 1, 3: 3, 4: 7, 5: 14 };
 // Dran: noch nie gelernt, Fach 1, oder die Wartezeit des Fachs ist um
 const istDran = (k) => !k.gelernt_am || (k.fach || 1) <= 1 || plusTage(k.gelernt_am, WARTEN_TAGE[k.fach] || 0) <= heute();
-// Gekonnt (1.13.69): ab Fach 4, also mindestens dreimal hintereinander gewusst. Abgerundet, damit 100 % erst bei allen Karten steht.
-const GEKONNT_AB = 4;
+// Gekonnt (1.13.69): ab 1.13.70 nur Fach 5, also mindestens viermal hintereinander gewusst (Wunsch der Person, 28.12.2026). Abgerundet, damit 100 % erst bei allen Karten steht.
+const GEKONNT_AB = 5;
 const gekonntProzent = (karten) => (karten.length ? Math.floor(karten.filter((k) => (k.fach || 1) >= GEKONNT_AB).length / karten.length * 100) : 0);
 // Gewählter Fachbereich und Lernstand der laufenden Runde. Bleiben, solange die Seite offen ist.
-// null = Übersicht aller Fachbereiche, '#flora' = Pflanzen, '#fauna' = Tiere, sonst eine Kategorie aus dem Blatt „karten“.
+// fachbereich: null = Übersicht, sonst „SRE“, „Flora“, „Fauna“ oder ein eigener. unterbereich: null = alle gemischt,
+// '#flora' = Pflanzenarten, '#fauna' = Tierarten, sonst eine Kategorie aus dem Blatt „karten“ (zum Beispiel „SRE: Baustile“).
 let fachbereich = null;
-// Die zwei festen Fachbereiche aus dem Blatt „arten“ (Spalte „reich“). „#“ davor, damit sie nie wie eine eigene Kategorie heißen.
+let unterbereich = null;
+// Diese drei stehen in der Übersicht oben, eigene danach von A bis Z.
+const REIHENFOLGE = ['SRE', 'Flora', 'Fauna'];
+// „SRE: Baustile“ → ['SRE', 'Baustile'], „Geographie“ → ['Geographie', '']
+const zerlege = (kategorie) => {
+    const [haupt, ...rest] = String(kategorie).split(':');
+    const unter = rest.join(':').trim();
+    return haupt.trim() ? [haupt.trim(), unter] : [String(kategorie), ''];
+};
+// Aus welchem Blatt eine Karte kommt (Pflanzen und Tiere haben kein Feld „vorne“)
+const blattVon = (k) => (k.vorne === undefined ? 'arten' : 'karten');
+// Die zwei festen Unterbereiche aus dem Blatt „arten“ (Spalte „reich“). „#“ davor, damit sie nie wie eine eigene Kategorie heißen.
 const REICHE = {
-    '#flora': { reich: 'flora', titel: 'Pflanzen', eins: 'Pflanze', neu: '+ Neue Pflanze', neuTitel: 'Neue Pflanze', leer: 'Noch keine Pflanzen. Tippe auf „+ Neue Pflanze“.', keine: 'Keine Pflanze passt zum Filter.' },
-    '#fauna': { reich: 'fauna', titel: 'Tiere', eins: 'Tier', neu: '+ Neues Tier', neuTitel: 'Neues Tier', leer: 'Noch keine Tiere. Tippe auf „+ Neues Tier“.', keine: 'Kein Tier passt zum Filter.' }
+    '#flora': { reich: 'flora', haupt: 'Flora', titel: 'Pflanzen', unter: 'Pflanzenarten', eins: 'Pflanze', neu: '+ Neue Pflanze', neuTitel: 'Neue Pflanze', leer: 'Noch keine Pflanzen. Tippe auf „+ Neue Pflanze“.', keine: 'Keine Pflanze passt zum Filter.' },
+    '#fauna': { reich: 'fauna', haupt: 'Fauna', titel: 'Tiere', unter: 'Tierarten', eins: 'Tier', neu: '+ Neues Tier', neuTitel: 'Neues Tier', leer: 'Noch keine Tiere. Tippe auf „+ Neues Tier“.', keine: 'Kein Tier passt zum Filter.' }
 };
 let runde = null;   // { karten: [...], i, umgedreht, gewusst, nicht }
 // Antworten, die das Skript noch nicht bestätigt hat: { blatt, id, gewusst }
@@ -467,9 +479,10 @@ export function render(container, ctx) {
     }
 
     // --- Reiter Karteikarten: Übersicht der Fachbereiche, darin Fächer sehen und lernen (13.3, eigener Reiter ab 1.13.68) ---
-    // Fachbereiche: Pflanzen, Tiere und jede Kategorie aus dem Blatt „karten“ (13.4). Ein neuer entsteht mit seiner ersten Karte.
-    function waehleFachbereich(id) {
+    // Eine Kategorie im Blatt „karten“ heißt „Fachbereich: Unterbereich“ (ab 1.13.70). Ein neuer Bereich entsteht mit seiner ersten Karte.
+    function waehleFachbereich(id, unter = null) {
         fachbereich = id;
+        unterbereich = unter;
         [kGruppe, kFamilie, kGattung, kDrin].forEach((f) => { f.value = ''; });
         alleHaken.checked = false;
         zeigeKarten();
@@ -477,7 +490,24 @@ export function render(container, ctx) {
         (id === null ? kartenTitel : fachTitel).focus({ preventScroll: true });
     }
     const kategorien = () => (daten ? [...new Set(daten.karten.map((k) => k.kategorie).filter(Boolean))].sort(vergleiche) : []);
-    const reichJetzt = () => REICHE[fachbereich] || null;   // Pflanzen oder Tiere, sonst null
+    // Alle Fachbereiche: [{ titel, unter: [{ id, titel, karten }] }]. Groß und klein geschrieben ist derselbe Fachbereich.
+    function fachbereiche() {
+        const alle = new Map();
+        const rein = (haupt, u) => {
+            const schluessel = haupt.toLocaleLowerCase('de');
+            if (!alle.has(schluessel)) alle.set(schluessel, { titel: haupt, unter: [] });
+            alle.get(schluessel).unter.push(u);
+        };
+        Object.entries(REICHE).forEach(([id, r]) => rein(r.haupt, { id, titel: r.unter, karten: arten(r.reich) }));
+        kategorien().forEach((k) => {
+            const [haupt, unter] = zerlege(k);
+            rein(haupt, { id: k, titel: unter, karten: daten.karten.filter((x) => x.kategorie === k) });
+        });
+        const platz = (f) => { const i = REIHENFOLGE.indexOf(f.titel); return i < 0 ? REIHENFOLGE.length : i; };
+        return [...alle.values()].sort((x, y) => platz(x) - platz(y) || vergleiche(x.titel, y.titel));
+    }
+    const fachJetzt = () => fachbereiche().find((f) => f.titel === fachbereich) || null;
+    const reichJetzt = () => REICHE[unterbereich] || null;   // Pflanzenarten oder Tierarten, sonst null
     const kGruppe = el('select', { attrs: { id: 'herbar-k-gruppe' }, on: { change: () => zeigeKarten() } });
     const kFamilie = el('select', { attrs: { id: 'herbar-k-familie' }, on: { change: () => zeigeKarten() } });
     const kGattung = el('select', { attrs: { id: 'herbar-k-gattung' }, on: { change: () => zeigeKarten() } });
@@ -496,7 +526,7 @@ export function render(container, ctx) {
     const alleHaken = el('input', { attrs: { id: 'herbar-k-alle', type: 'checkbox' }, on: { change: () => zeigeKarten() } });
     const faecherBox = el('div', { class: 'herbar-faecher' });
     const lernenKnopf = el('button', { class: 'knopf knopf-bereich', text: 'Lernen', attrs: { type: 'button' }, on: { click: () => starteRunde() } });
-    const kNeuKnopf = el('button', { class: 'knopf knopf-zweit', text: '+ Neue Pflanze', attrs: { type: 'button' }, on: { click: () => (reichJetzt() ? zeigeForm(null, reichJetzt().reich) : zeigeKartenForm(null, fachbereich)) } });
+    const kNeuKnopf = el('button', { class: 'knopf knopf-zweit', text: '+ Neue Pflanze', attrs: { type: 'button' }, on: { click: () => (reichJetzt() ? zeigeForm(null, reichJetzt().reich) : zeigeKartenForm(null, unterbereich || fachbereich + ': ')) } });
     const kListe = el('div', { class: 'herbar-liste' });
     const sendeStatus = el('p', { class: 'meldung herbar-sende', attrs: { role: 'status', 'aria-live': 'polite' } });
     const nochmalKnopf = el('button', { class: 'knopf knopf-zweit', text: 'Nochmal senden', attrs: { type: 'button', hidden: true }, on: { click: () => sendeAntworten(true) } });
@@ -504,9 +534,11 @@ export function render(container, ctx) {
     const bereicheListe = el('div', { class: 'herbar-liste' });
     const uebersichtBox = el('div', {}, [kartenTitel, bereicheListe]);
     const fachTitel = el('h2', { class: 'kartei-titel', attrs: { tabindex: -1 } });
+    const zurueckKnopf = el('button', { class: 'knopf knopf-zweit kartei-zurueck', attrs: { type: 'button' }, on: { click: () => zurueck() } });
+    const listenTitel = el('h2', { class: 'besitz-ort herbar-k-titel' });
     const standBox = el('div', { class: 'kartei-stand' });
     const wahlBox = el('div', {}, [
-        el('button', { class: 'knopf knopf-zweit kartei-zurueck', text: '← Alle Fachbereiche', attrs: { type: 'button' }, on: { click: () => waehleFachbereich(null) } }),
+        zurueckKnopf,
         fachTitel,
         standBox,
         el('div', { class: 'formular besitz-suche' }, [
@@ -515,16 +547,24 @@ export function render(container, ctx) {
         ]),
         faecherBox,
         el('div', { class: 'besitz-form-knoepfe' }, [lernenKnopf]),
-        el('h2', { class: 'besitz-ort herbar-k-titel', text: 'Karten in diesem Fachbereich' }),
+        listenTitel,
         el('div', { class: 'besitz-form-knoepfe herbar-k-neu' }, [kNeuKnopf]),
         kListe
     ]);
     const lernBox = el('div', { class: 'herbar-lernen', attrs: { hidden: true } });
 
-    // Karten des gewählten Fachbereichs (bei Pflanzen und Tieren mit Filter)
+    // Ein eigener Fachbereich ohne Unterbereiche zeigt gleich seine Karten, darum geht es von dort direkt zur Übersicht
+    const ohneUnter = (f) => f.unter.length === 1 && !f.unter[0].titel;
+    function zurueck() {
+        const f = fachJetzt();
+        waehleFachbereich(unterbereich !== null && f && !ohneUnter(f) ? fachbereich : null);
+    }
+
+    // Karten des gewählten Fachbereichs (alle Unterbereiche) oder Unterbereichs (bei Pflanzen- und Tierarten mit Filter)
     function kartenAuswahl() {
         if (!daten) return [];
-        if (!reichJetzt()) return daten.karten.filter((k) => k.kategorie === fachbereich);
+        if (unterbereich === null) { const f = fachJetzt(); return f ? f.unter.flatMap((u) => u.karten) : []; }
+        if (!reichJetzt()) return daten.karten.filter((k) => k.kategorie === unterbereich);
         const gr = kGruppe.value, fa = kFamilie.value, ga = kGattung.value, drin = kDrin.value;
         return arten(reichJetzt().reich).filter((p) => (!gr || gruppenVon(p.gruppen).includes(gr))
             && (!fa || p.familie === fa)
@@ -533,34 +573,44 @@ export function render(container, ctx) {
     }
 
     // Übersicht: je Fachbereich eine Zeile mit Zahl der Karten und wie viele heute dran sind
+    // Eine Zeile mit Zahl der Karten, Balken und „n dran“: für Fachbereiche und Unterbereiche
+    function standZeile(titel, karten, beiTipp) {
+        const dran = karten.filter(istDran).length;
+        return el('li', { class: 'einkauf-zeile einkauf-lm' }, [
+            el('button', { class: 'einkauf-lm-wahl', attrs: { type: 'button' }, on: { click: beiTipp } }, [
+                el('span', { class: 'einkauf-lm-name', text: titel }),
+                el('span', { class: 'leise einkauf-klein', text: (karten.length === 1 ? '1 Karte' : karten.length + ' Karten') + (karten.length ? ' · ' + gekonntProzent(karten) + ' % gekonnt' : '') }),
+                karten.length ? gekonntBalken(karten) : null
+            ].filter(Boolean)),
+            el('span', { class: 'herbar-nr' + (dran ? '' : ' leise'), text: dran + ' dran' })
+        ]);
+    }
+
     function zeigeUebersicht() {
         leeren(bereicheListe);
         if (!daten) return;
-        const zeilen = [
-            ...Object.entries(REICHE).map(([id, r]) => [id, r.titel, arten(r.reich)]),
-            ...kategorien().map((k) => [k, k, daten.karten.filter((x) => x.kategorie === k)])
-        ];
-        bereicheListe.append(el('ul', { class: 'einkauf-liste' }, zeilen.map(([id, titel, karten]) => {
-            const dran = karten.filter(istDran).length;
-            return el('li', { class: 'einkauf-zeile einkauf-lm' }, [
-                el('button', { class: 'einkauf-lm-wahl', attrs: { type: 'button' }, on: { click: () => waehleFachbereich(id) } }, [
-                    el('span', { class: 'einkauf-lm-name', text: titel }),
-                    el('span', { class: 'leise einkauf-klein', text: (karten.length === 1 ? '1 Karte' : karten.length + ' Karten') + (karten.length ? ' · ' + gekonntProzent(karten) + ' % gekonnt' : '') }),
-                    karten.length ? gekonntBalken(karten) : null
-                ].filter(Boolean)),
-                el('span', { class: 'herbar-nr' + (dran ? '' : ' leise'), text: dran + ' dran' })
-            ]);
-        })), el('p', { class: 'leise', text: 'Ein neuer Fachbereich entsteht mit seiner ersten Karte: „+ Neue Karte“ und den Namen eintippen.' }));
+        bereicheListe.append(
+            el('ul', { class: 'einkauf-liste' }, fachbereiche().map((f) => standZeile(f.titel, f.unter.flatMap((u) => u.karten), () => waehleFachbereich(f.titel)))),
+            el('p', { class: 'leise', text: 'Neuer Unterbereich: „+ Neue Karte“ und den Namen mit Doppelpunkt eintippen, zum Beispiel „SRE: Verkehr“.' })
+        );
     }
 
     function zeigeKarten() {
         if (!karteiReiter) return;
-        // Gibt es den Fachbereich nicht mehr (zum Beispiel letzte Karte gelöscht), zurück zur Übersicht
-        if (fachbereich !== null && !reichJetzt() && daten && !kategorien().includes(fachbereich)) fachbereich = null;
+        // Gibt es den Bereich nicht mehr (zum Beispiel letzte Karte gelöscht), eine Ebene zurück
+        if (fachbereich !== null && daten) {
+            const f = fachJetzt();
+            if (!f) fachbereich = null;
+            if (!f || !f.unter.some((u) => u.id === unterbereich)) unterbereich = f && ohneUnter(f) ? f.unter[0].id : null;
+        }
+        const gemischt = unterbereich === null;
         const reich = reichJetzt();
-        fachTitel.textContent = reich ? reich.titel : (fachbereich || '');
+        const [, unterTitel] = zerlege(unterbereich || '');
+        fachTitel.textContent = gemischt ? (fachbereich || '') : reich ? reich.haupt + ': ' + reich.unter : fachbereich + (unterTitel ? ': ' + unterTitel : '');
+        zurueckKnopf.textContent = !gemischt && fachJetzt() && !ohneUnter(fachJetzt()) ? '← ' + fachbereich : '← Alle Fachbereiche';
+        listenTitel.textContent = gemischt ? 'Unterbereiche' : 'Karten in diesem Bereich';
         artenFilter.hidden = !reich;
-        drinFeld.hidden = fachbereich !== '#flora';
+        drinFeld.hidden = unterbereich !== '#flora';
         kNeuKnopf.textContent = reich ? reich.neu : '+ Neue Karte';
         leeren(faecherBox);
         leeren(standBox);
@@ -578,10 +628,10 @@ export function render(container, ctx) {
         fuelleFilter(kGruppe, 'Alle Gruppen', [...new Set(alle.flatMap((p) => gruppenVon(p.gruppen)))].sort(vergleiche));
         fuelleFilter(kFamilie, 'Alle Familien', [...new Set(alle.map((p) => p.familie).filter(Boolean))].sort(vergleiche));
         fuelleFilter(kGattung, 'Alle Gattungen', [...new Set(alle.map(gattung).filter(Boolean))].sort(vergleiche));
-        // Stand des ganzen Fachbereichs, unabhängig vom Filter
-        const ganz = reich ? alle : daten.karten.filter((k) => k.kategorie === fachbereich);
-        if (ganz.length) standBox.append(gekonntBalken(ganz), el('p', { class: 'leise einkauf-klein', text: gekonntProzent(ganz) + ' % gekonnt (ab Fach ' + GEKONNT_AB + ')' }));
         const auswahl = kartenAuswahl();
+        // Stand des ganzen Bereichs, unabhängig vom Filter
+        const ganz = reich ? alle : auswahl;
+        if (ganz.length) standBox.append(gekonntBalken(ganz), el('p', { class: 'leise einkauf-klein', text: gekonntProzent(ganz) + ' % gekonnt (Fach ' + GEKONNT_AB + ')' }));
         // Fünf Fächer: wie viele Karten darin liegen und wie viele davon heute dran sind
         for (let f = 1; f <= 5; f++) {
             const im = auswahl.filter((k) => (k.fach || 1) === f);
@@ -593,8 +643,12 @@ export function render(container, ctx) {
             ]));
         }
         const zahl = alleHaken.checked ? auswahl.length : auswahl.filter(istDran).length;
-        lernenKnopf.textContent = 'Lernen (' + zahl + ')';
+        lernenKnopf.textContent = (gemischt ? 'Gemischt lernen (' : 'Lernen (') + zahl + ')';
         lernenKnopf.disabled = !zahl;
+        if (gemischt) {
+            kListe.append(el('ul', { class: 'einkauf-liste' }, fachJetzt().unter.map((u) => standZeile(u.titel || 'Allgemein', u.karten, () => waehleFachbereich(fachbereich, u.id)))));
+            return;
+        }
         if (!reich) {
             kListe.append(el('ul', { class: 'einkauf-liste' }, auswahl.slice().sort((a, b) => vergleiche(a.vorne, b.vorne)).map((k) => el('li', { class: 'einkauf-zeile einkauf-lm' }, [
                 el('button', { class: 'einkauf-lm-wahl', attrs: { type: 'button' }, on: { click: () => zeigeKarteEintrag(k) } }, [
@@ -646,7 +700,7 @@ export function render(container, ctx) {
     // Karte anlegen oder ändern: Fachbereich, Vorderseite, Rückseite, Bilder
     function zeigeKartenForm(k, kat) {
         const status = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' } });
-        const bereich = auswahlFeld({ id: 'herbar-kf-bereich', maxlength: 40, placeholder: 'wählen oder neu eintippen' });
+        const bereich = auswahlFeld({ id: 'herbar-kf-bereich', maxlength: 40, placeholder: 'zum Beispiel SRE: Baustile' });
         bereich.feld.value = k ? k.kategorie : (kat || '');
         bereich.setzeEintraege(kategorien());
         const vorne = el('textarea', { attrs: { id: 'herbar-kf-vorne', maxlength: 300, rows: 2, placeholder: 'Frage oder Begriff' } });
@@ -661,16 +715,18 @@ export function render(container, ctx) {
 
         async function absenden(ev) {
             ev.preventDefault();
-            const werte = { kategorie: bereich.feld.value.replace(/\s+/g, ' ').trim(), vorne: vorne.value.replace(/\s+/g, ' ').trim(), hinten: hinten.value };
+            const werte = { kategorie: bereich.feld.value.replace(/\s+/g, ' ').trim().replace(/\s*:$/, ''), vorne: vorne.value.replace(/\s+/g, ' ').trim(), hinten: hinten.value };
             if (!werte.kategorie) { status.textContent = 'Bitte einen Fachbereich wählen oder eintippen.'; bereich.feld.focus(); return; }
             // „Pflanzen“ und „Tiere“ gibt es schon fest, mit eigenem Formular. Eine zweite Kategorie mit dem Namen würde verwirren.
             const fest = Object.values(REICHE).find((r) => r.titel.toLocaleLowerCase('de') === werte.kategorie.toLocaleLowerCase('de'));
-            if (fest && !(k && k.kategorie === werte.kategorie)) { status.textContent = 'Den Fachbereich „' + fest.titel + '“ gibt es schon. Öffne ihn in der Übersicht und tippe dort auf „' + fest.neu + '“.'; bereich.feld.focus(); return; }
+            if (fest && !(k && k.kategorie === werte.kategorie)) { status.textContent = fest.titel + ' gibt es schon. Öffne „' + fest.haupt + '“, dann „' + fest.unter + '“, und tippe dort auf „' + fest.neu + '“.'; bereich.feld.focus(); return; }
             if (!werte.vorne) { status.textContent = 'Bitte die Vorderseite ausfüllen.'; vorne.focus(); return; }
             const warNeu = !k;
             const neu = await speichereMitBildern('karten', k, werte, bt, status, knoepfe, 'Karte', (x) => { k = x; });
             if (!neu) return;
-            fachbereich = neu.kategorie;
+            const ziel = fachbereiche().find((f) => f.unter.some((u) => u.id === neu.kategorie));
+            fachbereich = ziel ? ziel.titel : null;
+            unterbereich = ziel ? neu.kategorie : null;
             zeigeGespeichert(warNeu ? 'Gespeichert' : 'Geändert', neu.vorne);
             zeigeAlles();
             zeigeKarteEintrag(neu);
@@ -690,6 +746,7 @@ export function render(container, ctx) {
         oeffneDialog(k ? 'Karte ändern' : 'Neue Karte', [
             el('form', { class: 'formular', attrs: { novalidate: true }, on: { submit: absenden, input: () => { if (!sendet) status.textContent = ''; } } }, [
                 el('label', { text: 'Fachbereich', attrs: { for: 'herbar-kf-bereich' } }), bereich.box,
+                el('p', { class: 'leise besitz-hinweis', text: 'Unterbereich mit Doppelpunkt, zum Beispiel „SRE: Baustile“.' }),
                 el('label', { text: 'Vorderseite', attrs: { for: 'herbar-kf-vorne' } }), vorne,
                 el('label', { text: 'Rückseite', attrs: { for: 'herbar-kf-hinten' } }), hinten,
                 ...bt.elemente,
@@ -705,7 +762,7 @@ export function render(container, ctx) {
         const auswahl = kartenAuswahl().filter((k) => alleHaken.checked || istDran(k));
         if (!auswahl.length) return;
         const gemischt = auswahl.map((k) => [k, Math.random()]).sort((a, b) => (a[0].fach || 1) - (b[0].fach || 1) || a[1] - b[1]).map(([k]) => k);
-        runde = { blatt: reichJetzt() ? 'arten' : 'karten', karten: gemischt, i: 0, umgedreht: false, gewusst: 0, nicht: 0 };
+        runde = { karten: gemischt, i: 0, umgedreht: false, gewusst: 0, nicht: 0 };
         zeigeKarten();
     }
 
@@ -726,9 +783,9 @@ export function render(container, ctx) {
             return;
         }
         const p = runde.karten[runde.i];
-        const ausArten = runde.blatt === 'arten';   // Pflanze oder Tier
+        const ausArten = blattVon(p) === 'arten';   // Pflanze oder Tier
         const karte = el('div', { class: 'herbar-karte', attrs: { 'aria-live': 'polite' } }, [
-            el('p', { class: 'leise herbar-karte-fach', text: 'Karte ' + (runde.i + 1) + ' von ' + runde.karten.length + ' · Fach ' + (p.fach || 1) }),
+            el('p', { class: 'leise herbar-karte-fach', text: 'Karte ' + (runde.i + 1) + ' von ' + runde.karten.length + ' · Fach ' + (p.fach || 1) + (unterbereich === null ? ' · ' + (ausArten ? REICHE['#' + p.reich].unter : zerlege(p.kategorie)[1] || 'Allgemein') : '') }),
             el('p', { class: 'herbar-karte-vorne', text: ausArten ? p.name : p.vorne }),
             ausArten && !istTier(p) ? el('p', { class: 'herbar-marke' + (p.im_herbar ? ' ist-drin' : ''), text: herbarText(p) }) : null
         ]);
@@ -772,7 +829,7 @@ export function render(container, ctx) {
     // Antwort merken, gleich weiter zur nächsten Karte. Gesendet wird im Hintergrund.
     function antworte(p, gewusst) {
         if (gewusst) runde.gewusst++; else runde.nicht++;
-        offeneAntworten.push({ blatt: runde.blatt, id: p.id, gewusst });
+        offeneAntworten.push({ blatt: blattVon(p), id: p.id, gewusst });
         runde.i++;
         runde.umgedreht = false;
         zeigeKarte();
