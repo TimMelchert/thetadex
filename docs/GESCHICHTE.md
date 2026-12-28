@@ -475,3 +475,4 @@ Prüfung gegen die Grundsätze (1.2):
 - **1.13.67** Tracking (Wunsch der Person, 28.12.2026): In der Karte des Tages steht bei Werten ohne Farbe ein Strich statt eines leeren Kreises.
 - **1.13.68** Karteikarten (Wunsch der Person, 28.12.2026): Aus dem Unterreiter „Karten“ im Herbarium ist ein eigener Reiter geworden, mit Übersicht der Fachbereiche und wie viele Karten heute dran sind. Neu ist der Fachbereich Tiere. Karten und Lernstand bleiben, das Skript ändert sich nicht.
 - **1.13.69** Karteikarten (Wunsch der Person, 28.12.2026): Je Fachbereich zeigt ein Balken, wie viel Prozent der Karten gekonnt sind. Als gekonnt zählt eine Karte ab Fach 4.
+- **1.13.70** Karteikarten (Wunsch der Person, 28.12.2026): Die Übersicht zeigt SRE, Flora und Fauna, die Themen stehen als Unterbereiche darunter. „Gemischt lernen“ mischt alle Unterbereiche. Als gekonnt zählt eine Karte erst in Fach 5.
