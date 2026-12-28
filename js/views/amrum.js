@@ -11,12 +11,12 @@ import { api } from '../api.js';
 import { zeigeGespeichert } from '../ui/overlay.js';
 
 const ARTEN = [
-    { id: 'strand', titel: 'Strand' },
-    { id: 'watt', titel: 'Watt' },
-    { id: 'duene', titel: 'Dünen' },
-    { id: 'wald', titel: 'Wald' },
-    { id: 'ort', titel: 'Ort' },
-    { id: 'wiese', titel: 'Wiesen und Felder' }
+    { id: 'strand', titel: 'Strand', wo: 'am Strand' },
+    { id: 'watt', titel: 'Watt', wo: 'im Watt' },
+    { id: 'duene', titel: 'Dünen', wo: 'in den Dünen' },
+    { id: 'wald', titel: 'Wald', wo: 'im Wald' },
+    { id: 'ort', titel: 'Ort', wo: 'im Ort' },
+    { id: 'wiese', titel: 'Wiesen und Felder', wo: 'auf Wiesen und Feldern' }
 ];
 // Reihenfolge beim Zeichnen, Farben in css/base.css (--amrum-…)
 const FLAECHEN = ['watt', 'insel', 'feld', 'duene', 'strand', 'wald', 'ort', 'wasser'];
@@ -234,6 +234,33 @@ function urlaubeAus(gaenge) {
     return liste.reverse();
 }
 
+// Die Ersten einer Rangliste [[Name, Anzahl], …] als Text: „A“ (3-mal), bei Gleichstand höchstens drei Namen
+function spitze(rang) {
+    const n = rang[0][1];
+    const gleich = rang.filter((r) => r[1] === n).map((r) => '„' + r[0] + '“');
+    if (gleich.length === 1) return gleich[0] + ' (' + n + '-mal)';
+    const namen = gleich.length > 3 ? [...gleich.slice(0, 3), zahl(gleich.length - 3, 'weiterer', 'weitere')] : gleich;
+    return namen.slice(0, -1).join(', ') + ' und ' + namen.at(-1) + ' (je ' + n + '-mal)';
+}
+
+// Fazit in Sätzen. summen = Untergründe mit Metern, wege und abschnitte = Ranglisten [[Name, Anzahl], …]
+function fazit(liste, summen, wege, abschnitte) {
+    const gesamt = summen.reduce((s, a) => s + a.m, 0);
+    const teil = (a) => a.wo + ' (' + Math.round(a.m / gesamt * 100) + ' %)';
+    const saetze = [(liste.length === 1 ? 'Du bist ' : 'Du warst ' + liste.length + '-mal spazieren und bist ') + km(gesamt) + ' gelaufen, am meisten '
+        + teil(summen[0]) + (summen[1] ? ', danach ' + teil(summen[1]) : '') + '.'];
+    if (liste.length > 1) {
+        if (wege.length) saetze.push(wege[0][1] > 1 ? 'Am häufigsten gegangen: ' + spitze(wege) + '.' : 'Keinen Weg mit Namen bist du zweimal gegangen.');
+        const lang = liste.reduce((a, g) => (strecke(g) > strecke(a) ? g : a));
+        saetze.push('Dein längster Spaziergang: ' + km(strecke(lang)) + (lang.start ? ' am ' + tagText(lang.start) : '') + '.');
+    }
+    const strand = abschnitte.filter(([n]) => n.startsWith('Strand'));
+    if (!strand.length) saetze.push('Am Strand warst du ' + (liste.length > 1 ? 'noch ' : '') + 'nicht.');
+    else if (strand[0][1] > 1) saetze.push('Am Strand am häufigsten: ' + spitze(strand) + '.');
+    else saetze.push('Am Strand warst du in ' + zahl(strand.length, 'Abschnitt', 'Abschnitten') + '.');
+    return saetze;
+}
+
 export function amrumTeil() {
     let gaenge = lesen('amrum', []);
     let filter = 'alle';   // alle, u… (ein Urlaub) oder g… (ein Spaziergang)
@@ -245,15 +272,16 @@ export function amrumTeil() {
     const sicht = { x: 0, y: 0, z: 0 }; // Mitte in Metern, Pixel je Meter
 
     const leinwand = el('canvas', { attrs: { tabindex: '0', role: 'img', 'aria-label': 'Karte von Amrum. Verschieben mit den Pfeiltasten, Zoomen mit Plus und Minus.' } });
-    const status = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' }, text: 'Lädt Karte …' });
+    const status = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' } });
+    const ladeText = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' }, text: 'Lädt Karte …' });
     const auskunft = el('p', { class: 'amrum-auskunft', attrs: { role: 'status', 'aria-live': 'polite' } });
     const zusammen = el('div');
     const driveText = el('p', { class: 'leise amrum-drive', attrs: { role: 'status', 'aria-live': 'polite' } });
     const driveKnopf = el('button', { class: 'knopf knopf-zweit', text: 'Mit Drive abgleichen', attrs: { type: 'button' }, on: { click: () => abgleichen() } });
-    const wahl = el('select', { attrs: { 'aria-label': 'Zeitraum' }, on: { change: () => { filter = wahl.value; rechnen(); } } });
+    const wahl = el('select', { class: 'amrum-wahl', attrs: { 'aria-label': 'Zeitraum' }, on: { change: () => { filter = wahl.value; rechnen(); } } });
     const spurenHaken = el('input', { attrs: { type: 'checkbox' }, on: { change: () => { spuren = spurenHaken.checked; zeichnen(); } } });
     const datei = el('input', { attrs: { type: 'file', multiple: true, hidden: true }, on: { change: () => dateienLaden() } });
-    const ladeKnopf = el('button', { class: 'knopf knopf-bereich', text: '+ Spaziergang laden (GPX)', attrs: { type: 'button', disabled: true }, on: { click: () => datei.click() } });
+    const ladeKnopf = el('button', { class: 'knopf knopf-zweit', text: 'GPX-Datei laden', attrs: { type: 'button', disabled: true }, on: { click: () => datei.click() } });
 
     // --- Zeichnen ---
     const kleinsterZoom = () => Math.min(leinwand.clientWidth / karte.breite, leinwand.clientHeight / karte.hoehe);
@@ -297,12 +325,6 @@ export function amrumTeil() {
         c.strokeStyle = farbe('rand');
         c.lineWidth = px * 0.6;
         if (z > 0.15) karte.abschnitte.forEach((a) => c.stroke(a.pfad));
-
-        c.strokeStyle = farbe('schutz');
-        c.lineWidth = px * 1.5;
-        c.setLineDash([px * 6, px * 4]);
-        c.stroke(karte.flaechen.schutz);
-        c.setLineDash([]);
 
         // Wege: erst ein dunkler Rand, dann die helle Straße; Pfade nur als braune Linie
         for (let k = WEGE.length - 1; k >= 0; k--) {
@@ -493,6 +515,7 @@ export function amrumTeil() {
             ...(einzeln ? [el('option', { text: 'Nur ' + wann(einzeln) + (einzeln.start ? ', ' + uhrText(einzeln.start) : ''), attrs: { value: einzeln.id } })] : [])
         );
         wahl.value = filter;
+        wahl.hidden = urlaube.length < 2 && !einzeln; // bei nur einem Urlaub gibt es nichts zu wählen
         zaehler = { wege: new Map(), abschnitte: new Map() };
         const dazu = (karteVon, schluessel, g) => { if (!karteVon.has(schluessel)) karteVon.set(schluessel, []); karteVon.get(schluessel).push(g); };
         [...sichtbare()].sort((a, b) => (b.start || 0) - (a.start || 0)).forEach((g) => {
@@ -509,7 +532,7 @@ export function amrumTeil() {
         leeren(zusammen);
         const liste = sichtbare();
         if (!liste.length) {
-            zusammen.append(el('p', { class: 'leise', text: 'Noch keine Spaziergänge. Zeichne mit einer Wander-App auf, exportiere die Aufzeichnung als GPX und lade sie hier.' }));
+            zusammen.append(el('p', { class: 'leise', text: 'Noch keine Spaziergänge. Zeichne mit der App „Amrum Spuren“ auf. Mit eingeschaltetem Hochladen erscheinen sie hier von selbst, sonst lade unten die GPX-Datei.' }));
             return;
         }
         const summen = ARTEN.map((a) => ({ ...a, m: liste.reduce((s, g) => s + (g.ergebnis.arten[a.id] || 0), 0) })).filter((a) => a.m).sort((a, b) => b.m - a.m);
@@ -518,18 +541,19 @@ export function amrumTeil() {
         const besucht = straende.filter((a) => zaehler.abschnitte.has(a.name)).length;
         const wegeKm = [...zaehler.wege.keys()].reduce((s, i) => s + karte.wege[i].laenge, 0);
         const alleKm = karte.wege.filter((w) => w.zaehlt).reduce((s, w) => s + w.laenge, 0);
-        const oft = [...zaehler.abschnitte].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'de', { numeric: true })).slice(0, 8);
+        const oft = [...zaehler.abschnitte].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'de', { numeric: true })).map(([n, g]) => [n, g.length]);
         // Straßen und Wege mit Namen: je Name zählt ein Spaziergang einmal, auch über mehrere Stücke
         const namen = new Map();
         zaehler.wege.forEach((g, i) => {
             const n = karte.wege[i].name;
             if (n) namen.set(n, new Set([...(namen.get(n) || []), ...g]));
         });
-        const wegeOft = [...namen].sort((a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0], 'de')).slice(0, 8);
+        const wegeOft = [...namen].sort((a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0], 'de')).map(([n, g]) => [n, g.size]);
         const rang = (eintraege) => el('ol', { class: 'amrum-rang' }, eintraege.map(([n, k]) => el('li', {}, [el('span', { text: n }), el('strong', { text: k + '-mal' })])));
 
         zusammen.append(
             el('h2', { text: zahl(liste.length, 'Spaziergang', 'Spaziergänge') + ', ' + km(gesamt) }),
+            el('p', { class: 'amrum-fazit', text: fazit(liste, summen, wegeOft, oft).join(' ') }),
             el('p', { class: 'leise', text: besucht + ' von ' + straende.length + ' Strandabschnitten und ' + km(wegeKm) + ' von ' + km(alleKm) + ' Wegen gelaufen' }),
             el('ul', { class: 'amrum-arten' }, summen.map((a) => {
                 const balken = el('span', { class: 'amrum-balken', attrs: { 'data-art': a.id } });
@@ -537,8 +561,8 @@ export function amrumTeil() {
                 return el('li', {}, [el('span', { text: a.titel }), el('strong', { text: km(a.m) + ' · ' + Math.round(a.m / gesamt * 100) + ' %' }), balken]);
             }))
         );
-        if (oft.length) zusammen.append(el('h3', { text: 'Am häufigsten an Strand und Watt' }), rang(oft.map(([n, g]) => [n, g.length])));
-        if (wegeOft.length) zusammen.append(el('h3', { text: 'Häufigste Straßen und Wege' }), rang(wegeOft.map(([n, g]) => [n, g.size])));
+        if (oft.length) zusammen.append(el('h3', { text: 'Am häufigsten an Strand und Watt' }), rang(oft.slice(0, 8)));
+        if (wegeOft.length) zusammen.append(el('h3', { text: 'Häufigste Straßen und Wege' }), rang(wegeOft.slice(0, 8)));
         zusammen.append(
             el('h3', { text: 'Spaziergänge' }),
             el('ul', { class: 'amrum-gaenge' }, [...liste].sort((a, b) => (b.start || 0) - (a.start || 0)).map((g) => {
@@ -685,8 +709,8 @@ export function amrumTeil() {
 
     const knopf = (text, titel, fn) => el('button', { text, attrs: { type: 'button', 'aria-label': titel, title: titel }, on: { click: fn } });
     const box = el('div', { class: 'amrum' }, [
-        el('div', { class: 'amrum-kopf' }, [ladeKnopf, datei, wahl]),
-        status,
+        wahl,
+        ladeText,
         el('div', { class: 'amrum-karte' }, [
             leinwand,
             el('div', { class: 'amrum-zoom' }, [knopf('+', 'Näher', () => zoomen(1.6)), knopf('−', 'Weiter weg', () => zoomen(1 / 1.6)), knopf('⤢', 'Ganze Insel', () => karte && ganzeInsel())]),
@@ -695,12 +719,12 @@ export function amrumTeil() {
         auskunft,
         el('div', { class: 'amrum-legende' }, [
             ...STUFEN.map((s, i) => el('span', {}, [el('i', { attrs: { 'data-mal': i, 'aria-hidden': 'true' } }), s.titel])),
-            el('span', {}, [el('i', { class: 'amrum-schutz', attrs: { 'aria-hidden': 'true' } }), 'Schutzgebiet, Schilder vor Ort beachten']),
             el('label', {}, [spurenHaken, 'Genaue Spuren zeigen'])
         ]),
         zusammen,
         driveText,
-        driveKnopf
+        status,
+        el('div', { class: 'amrum-knoepfe' }, [driveKnopf, ladeKnopf, datei])
     ]);
 
     new ResizeObserver(() => zeichnen()).observe(leinwand);
@@ -709,10 +733,10 @@ export function amrumTeil() {
         try {
             await ladeKarte();
         } catch (e) {
-            status.textContent = 'Karte nicht geladen. Bitte Internet prüfen und nochmal öffnen.';
+            ladeText.textContent = 'Karte nicht geladen. Bitte Internet prüfen und nochmal öffnen.';
             return;
         }
-        status.textContent = '';
+        ladeText.remove();
         ladeKnopf.disabled = false;
         // Neue Kartendaten: alte Spaziergänge einmal neu auswerten
         const alt = gaenge.filter((g) => !g.ergebnis || g.ergebnis.stand !== karte.stand);

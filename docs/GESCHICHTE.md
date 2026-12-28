@@ -483,3 +483,4 @@ Prüfung gegen die Grundsätze (1.2):
 - **1.14.4** Urlaube (Wunsch der Person, 28.12.2026): Das Symbol des Reiters ist ein Flugzeug statt einer Weltkugel.
 - **1.14.5** Urlaube (Wunsch der Person, 28.12.2026): Noch nicht besuchte Stadt- und Zwergstaaten stehen auf der Karte des Kontinents als leerer Kreis.
 - **1.14.6** Amrum (Wunsch der Person, 28.12.2026): Die Android-App „Amrum Spuren“ (ab 1.2) lädt fertige Spaziergänge selbst hoch, mit einem eigenen Passwort nur zum Hochladen (`AUFNAHME_PIN`). Thetadex wertet sie beim nächsten Öffnen der Karte aus.
+- **1.14.7** Amrum (Wunsch der Person, 29.12.2026): Schriftliches Fazit über der Statistik. Der Knopf zum Laden steht jetzt unten, die Auswahl erscheint erst ab zwei Urlauben. Schutzgebiete stehen nicht mehr auf der Karte.
