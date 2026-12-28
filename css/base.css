@@ -31,6 +31,8 @@
        im dunklen Modus heller (#9A7BC2) mit dunkler Schrift (4,9:1), damit es sich vom dunklen Grund abhebt. */
     --farbe-traumtagebuch: #5B3A7E;
     --traum-schrift: #F4F2EE;
+    /* Urlaube (Etappe 22): Meerblau, nur im Reiter Urlaube, nicht im Icon. Kontrast 7,5:1 zur Schrift */
+    --farbe-urlaube: #6DB5C9;
     /* Status der Projekte (Wunsch der Person, 23.11.2026): Fläche hinter dem Wort, Schrift --schrift-auf-farbe (Kontrast über 5:1). Gleich in hell und dunkel. */
     --status-idee: #A47BD9;
     --status-laeuft: #E3C567;
@@ -186,6 +188,7 @@
 [data-bereich="bucketlist"] { --bereich: var(--farbe-bucketlist); }
 [data-bereich="packlisten"] { --bereich: var(--farbe-packlisten); }
 [data-bereich="projekte"] { --bereich: var(--farbe-projekte); }
+[data-bereich="urlaube"] { --bereich: var(--farbe-urlaube); }
 [data-bereich="aktivismus"] { --bereich: var(--farbe-aktivismus); }
 /* Traumtagebuch: helle Schrift auf dem dunklen Lila (im dunklen Modus dunkle Schrift, siehe --traum-schrift) */
 [data-bereich="traumtagebuch"] { --bereich: var(--farbe-traumtagebuch); --schrift-auf-farbe: var(--traum-schrift); }

@@ -109,6 +109,7 @@
 [data-symbol="karteikarten"] { --symbol: url("../icons/reiter/karteikarten.svg"); }
 [data-symbol="bucketlist"] { --symbol: url("../icons/reiter/bucketlist.svg"); }
 [data-symbol="packlisten"] { --symbol: url("../icons/reiter/packlisten.svg"); }
+[data-symbol="urlaube"] { --symbol: url("../icons/reiter/urlaube.svg"); }
 [data-symbol="projekte"] { --symbol: url("../icons/reiter/projekte.svg"); }
 [data-symbol="aktivismus"] { --symbol: url("../icons/reiter/aktivismus.svg"); }
 [data-symbol="traumtagebuch"] { --symbol: url("../icons/reiter/traumtagebuch.svg"); }
@@ -1854,3 +1855,37 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 .dsa-dabei { margin: 0; padding: 8px 12px; border: 1px solid var(--linie); border-radius: var(--rund); display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .dsa-dabei legend { padding: 0 4px; font-weight: 700; }
 .dsa-ab-dabei { margin: 0 0 8px; }
+
+/* Urlaube (Etappe 22): je Kontinent der Umriss und darunter die Flaggen */
+.urlaub-symbol { width: 36px; height: 36px; color: var(--bereich); }
+.urlaub-summe { margin: var(--abstand) 0 0; font-size: 1.15rem; font-weight: 700; }
+.urlaub-kontinent { margin-top: 24px; }
+.urlaub-kontinent > h2 { align-items: center; margin: 0; font-size: 1.15rem; }
+.urlaub-kontinent-name { display: flex; align-items: center; gap: 12px; padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+@media (hover: hover) { .urlaub-kontinent-name:hover { text-decoration: underline; } }
+.urlaub-umriss { flex: 0 0 auto; width: 56px; height: 56px; background: var(--bereich); -webkit-mask: var(--umriss) center / contain no-repeat; mask: var(--umriss) center / contain no-repeat; }
+[data-kontinent="eu"] { --umriss: url("../icons/kontinente/eu.svg"); }
+[data-kontinent="as"] { --umriss: url("../icons/kontinente/as.svg"); }
+[data-kontinent="af"] { --umriss: url("../icons/kontinente/af.svg"); }
+[data-kontinent="na"] { --umriss: url("../icons/kontinente/na.svg"); }
+[data-kontinent="sa"] { --umriss: url("../icons/kontinente/sa.svg"); }
+[data-kontinent="oz"] { --umriss: url("../icons/kontinente/oz.svg"); }
+[data-kontinent="an"] { --umriss: url("../icons/kontinente/an.svg"); }
+.urlaub-flaggen { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 14px 12px; margin: 14px 0 0; padding: 0; list-style: none; }
+.urlaub-flagge { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; padding: 0; border: none; background: none; color: var(--schrift); font: inherit; font-size: 0.9rem; line-height: 1.25; text-align: center; cursor: pointer; overflow-wrap: anywhere; hyphens: auto; }
+.urlaub-flagge img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; border: 1px solid var(--linie); border-radius: 6px; }
+@media (hover: hover) { .urlaub-flagge:hover span { text-decoration: underline; } }
+.urlaub-land { display: flex; align-items: center; gap: 12px; margin: 8px 0 0; }
+.urlaub-land img { width: 84px; height: 56px; border: 1px solid var(--linie); border-radius: 6px; }
+.urlaub-reisen { margin: 12px 0 0; padding: 0; list-style: none; }
+.urlaub-reisen > li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--linie); }
+.urlaub-reise { min-width: 0; overflow-wrap: anywhere; }
+.urlaub-reise > strong, .urlaub-reise > span { display: block; }
+.urlaub-reisen .knopf { flex: 0 0 auto; margin: 0; }
+/* Karte eines Kontinents (1.14.1): Länder als Umriss, besuchte grün */
+.urlaub-karte-dialog { width: min(820px, calc(100vw - 32px)); }
+.urlaub-karte svg { display: block; width: 100%; max-height: calc(100vh - 190px); margin-top: 8px; }
+.urlaub-karte path { fill: none; stroke: var(--schrift-leise); stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.urlaub-karte .ist-besucht { fill: var(--erfolg); }
+.urlaub-karte circle { stroke: var(--schrift); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.urlaub-karte p { margin: 8px 0 0; }

@@ -19,6 +19,7 @@
 // Größe (ab 1.13.36): freiwillige Spalte „groesse“ im Blatt „besitz“ (Text, zum Beispiel XL, 42 oder W36/L34).
 // Einmalig die Größe aus der Notiz übernehmen: eigene Datei Groesse.gs.
 // Traumtagebuch (ab 1.13.0, Etappe 21): Blatt „traeume“, eine Zeile je Traum (Datum und Text). Sehr privat: nur mit Passwort.
+// Urlaube (ab 1.14.0, Etappe 22): Blatt „reisen“, eine Zeile je Reise in ein Land (Land, Ort, von, bis).
 // Passwort steht NICHT hier, sondern in den Skripteigenschaften (APP_PIN).
 // Siehe docs/STAND.md 4 „Besitz, Blatt ‚besitz‘ im Sheet ‚Leben‘“ und 4 „Herbarium, Sheet ‚Leben‘“.
 // =====================================================
@@ -96,6 +97,13 @@ var TRAUM_TEXT_ = ["id", "datum", "text"];   // bleiben im Sheet reiner Text
 var TRAUM_MAX_TEXT_ = 10000;
 var TRAUM_MAX_ZEILEN_ = 5000;
 
+// Urlaube (ab 1.14.0). land = Kürzel wie NL oder GB-SCT. von und bis als Text: JJJJ, JJJJ-MM oder JJJJ-MM-TT (so genau wie bekannt), leer = unbekannt.
+var REISE_BLATT_ = "reisen";
+var REISE_KOPF_ = ["id", "land", "ort", "von", "bis", "erstellt_am", "geaendert_am", "geloescht"];
+var REISE_TEXT_ = ["id", "land", "ort", "von", "bis"];   // bleiben im Sheet reiner Text
+var REISE_MAX_ORT_ = 200;
+var REISE_MAX_ZEILEN_ = 2000;
+
 // --- 1. EINRICHTEN (im Editor ausführen, auch nach einem Update) ---
 
 // Legt das Blatt an und ergänzt fehlende Spalten am Ende. Vorhandene Daten bleiben unverändert.
@@ -129,6 +137,8 @@ function einrichten() {
   einrichtenPack_(ss, PACK_LISTEN_BLATT_, PACK_LISTEN_KOPF_, PACK_LISTEN_TEXT_);
   // Traumtagebuch (ab 1.13.0): Blatt „traeume“
   einrichtenTraum_(ss);
+  // Urlaube (ab 1.14.0): Blatt „reisen“
+  einrichtenPack_(ss, REISE_BLATT_, REISE_KOPF_, REISE_TEXT_);
   // Drive-Ordner für Bilder anlegen (beim ersten Mal fragt Google nach der Erlaubnis für Drive)
   var ordner = bildOrdner_();
   Logger.log("Ordner für Bilder: '" + ordner.getName() + "'.");
@@ -160,7 +170,7 @@ function einrichtenHerbar_(ss, name) {
   });
 }
 
-// Legt ein Blatt der Packlisten an („packliste“, ab 1.13.54 auch „pack_listen“) oder ergänzt fehlende Spalten am Ende. Vorhandene Daten bleiben.
+// Legt ein Blatt der Packlisten an („packliste“, ab 1.13.54 auch „pack_listen“, ab 1.14.0 auch „reisen“ der Urlaube) oder ergänzt fehlende Spalten am Ende. Vorhandene Daten bleiben.
 function einrichtenPack_(ss, name, kopf, textSpalten) {
   var sheet = ss.getSheetByName(name) || ss.insertSheet(name);
   if (sheet.getLastRow() === 0) {
@@ -429,6 +439,24 @@ function doPost(e) {
         return jsonOut_(TRAUM_AKTIONEN_[data.action](data));
       } finally {
         traumSperre.releaseLock();
+      }
+    }
+
+    // Urlaube (ab 1.14.0). Laden liest ohne Sperre, außer eingefügte Zeilen haben noch keine id.
+    if (data.action === "reisen") {
+      var reiseOhne = reiseListe_(false);
+      if (reiseOhne) return jsonOut_(reiseOhne);
+    }
+    var REISE_AKTIONEN_ = { reisen: function () { return reiseListe_(true); }, reise_speichern: reiseSpeichern_, reise_loeschen: reiseLoeschen_ };
+    if (Object.prototype.hasOwnProperty.call(REISE_AKTIONEN_, String(data.action))) {
+      var reiseSperre = LockService.getScriptLock();
+      if (!reiseSperre.tryLock(20000)) {
+        return jsonOut_({ error: "ausgelastet", message: "Script ausgelastet. Bitte gleich nochmal versuchen." });
+      }
+      try {
+        return jsonOut_(REISE_AKTIONEN_[data.action](data));
+      } finally {
+        reiseSperre.releaseLock();
       }
     }
 
@@ -1390,6 +1418,136 @@ function traumLoeschen_(data) {
   var t = traumBlatt_();
   var i = traumIndex_(t, data.id);
   if (i < 0) return { error: "fehlt", message: "Diesen Traum gibt es nicht mehr. Bitte neu laden." };
+  if (stempel_(t.zeilen[i][t.sp.geaendert_am]) !== String(data.geaendert_am || "")) {
+    return { error: "geaendert", message: "Wurde inzwischen geändert (zum Beispiel am anderen Gerät). Bitte neu laden." };
+  }
+  t.sheet.getRange(i + 2, t.sp.geloescht + 1).setValue(true);
+  t.sheet.getRange(i + 2, t.sp.geaendert_am + 1).setValue(jetzt_(t.zeilen[i][t.sp.geaendert_am]));
+  return { ok: true };
+}
+
+// --- URLAUBE (ab 1.14.0, Etappe 22) ---
+
+function reiseBlatt_() {
+  var sheet = blatt_(REISE_BLATT_);
+  var sp = spalten_(sheet);
+  var fehlen = REISE_KOPF_.filter(function (k) { return sp[k] == null; });
+  if (fehlen.length) throw new Error("Im Blatt '" + REISE_BLATT_ + "' fehlen Spalten: " + fehlen.join(", ") + ". Bitte im Editor 'einrichten' ausführen.");
+  return { sheet: sheet, sp: sp, breite: sheet.getLastColumn(), zeilen: zeilen_(sheet) };
+}
+
+// Kürzel eines Landes (NL, GB-SCT), sonst leer
+function reiseLand_(v) {
+  var t = String(v == null ? "" : v).trim().toUpperCase();
+  return /^[A-Z]{2}(-[A-Z]{3})?$/.test(t) ? t : "";
+}
+
+// Zeitangabe JJJJ, JJJJ-MM oder JJJJ-MM-TT. Leer bleibt leer, Ungültiges liefert null.
+function reiseZeit_(v) {
+  var t = v instanceof Date ? tag_(v) : String(v == null ? "" : v).trim();
+  if (!t) return "";
+  if (!/^(19|20)\d{2}(-\d{2}(-\d{2})?)?$/.test(t)) return null;
+  var voll = t + (t.length === 4 ? "-01-01" : t.length === 7 ? "-01" : "");
+  var probe = new Date(voll + "T12:00:00Z");
+  return !isNaN(probe) && probe.toISOString().substring(0, 10) === voll ? t : null;
+}
+
+// Zählt eine Zeile? (nicht gelöscht, Land da)
+function reiseAktiv_(t, z) {
+  return !istWahr_(zelle_(z, t.sp, "geloescht")) && reiseLand_(zelle_(z, t.sp, "land")) !== "";
+}
+
+// Eine Zeile als Objekt für die App
+function reiseAus_(t, z) {
+  return {
+    id: String(zelle_(z, t.sp, "id")).trim(),
+    land: reiseLand_(zelle_(z, t.sp, "land")),
+    ort: ohneSchutz_(zelle_(z, t.sp, "ort")),
+    von: reiseZeit_(zelle_(z, t.sp, "von")) || "",
+    bis: reiseZeit_(zelle_(z, t.sp, "bis")) || "",
+    geaendert_am: stempel_(zelle_(z, t.sp, "geaendert_am"))
+  };
+}
+
+// Index einer nicht gelöschten Zeile nach id, sonst -1
+function reiseIndex_(t, id) {
+  id = String(id || "");
+  if (!id) return -1;
+  for (var i = 0; i < t.zeilen.length; i++) {
+    if (String(t.zeilen[i][t.sp.id]).trim() === id && !istWahr_(t.zeilen[i][t.sp.geloescht])) return i;
+  }
+  return -1;
+}
+
+// Alle Reisen. Eingefügte Zeilen ohne id bekommen hier eine (darum mit Sperre).
+// schreiben = false: liest nur und liefert null, sobald eine id fehlt.
+function reiseListe_(schreiben) {
+  var t = reiseBlatt_();
+  var reisen = [];
+  for (var i = 0; i < t.zeilen.length; i++) {
+    var z = t.zeilen[i];
+    if (!reiseAktiv_(t, z)) continue;
+    if (!String(z[t.sp.id]).trim()) {
+      if (!schreiben) return null;
+      z[t.sp.id] = Utilities.getUuid();
+      t.sheet.getRange(i + 2, t.sp.id + 1).setValue(z[t.sp.id]);
+    }
+    reisen.push(reiseAus_(t, z));
+  }
+  return { reisen: reisen };
+}
+
+// Neu (ohne id) oder ändern (mit id und geaendert_am). data = { land, ort, von, bis }.
+function reiseSpeichern_(data) {
+  var land = reiseLand_(data.land);
+  if (!land) return { error: "eingabe", message: "Bitte ein Land wählen." };
+  var ort = String(data.ort == null ? "" : data.ort).replace(/\s+/g, " ").trim();
+  if (ort.length > REISE_MAX_ORT_) return { error: "eingabe", message: "Der Ort ist zu lang (höchstens " + REISE_MAX_ORT_ + " Zeichen)." };
+  var von = reiseZeit_(data.von);
+  var bis = reiseZeit_(data.bis);
+  if (von === null || bis === null) return { error: "eingabe", message: "Die Zeit bitte als Jahr, Monat und Jahr oder ganzes Datum angeben." };
+  if (bis && !von) return { error: "eingabe", message: "Bitte auch „Von“ angeben." };
+  var heute = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  if (von > heute.substring(0, von.length)) return { error: "eingabe", message: "Die Reise darf nicht in der Zukunft liegen." };
+  var gleich = Math.min(von.length, bis.length);
+  if (bis && bis.substring(0, gleich) < von.substring(0, gleich)) return { error: "eingabe", message: "„Bis“ liegt vor „Von“." };
+
+  var t = reiseBlatt_();
+  var id = String(data.id || "");
+  var zeile, nr;
+  if (!id) {
+    if (t.zeilen.filter(function (z) { return reiseAktiv_(t, z); }).length >= REISE_MAX_ZEILEN_) {
+      return { error: "eingabe", message: "Höchstens " + REISE_MAX_ZEILEN_ + " Reisen." };
+    }
+    zeile = new Array(t.breite).fill("");
+    zeile[t.sp.id] = Utilities.getUuid();
+    zeile[t.sp.geloescht] = false;
+    nr = t.sheet.getLastRow() + 1;
+  } else {
+    var i = reiseIndex_(t, id);
+    if (i < 0) return { error: "fehlt", message: "Diese Reise gibt es nicht mehr. Bitte neu laden." };
+    zeile = t.zeilen[i];
+    if (stempel_(zeile[t.sp.geaendert_am]) !== String(data.geaendert_am || "")) {
+      return { error: "geaendert", message: "Wurde inzwischen geändert (zum Beispiel am anderen Gerät). Bitte neu laden." };
+    }
+    nr = i + 2;
+  }
+  var jetzt = jetzt_(zeile[t.sp.geaendert_am]);
+  if (!zeile[t.sp.erstellt_am]) zeile[t.sp.erstellt_am] = jetzt;
+  zeile[t.sp.land] = land;
+  zeile[t.sp.ort] = bereinigeText_(ort, REISE_MAX_ORT_);
+  zeile[t.sp.von] = von;
+  zeile[t.sp.bis] = bis;
+  zeile[t.sp.geaendert_am] = jetzt;
+  t.sheet.getRange(nr, 1, 1, t.breite).setValues([zeile]);
+  return { reise: reiseAus_(t, t.sheet.getRange(nr, 1, 1, t.breite).getValues()[0]) };
+}
+
+// Weich löschen (geloescht = TRUE, im Sheet zurückholbar)
+function reiseLoeschen_(data) {
+  var t = reiseBlatt_();
+  var i = reiseIndex_(t, data.id);
+  if (i < 0) return { error: "fehlt", message: "Diese Reise gibt es nicht mehr. Bitte neu laden." };
   if (stempel_(t.zeilen[i][t.sp.geaendert_am]) !== String(data.geaendert_am || "")) {
     return { error: "geaendert", message: "Wurde inzwischen geändert (zum Beispiel am anderen Gerät). Bitte neu laden." };
   }

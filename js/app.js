@@ -21,6 +21,7 @@ import * as visitenkarte from './views/visitenkarte.js';
 import * as herbarium from './views/herbarium.js';
 import * as packlisten from './views/packlisten.js';
 import * as traumtagebuch from './views/traumtagebuch.js';
+import * as urlaube from './views/urlaube.js';
 import * as projekte from './views/projekte.js';
 import * as aktivismus from './views/aktivismus.js';
 
@@ -60,6 +61,7 @@ ANSICHTEN.karteikarten = herbarium;
 ANSICHTEN.bucketlist = { render: () => location.replace('#/projekte/bucket') };
 ANSICHTEN.packlisten = packlisten;
 ANSICHTEN.traumtagebuch = traumtagebuch;
+ANSICHTEN.urlaube = urlaube;
 ANSICHTEN.projekte = projekte;
 ANSICHTEN.aktivismus = aktivismus;
 
