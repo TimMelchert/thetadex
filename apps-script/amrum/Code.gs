@@ -34,7 +34,7 @@ function einrichten() {
   Logger.log("Fertig.");
 }
 
-// Der Ordner für die GPX-Dateien. Gelöscht oder im Papierkorb: neu anlegen.
+// Der Ordner für die GPX-Dateien. Beim ersten Mal den eigenen Ordner mit diesem Namen nehmen, sonst neu anlegen.
 function ordner_() {
   var props = PropertiesService.getScriptProperties();
   var id = props.getProperty("GPX_ORDNER");
@@ -44,7 +44,8 @@ function ordner_() {
       if (!o.isTrashed()) return o;
     } catch (e) { /* gibt es nicht mehr */ }
   }
-  var neu = DriveApp.createFolder(ORDNER_NAME_);
+  var eigene = DriveApp.searchFolders("title = '" + ORDNER_NAME_ + "' and 'me' in owners and trashed = false");
+  var neu = eigene.hasNext() ? eigene.next() : DriveApp.createFolder(ORDNER_NAME_);
   props.setProperty("GPX_ORDNER", neu.getId());
   return neu;
 }
