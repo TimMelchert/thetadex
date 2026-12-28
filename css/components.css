@@ -1884,9 +1884,10 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 .urlaub-reisen .knopf { flex: 0 0 auto; margin: 0; }
 /* Karte eines Kontinents (1.14.1): Länder als Umriss, besuchte grün */
 .urlaub-karte-dialog { width: min(820px, calc(100vw - 32px)); }
-.urlaub-karte svg { display: block; width: 100%; max-height: calc(100vh - 190px); margin-top: 8px; }
+.urlaub-karte svg { display: block; width: 100%; max-height: calc(100vh - 240px); margin-top: 8px; }
 .urlaub-karte path { fill: none; stroke: var(--schrift-leise); stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .urlaub-karte .ist-besucht { fill: var(--erfolg); }
+.urlaub-karte .ist-leer { fill: var(--hintergrund); }
 .urlaub-karte circle { stroke: var(--schrift); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .urlaub-karte p { margin: 8px 0 0; }
 

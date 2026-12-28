@@ -480,3 +480,5 @@ Prüfung gegen die Grundsätze (1.2):
 - **1.14.1** Urlaube (Wunsch der Person, 28.12.2026): Ein Tipp auf den Umriss eines Kontinents öffnet eine Karte mit allen Ländergrenzen, besuchte Länder sind grün gefüllt.
 - **1.14.2** Urlaube (Schritt 22.2, Wunsch der Person, 28.12.2026): Unterreiter „Amrum“ mit eigener Inselkarte. GPX-Dateien laden, je Strandabschnitt und Weg zählen, wie oft man dort war, Statistik nach Untergrund und Urlaub.
 - **1.14.3** Amrum (Wunsch der Person, 28.12.2026): Strand und Watt in Abschnitten von etwa 250 m statt 500 m. Neues Skript und Sheet „Amrum“: GPX-Dateien im Drive-Ordner „Thetadex Amrum“, die Spur platzsparend im Sheet. Ohne Netz warten Spaziergänge im Gerät. Die Android-App heißt jetzt „Amrum Spuren“.
+- **1.14.4** Urlaube (Wunsch der Person, 28.12.2026): Das Symbol des Reiters ist ein Flugzeug statt einer Weltkugel.
+- **1.14.5** Urlaube (Wunsch der Person, 28.12.2026): Noch nicht besuchte Stadt- und Zwergstaaten stehen auf der Karte des Kontinents als leerer Kreis.
