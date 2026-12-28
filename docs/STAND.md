@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.14.6** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.14.7** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -494,7 +494,7 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
   - **Unterreiter Amrum** (Schritt 22.2, ab 1.14.2, Wunsch der Person, 28.12.2026; auch `#/urlaube/amrum`): eigene Karte der Insel mit Wegen, Strand, Watt, Dünen, Wald, Orten und Häusern, ringsum nur Meer. Ziehen, Zoomen (Finger, Mausrad, Knöpfe, Tasten). Ansicht `js/views/amrum.js`.
     - **Aufzeichnen nicht in der Web-App** (Entscheidung der Person: nicht mit eingeschaltetem Bildschirm): Browser geben den Standort nur an sichtbare Seiten. Spaziergänge kommen als GPX-Datei aus einer Wander-App oder der eigenen Android-App „Amrum Spuren“ (Projektdateien `amrum/app/`). Punkte außerhalb der Karte und Sprünge (über 36 km/h) werden beim Laden weggelassen.
     - **Zählen:** Strand und Watt sind in feste Abschnitte von etwa 250 m geteilt (ab 1.14.3, Wunsch der Person, vorher 500 m) (Namen wie „Strand Norddorf 5“, von Nord nach Süd), Wege zählen von Kreuzung zu Kreuzung. Ein Abschnitt zählt ab 50 m, ein Weg ab drei Vierteln seiner Länge (höchstens 15 m daneben), beide je Spaziergang höchstens einmal. Farbe von hell nach dunkel = 1-, 2-, 3- bis 5-mal, öfter.
-    - **Statistik:** km je Untergrund (Strand, Watt, Dünen, Wald, Ort, Wiesen und Felder; auf dem Wasser zählt nicht), häufigste Abschnitte und Wege, gewählt nach Urlaub. Ein Urlaub sind Spaziergänge mit höchstens 14 Tagen Abstand, er ergibt sich von selbst.
+    - **Statistik:** km je Untergrund (Strand, Watt, Dünen, Wald, Ort, Wiesen und Felder; auf dem Wasser zählt nicht), häufigste Abschnitte und Wege, dazu ein Fazit in Sätzen (ab 1.14.7), gewählt nach Urlaub. Die Auswahl erscheint erst ab zwei Urlauben. Schutzgebiete zeigt die Karte nicht (Wunsch der Person, 29.12.2026). Ein Urlaub sind Spaziergänge mit höchstens 14 Tagen Abstand, er ergibt sich von selbst.
     - **Kartendaten** `icons/karten/amrum.json` (in `HUELLE`, geht ohne Netz): OpenStreetMap über Overture Maps, Stand 16.12.2026, ganze Meter ab der linken oberen Ecke (`lon0`, `lat0`, `mx`, `my`). Neue Daten brauchen einen neuen `stand`, dann wertet die App alle Spaziergänge neu aus. „© OpenStreetMap“ muss auf der Karte stehen (Lizenz ODbL).
     - **Speichern** (ab 1.14.3, Wunsch der Person, 28.12.2026): Skript `amrum`, eigenes Sheet „Amrum“, `APP_PIN`. Die unveränderte GPX-Datei liegt im privaten Drive-Ordner „Thetadex Amrum“ (Kennung in der Skripteigenschaft `GPX_ORDNER`; `einrichten` nimmt den eigenen Ordner mit diesem Namen oder legt ihn an).
       Blatt `spaziergaenge`: `id`, `start`, `ende` (Millisekunden, leer = Datei ohne Zeit), `spur`, `datei` (Drive-Kennung), `erstellt_am`, `geloescht`. Kilometer und Abschnitte stehen nicht im Sheet, die App rechnet sie aus der Spur.
@@ -867,3 +867,4 @@ Letzte Versionen:
 - **1.14.4** Urlaube: Symbol des Reiters ist ein Flugzeug.
 - **1.14.5** Urlaube: Stadt- und Zwergstaaten, die noch fehlen, stehen als leerer Kreis auf der Karte.
 - **1.14.6** Amrum: „Amrum Spuren“ lädt Spaziergänge selbst hoch, Thetadex wertet sie beim Öffnen aus.
+- **1.14.7** Amrum: Fazit in Sätzen, Knöpfe unter der Statistik, Schutzgebiete nicht mehr auf der Karte.
