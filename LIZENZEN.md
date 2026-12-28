@@ -149,4 +149,4 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-Die Umrisse der Kontinente (`icons/kontinente/`) sind aus den Karten von Natural Earth (gemeinfrei, https://www.naturalearthdata.com) gezeichnet.
+Die Umrisse der Kontinente (`icons/kontinente/`) und die Karten mit den Ländergrenzen (`icons/karten/`) sind aus den Karten von Natural Earth (gemeinfrei, https://www.naturalearthdata.com) gezeichnet.

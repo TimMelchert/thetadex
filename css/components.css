@@ -1861,7 +1861,8 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 .urlaub-summe { margin: var(--abstand) 0 0; font-size: 1.15rem; font-weight: 700; }
 .urlaub-kontinent { margin-top: 24px; }
 .urlaub-kontinent > h2 { align-items: center; margin: 0; font-size: 1.15rem; }
-.urlaub-kontinent-name { display: flex; align-items: center; gap: 12px; }
+.urlaub-kontinent-name { display: flex; align-items: center; gap: 12px; padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+@media (hover: hover) { .urlaub-kontinent-name:hover { text-decoration: underline; } }
 .urlaub-umriss { flex: 0 0 auto; width: 56px; height: 56px; background: var(--bereich); -webkit-mask: var(--umriss) center / contain no-repeat; mask: var(--umriss) center / contain no-repeat; }
 [data-kontinent="eu"] { --umriss: url("../icons/kontinente/eu.svg"); }
 [data-kontinent="as"] { --umriss: url("../icons/kontinente/as.svg"); }
@@ -1881,3 +1882,10 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 .urlaub-reise { min-width: 0; overflow-wrap: anywhere; }
 .urlaub-reise > strong, .urlaub-reise > span { display: block; }
 .urlaub-reisen .knopf { flex: 0 0 auto; margin: 0; }
+/* Karte eines Kontinents (1.14.1): Länder als Umriss, besuchte grün */
+.urlaub-karte-dialog { width: min(820px, calc(100vw - 32px)); }
+.urlaub-karte svg { display: block; width: 100%; max-height: calc(100vh - 190px); margin-top: 8px; }
+.urlaub-karte path { fill: none; stroke: var(--schrift-leise); stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.urlaub-karte .ist-besucht { fill: var(--erfolg); }
+.urlaub-karte circle { stroke: var(--schrift); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.urlaub-karte p { margin: 8px 0 0; }

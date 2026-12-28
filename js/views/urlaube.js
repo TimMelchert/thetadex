@@ -1,5 +1,6 @@
 // Reiter Urlaube (Etappe 22, docs/STAND.md 4 „Urlaube“). Unterreiter „Länder“: alle Kontinente und Flaggen der Länder,
-// in denen die Person schon war. Ein Tipp auf eine Flagge zeigt, wann und wo das war.
+// in denen die Person schon war. Ein Tipp auf eine Flagge zeigt, wann und wo das war,
+// ein Tipp auf einen Kontinent seine Karte mit den besuchten Ländern in Grün.
 // Daten aus dem Skript „leben“ (Sheet „Leben“, Blatt „reisen“), nur die Person. Nur im Arbeitsspeicher, nichts im Gerät.
 // Weitere Unterreiter kommen in die Liste TEILE.
 
@@ -9,8 +10,21 @@ import { zeigeGespeichert } from '../ui/overlay.js';
 import { auswahlFeld } from '../ui/auswahl.js';
 import { KONTINENTE, LAENDER, landKuerzel } from '../ui/laender.js';
 
+// SVG-Element bauen (el() aus dom.js kann nur HTML)
+function svg(tag, attrs, kinder = []) {
+    const k = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.entries(attrs).forEach(([n, w]) => k.setAttribute(n, w));
+    k.append(...kinder);
+    return k;
+}
+
 const MAX_ORT = 200;
 const TEILE = [{ id: 'laender', titel: 'Länder' }];
+
+// Karten der Kontinente (icons/karten/<id>.json), je Karte nur einmal geladen: { breite, hoehe, laender: { DE: { d, p } } }.
+// d = Umriss, p = Mitte eines sehr kleinen Landes (bekommt einen grünen Punkt, sonst sähe man es nicht).
+const karten = new Map();
+const GB_TEILE = ['GB-ENG', 'GB-SCT', 'GB-WLS', 'GB-NIR'];
 
 // Zuletzt geladene Reisen, nur im Arbeitsspeicher. Beim Öffnen sofort zeigen, dann frisch laden.
 let reisen = null;
@@ -58,6 +72,7 @@ export function render(container, ctx) {
 
     function oeffneDialog(titel, inhalt) {
         leeren(dialog);
+        dialog.classList.remove('urlaub-karte-dialog');
         dialog.append(el('div', { class: 'besitz-dialog-inhalt' }, [
             el('div', { class: 'form-kopf' }, [
                 el('h2', { text: titel, attrs: { id: 'urlaub-dialog-titel' } }),
@@ -108,6 +123,40 @@ export function render(container, ctx) {
                 el('button', { class: 'knopf knopf-bereich', text: '+ Weitere Reise', attrs: { type: 'button' }, on: { click: () => zeigeForm(null, kuerzel) } })
             ])
         ]);
+    }
+
+    // --- Tipp auf den Umriss eines Kontinents: Karte mit allen Ländern, besuchte grün (Wunsch der Person, 28.12.2026) ---
+    async function zeigeKarte(k, laender) {
+        const box = el('div', { class: 'urlaub-karte' }, [el('p', { class: 'meldung', text: 'Lädt Karte …', attrs: { role: 'status' } })]);
+        oeffneDialog(k.name, [box]);
+        dialog.classList.add('urlaub-karte-dialog');
+        let karte = karten.get(k.id);
+        try {
+            if (!karte) {
+                const antwort = await fetch('icons/karten/' + k.id + '.json');
+                if (!antwort.ok) throw new Error('Status ' + antwort.status);
+                karte = await antwort.json();
+                karten.set(k.id, karte);
+            }
+        } catch (e) {
+            box.replaceChildren(el('p', { class: 'meldung', text: 'Karte nicht geladen. Bitte Internet prüfen und nochmal öffnen.' }));
+            return;
+        }
+        const alle = new Set(reisen.map((r) => r.land));
+        // Das Vereinigte Königreich steht auf der Karte als seine vier Teile
+        if (alle.has('GB')) GB_TEILE.forEach((t) => alle.add(t));
+        const eintraege = Object.entries(karte.laender);
+        const namen = laender.map((l) => LAENDER.get(l).name);
+        const ohneKarte = laender.filter((l) => l !== 'GB' && !karte.laender[l]).map((l) => LAENDER.get(l).name);
+        const bild = svg('svg', { viewBox: '0 0 ' + karte.breite + ' ' + karte.hoehe, role: 'img', 'aria-label': 'Karte ' + k.name + '. Besucht: ' + namen.join(', ') }, [
+            ...eintraege.map(([l, land]) => svg('path', { d: land.d, class: alle.has(l) ? 'ist-besucht' : '' })),
+            ...eintraege.filter(([l, land]) => land.p && alle.has(l)).map(([, land]) => svg('circle', { cx: land.p[0], cy: land.p[1], r: 6, class: 'ist-besucht' }))
+        ]);
+        box.replaceChildren(
+            bild,
+            el('p', { class: 'leise', text: anzahl(laender.length, 'besuchtes Land', 'besuchte Länder') + ' in Grün' })
+        );
+        if (ohneKarte.length) box.append(el('p', { class: 'leise', text: 'Nicht auf der Karte: ' + ohneKarte.join(', ') }));
     }
 
     // --- Formular: neu oder ändern. kuerzel = vorgewähltes Land ---
@@ -192,7 +241,7 @@ export function render(container, ctx) {
                 laender.sort((a, b) => vergleiche(LAENDER.get(a).name, LAENDER.get(b).name));
                 laenderBox.append(el('section', { class: 'urlaub-kontinent', attrs: { 'data-kontinent': k.id } }, [
                     el('h2', { class: 'besitz-ort' }, [
-                        el('span', { class: 'urlaub-kontinent-name' }, [
+                        el('button', { class: 'urlaub-kontinent-name', attrs: { type: 'button', 'aria-label': k.name + ', Karte öffnen' }, on: { click: () => zeigeKarte(k, laender) } }, [
                             el('span', { class: 'urlaub-umriss', attrs: { 'aria-hidden': 'true' } }),
                             el('span', { text: k.name })
                         ]),

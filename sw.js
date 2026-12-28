@@ -1,6 +1,6 @@
 // Thetadex Service Worker
 // VERSION muss exakt gleich sein wie in js/config.js (bei jeder Änderung beide hochzählen).
-const VERSION = '1.14.0';
+const VERSION = '1.14.1';
 const CACHE_NAME = 'thetadex-' + VERSION;
 
 // App-Hülle: alle Dateien, die die App zum Starten braucht. Neue Dateien hier eintragen.
@@ -92,7 +92,7 @@ const HUELLE = [
   './icons/kontinente/sa.svg',
   './icons/kontinente/oz.svg',
   './icons/kontinente/an.svg',
-  // Die Flaggen (icons/flaggen/) stehen bewusst nicht hier: 254 kleine Dateien, der Browser lädt nur die gezeigten.
+  // Die Flaggen (icons/flaggen/) und die Karten (icons/karten/) stehen bewusst nicht hier: Der Browser lädt nur die gezeigten.
   './icons/reiter/projekte.svg',
   './icons/reiter/aktivismus.svg',
   './icons/werkzeug.svg',
