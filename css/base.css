@@ -33,6 +33,29 @@
     --traum-schrift: #F4F2EE;
     /* Urlaube (Etappe 22): Meerblau, nur im Reiter Urlaube, nicht im Icon. Kontrast 7,5:1 zur Schrift */
     --farbe-urlaube: #6DB5C9;
+    /* Karte von Amrum (Schritt 22.2): Landkartenfarben, gleich in hell und dunkel. „mal“ = wie oft gelaufen (1, 2, 3 bis 5, öfter) */
+    --amrum-meer: #A9CFE0;
+    --amrum-watt: #CBC5B4;
+    --amrum-insel: #DDE5BE;
+    --amrum-feld: #CFDCA0;
+    --amrum-duene: #DCD3A2;
+    --amrum-strand: #F6EBC4;
+    --amrum-wald: #8DB07A;
+    --amrum-ort: #DED6D1;
+    --amrum-wasser: #8ABDD6;
+    --amrum-haeuser: #B3A299;
+    --amrum-rand: #8D877A;
+    --amrum-schutz: #2E6B45;
+    --amrum-strasse: #FFFFFF;
+    --amrum-wegrand: #A09A92;
+    --amrum-pfad: #8A5A2B;
+    --amrum-spur: #1B3F8F;
+    --amrum-schrift: #1C1B19;
+    --amrum-schein: rgba(255, 255, 255, 0.85);
+    --amrum-mal-0: #EE9BC0;
+    --amrum-mal-1: #D9539A;
+    --amrum-mal-2: #A81C6B;
+    --amrum-mal-3: #5F0A40;
     /* Status der Projekte (Wunsch der Person, 23.11.2026): Fläche hinter dem Wort, Schrift --schrift-auf-farbe (Kontrast über 5:1). Gleich in hell und dunkel. */
     --status-idee: #A47BD9;
     --status-laeuft: #E3C567;

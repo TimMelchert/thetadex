@@ -478,3 +478,4 @@ Prüfung gegen die Grundsätze (1.2):
 - **1.13.70** Karteikarten (Wunsch der Person, 28.12.2026): Die Übersicht zeigt SRE, Flora und Fauna, die Themen stehen als Unterbereiche darunter. „Gemischt lernen“ mischt alle Unterbereiche. Als gekonnt zählt eine Karte erst in Fach 5.
 - **1.14.0** Urlaube (Etappe 22, Wunsch der Person, 28.12.2026): Neuer Reiter mit Unterreiter „Länder“: Kontinente mit Umriss, darunter die Flaggen der besuchten Länder. Ein Tipp auf eine Flagge zeigt, wann und wo das war. Neues Blatt `reisen` im Sheet „Leben“.
 - **1.14.1** Urlaube (Wunsch der Person, 28.12.2026): Ein Tipp auf den Umriss eines Kontinents öffnet eine Karte mit allen Ländergrenzen, besuchte Länder sind grün gefüllt.
+- **1.14.2** Urlaube (Schritt 22.2, Wunsch der Person, 28.12.2026): Unterreiter „Amrum“ mit eigener Inselkarte. GPX-Dateien laden, je Strandabschnitt und Weg zählen, wie oft man dort war, Statistik nach Untergrund und Urlaub.

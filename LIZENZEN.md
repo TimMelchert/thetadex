@@ -150,3 +150,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
 Die Umrisse der Kontinente (`icons/kontinente/`) und die Karten mit den Ländergrenzen (`icons/karten/`) sind aus den Karten von Natural Earth (gemeinfrei, https://www.naturalearthdata.com) gezeichnet.
+
+## Karte von Amrum
+
+- Wo: `icons/karten/amrum.json`
+- Quelle: OpenStreetMap-Mitwirkende (https://www.openstreetmap.org/copyright), bezogen über die Overture Maps Foundation (https://overturemaps.org), Ausgabe 2026-12-16.0, zugeschnitten und vereinfacht.
+- Lizenz: Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/. Auch diese Datei steht unter der ODbL.

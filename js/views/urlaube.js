@@ -8,6 +8,7 @@ import { el, leeren, heute, MONATE, vergleiche } from '../ui/dom.js';
 import { api } from '../api.js';
 import { zeigeGespeichert } from '../ui/overlay.js';
 import { auswahlFeld } from '../ui/auswahl.js';
+import { amrumTeil } from './amrum.js';
 import { KONTINENTE, LAENDER, landKuerzel } from '../ui/laender.js';
 
 // SVG-Element bauen (el() aus dom.js kann nur HTML)
@@ -19,7 +20,8 @@ function svg(tag, attrs, kinder = []) {
 }
 
 const MAX_ORT = 200;
-const TEILE = [{ id: 'laender', titel: 'Länder' }];
+const TEILE = [{ id: 'laender', titel: 'Länder' }, { id: 'amrum', titel: 'Amrum' }];
+let teil = 'laender'; // zuletzt offener Unterreiter, nur im Arbeitsspeicher
 
 // Karten der Kontinente (icons/karten/<id>.json), je Karte nur einmal geladen: { breite, hoehe, laender: { DE: { d, p } } }.
 // d = Umriss, p = Mitte eines sehr kleinen Landes (bekommt einen grünen Punkt, sonst sähe man es nicht).
@@ -282,6 +284,19 @@ export function render(container, ctx) {
     }
     neuKnopf.disabled = !reisen;
 
+    // --- Unterreiter umschalten. Die Reisen laden erst, wenn „Länder“ offen ist. ---
+    const inhalt = el('div');
+    const knoepfe = TEILE.map((t) => ({ id: t.id, knopf: el('button', { class: 'ansicht', text: t.titel, attrs: { type: 'button' }, on: { click: () => { if (t.id !== teil) zeigeTeil(t.id); } } }) }));
+    function zeigeTeil(id) {
+        teil = id;
+        knoepfe.forEach((k) => k.knopf.setAttribute('aria-pressed', String(k.id === id)));
+        neuKnopf.hidden = id !== 'laender';
+        if (id === 'amrum') { inhalt.replaceChildren(amrumTeil()); return; }
+        inhalt.replaceChildren(ladeStatus, laenderBox, neuLaden);
+        zeigeLaender();
+        laden();
+    }
+
     container.append(
         el('div', { class: 'besitz-kopf' }, [
             el('h1', { class: 'bereich-titel titel-mit-emoji' }, [
@@ -290,13 +305,9 @@ export function render(container, ctx) {
             ]),
             neuKnopf
         ]),
-        el('div', { class: 'ansichten', attrs: { role: 'group', 'aria-label': 'Bereiche', 'data-unterreiter': true } },
-            TEILE.map((t) => el('button', { class: 'ansicht', text: t.titel, attrs: { type: 'button', 'aria-pressed': t.id === 'laender' ? 'true' : 'false' } }))),
-        ladeStatus,
-        laenderBox,
-        neuLaden,
+        el('div', { class: 'ansichten', attrs: { role: 'group', 'aria-label': 'Bereiche', 'data-unterreiter': true } }, knoepfe.map((k) => k.knopf)),
+        inhalt,
         dialog
     );
-    zeigeLaender();
-    laden();
+    zeigeTeil(ctx.teile[0] === 'amrum' ? 'amrum' : teil);
 }

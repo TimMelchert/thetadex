@@ -1889,3 +1889,39 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 .urlaub-karte .ist-besucht { fill: var(--erfolg); }
 .urlaub-karte circle { stroke: var(--schrift); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .urlaub-karte p { margin: 8px 0 0; }
+
+/* Urlaube → Amrum (Schritt 22.2): Inselkarte mit gelaufenen Wegen. Farben --amrum-… in css/base.css */
+.amrum-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: var(--abstand); }
+.amrum-kopf .knopf { margin: 0; }
+.amrum-kopf select { min-height: 44px; max-width: 100%; padding: 8px 12px; border: 1px solid var(--linie); border-radius: var(--rund); background: var(--hintergrund); color: var(--schrift); font: inherit; }
+.amrum-karte { position: relative; margin-top: 10px; }
+.amrum-karte canvas { display: block; width: 100%; height: min(68vh, 760px); min-height: 320px; border: 1px solid var(--linie); border-radius: var(--rund); background: var(--amrum-meer); touch-action: none; cursor: grab; }
+.amrum-zoom { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 6px; }
+.amrum-zoom button { width: 44px; height: 44px; padding: 0; border: 1px solid var(--linie); border-radius: var(--rund); background: var(--hintergrund); color: var(--schrift); font: inherit; font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.amrum-quelle { position: absolute; right: 6px; bottom: 6px; padding: 2px 6px; border-radius: 4px; background: var(--amrum-schein); color: var(--amrum-schrift); font-size: 0.75rem; }
+.amrum-auskunft { min-height: 2.8em; margin: 10px 0 0; }
+.amrum-legende { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 0.9rem; }
+.amrum-legende span { display: inline-flex; align-items: center; gap: 6px; }
+.amrum-legende i { width: 18px; height: 12px; border-radius: 3px; }
+.amrum-legende [data-mal="0"] { background: var(--amrum-mal-0); }
+.amrum-legende [data-mal="1"] { background: var(--amrum-mal-1); }
+.amrum-legende [data-mal="2"] { background: var(--amrum-mal-2); }
+.amrum-legende [data-mal="3"] { background: var(--amrum-mal-3); }
+.amrum-legende .amrum-schutz { height: 0; border-top: 2px dashed var(--erfolg); border-radius: 0; }
+.amrum-legende label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.amrum-legende input { width: 20px; height: 20px; }
+.amrum h2 { margin: 20px 0 0; font-size: 1.25rem; }
+.amrum h3 { margin: 20px 0 0; font-size: 1.05rem; }
+.amrum-arten, .amrum-rang, .amrum-gaenge { margin: 10px 0 0; padding: 0; list-style: none; }
+.amrum-arten li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin-top: 10px; }
+.amrum-balken { grid-column: 1 / -1; height: 10px; min-width: 3px; border: 1px solid var(--schrift-leise); border-radius: 5px; }
+.amrum-balken[data-art="strand"] { background: var(--amrum-strand); }
+.amrum-balken[data-art="watt"] { background: var(--amrum-watt); }
+.amrum-balken[data-art="duene"] { background: var(--amrum-duene); }
+.amrum-balken[data-art="wald"] { background: var(--amrum-wald); }
+.amrum-balken[data-art="ort"] { background: var(--amrum-ort); }
+.amrum-balken[data-art="wiese"] { background: var(--amrum-feld); }
+.amrum-rang li, .amrum-gaenge li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--linie); }
+.amrum-gaenge li > span { flex: 1; min-width: 0; }
+.amrum-gaenge li > span > * { display: block; }
+.amrum-gaenge .knopf { flex: 0 0 auto; margin: 0; }
