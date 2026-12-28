@@ -93,7 +93,7 @@ export function render(container) {
     }
 
     function allesLoeschen() {
-        if (!confirm('Passwörter und Script-Adressen von diesem Gerät löschen?')) return;
+        if (!confirm('Passwörter und Script-Adressen von diesem Gerät löschen?' + (lesen('amrum', []).some((g) => g.offen) ? ' Achtung: Amrum-Spaziergänge, die noch nicht in Drive sind, gehen dabei verloren.' : ''))) return;
         abmelden();
         wendeAussehenAn();
         location.hash = '#/';
