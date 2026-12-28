@@ -2,7 +2,7 @@
 // Hier stehen KEINE Script-Adressen und KEIN Passwort. Die gibt die Person in der Ersteinrichtung ein.
 
 // Muss exakt gleich sein wie VERSION in sw.js.
-export const VERSION = '1.13.67';
+export const VERSION = '1.13.69';
 
 // Welche Reiter sichtbar sind. false = Reiter wird ausgeblendet.
 export const features = {
@@ -15,6 +15,7 @@ export const features = {
     doener: true,
     visitenkarte: true,
     herbarium: true,
+    karteikarten: true,
     projekte: true,
     packlisten: true,
     traumtagebuch: true,
@@ -44,6 +45,8 @@ export const BEREICHE = [
     { id: 'doener',   titel: 'Döner',    oeffentlich: true, nurBreit: true },
     // Herbarium (13.2): wie die Visitenkarte am Handy nur als Kachel (Entscheidung der Person, 22.11.2026). Daten im Sheet „Leben“.
     { id: 'herbarium', titel: 'Herbarium', oeffentlich: false, skript: 'leben', nurBreit: true },
+    // Karteikarten (ab 1.13.68, Wunsch der Person, 28.12.2026): vorher Unterreiter „Karten“ im Herbarium. Dieselben Daten im Sheet „Leben“.
+    { id: 'karteikarten', titel: 'Karteikarten', oeffentlich: false, skript: 'leben', nurBreit: true },
     // Bucket List (14.2): ab 1.13.53 kein eigener Reiter mehr, sondern Unterreiter von „Projekte & Bucket“. #/bucketlist führt dorthin.
     // Packlisten (15.2): am Handy nur als Kachel (Wunsch der Person, 23.11.2026). Daten im Sheet „Leben“, nur die Person.
     { id: 'packlisten', titel: 'Packlisten', oeffentlich: false, skript: 'leben', nurBreit: true },

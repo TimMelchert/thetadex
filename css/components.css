@@ -106,6 +106,7 @@
 [data-symbol="doener"]   { --symbol: url("../icons/reiter/doener.svg"); }
 [data-symbol="visitenkarte"] { --symbol: url("../icons/reiter/visitenkarte.svg"); }
 [data-symbol="herbarium"] { --symbol: url("../icons/reiter/herbarium.svg"); }
+[data-symbol="karteikarten"] { --symbol: url("../icons/reiter/karteikarten.svg"); }
 [data-symbol="bucketlist"] { --symbol: url("../icons/reiter/bucketlist.svg"); }
 [data-symbol="packlisten"] { --symbol: url("../icons/reiter/packlisten.svg"); }
 [data-symbol="projekte"] { --symbol: url("../icons/reiter/projekte.svg"); }
@@ -1683,6 +1684,16 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 .herbar-karte > .herbar-marke { display: table; margin: 0 auto 12px; }
 .herbar-lern-knoepfe .knopf { min-height: 52px; }
 .herbar-sende:empty { display: none; }
+
+/* Karteikarten (1.13.68): Fachbereich mit Knopf zurück zur Übersicht */
+.kartei-zurueck { margin-top: var(--abstand); }
+.kartei-titel { margin: var(--abstand) 0 0; }
+.kartei-stand { margin-top: 8px; }
+.kartei-stand p { margin: 4px 0 0; }
+/* Balken „gekonnt“ je Fachbereich (1.13.69) */
+.kartei-balken { display: block; width: 100%; height: 10px; margin-top: 4px; overflow: hidden; border: 1px solid var(--linie); border-radius: 5px; background: var(--kachel); }
+.kartei-balken-fuell { display: block; height: 100%; background: var(--bereich); }
+.kartei-titel:focus, .besitz-ort:focus { outline: none; }
 
 /* Herbarium (13.4): Rückseite einer Karte mit Zeilenumbrüchen */
 .herbar-hinten { margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
