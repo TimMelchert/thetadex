@@ -20,6 +20,9 @@ const MAX_BILDER = 5;
 const WARTEN_TAGE = { 1: 0, 2: 1, 3: 3, 4: 7, 5: 14 };
 // Dran: noch nie gelernt, Fach 1, oder die Wartezeit des Fachs ist um
 const istDran = (k) => !k.gelernt_am || (k.fach || 1) <= 1 || plusTage(k.gelernt_am, WARTEN_TAGE[k.fach] || 0) <= heute();
+// Gekonnt (1.13.69): ab Fach 4, also mindestens dreimal hintereinander gewusst. Abgerundet, damit 100 % erst bei allen Karten steht.
+const GEKONNT_AB = 4;
+const gekonntProzent = (karten) => (karten.length ? Math.floor(karten.filter((k) => (k.fach || 1) >= GEKONNT_AB).length / karten.length * 100) : 0);
 // Gewählter Fachbereich und Lernstand der laufenden Runde. Bleiben, solange die Seite offen ist.
 // null = Übersicht aller Fachbereiche, '#flora' = Pflanzen, '#fauna' = Tiere, sonst eine Kategorie aus dem Blatt „karten“.
 let fachbereich = null;
@@ -456,6 +459,13 @@ export function render(container, ctx) {
         ]))));
     }
 
+    // Balken „so viel Prozent gekonnt“. Die Zahl steht immer als Text daneben, deshalb ist er für Vorleseprogramme unsichtbar.
+    function gekonntBalken(karten) {
+        const fuell = el('span', { class: 'kartei-balken-fuell' });
+        fuell.style.width = gekonntProzent(karten) + '%';
+        return el('span', { class: 'kartei-balken', attrs: { 'aria-hidden': 'true' } }, [fuell]);
+    }
+
     // --- Reiter Karteikarten: Übersicht der Fachbereiche, darin Fächer sehen und lernen (13.3, eigener Reiter ab 1.13.68) ---
     // Fachbereiche: Pflanzen, Tiere und jede Kategorie aus dem Blatt „karten“ (13.4). Ein neuer entsteht mit seiner ersten Karte.
     function waehleFachbereich(id) {
@@ -494,9 +504,11 @@ export function render(container, ctx) {
     const bereicheListe = el('div', { class: 'herbar-liste' });
     const uebersichtBox = el('div', {}, [kartenTitel, bereicheListe]);
     const fachTitel = el('h2', { class: 'kartei-titel', attrs: { tabindex: -1 } });
+    const standBox = el('div', { class: 'kartei-stand' });
     const wahlBox = el('div', {}, [
         el('button', { class: 'knopf knopf-zweit kartei-zurueck', text: '← Alle Fachbereiche', attrs: { type: 'button' }, on: { click: () => waehleFachbereich(null) } }),
         fachTitel,
+        standBox,
         el('div', { class: 'formular besitz-suche' }, [
             artenFilter,
             el('label', { class: 'besitz-schnell-haken herbar-haken', attrs: { for: 'herbar-k-alle' } }, [alleHaken, el('span', { text: 'Alle Karten lernen, auch die noch nicht dran sind' })])
@@ -533,8 +545,9 @@ export function render(container, ctx) {
             return el('li', { class: 'einkauf-zeile einkauf-lm' }, [
                 el('button', { class: 'einkauf-lm-wahl', attrs: { type: 'button' }, on: { click: () => waehleFachbereich(id) } }, [
                     el('span', { class: 'einkauf-lm-name', text: titel }),
-                    el('span', { class: 'leise einkauf-klein', text: karten.length === 1 ? '1 Karte' : karten.length + ' Karten' })
-                ]),
+                    el('span', { class: 'leise einkauf-klein', text: (karten.length === 1 ? '1 Karte' : karten.length + ' Karten') + (karten.length ? ' · ' + gekonntProzent(karten) + ' % gekonnt' : '') }),
+                    karten.length ? gekonntBalken(karten) : null
+                ].filter(Boolean)),
                 el('span', { class: 'herbar-nr' + (dran ? '' : ' leise'), text: dran + ' dran' })
             ]);
         })), el('p', { class: 'leise', text: 'Ein neuer Fachbereich entsteht mit seiner ersten Karte: „+ Neue Karte“ und den Namen eintippen.' }));
@@ -550,6 +563,7 @@ export function render(container, ctx) {
         drinFeld.hidden = fachbereich !== '#flora';
         kNeuKnopf.textContent = reich ? reich.neu : '+ Neue Karte';
         leeren(faecherBox);
+        leeren(standBox);
         leeren(kListe);
         lernBox.hidden = !runde;
         uebersichtBox.hidden = Boolean(runde) || fachbereich !== null;
@@ -564,6 +578,9 @@ export function render(container, ctx) {
         fuelleFilter(kGruppe, 'Alle Gruppen', [...new Set(alle.flatMap((p) => gruppenVon(p.gruppen)))].sort(vergleiche));
         fuelleFilter(kFamilie, 'Alle Familien', [...new Set(alle.map((p) => p.familie).filter(Boolean))].sort(vergleiche));
         fuelleFilter(kGattung, 'Alle Gattungen', [...new Set(alle.map(gattung).filter(Boolean))].sort(vergleiche));
+        // Stand des ganzen Fachbereichs, unabhängig vom Filter
+        const ganz = reich ? alle : daten.karten.filter((k) => k.kategorie === fachbereich);
+        if (ganz.length) standBox.append(gekonntBalken(ganz), el('p', { class: 'leise einkauf-klein', text: gekonntProzent(ganz) + ' % gekonnt (ab Fach ' + GEKONNT_AB + ')' }));
         const auswahl = kartenAuswahl();
         // Fünf Fächer: wie viele Karten darin liegen und wie viele davon heute dran sind
         for (let f = 1; f <= 5; f++) {

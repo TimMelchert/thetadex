@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.13.68** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.13.69** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -411,7 +411,7 @@ Diese Regeln gelten. Wer etwas daran ändert, ändert es hier mit. Ausnahmen von
   Am Handy nur als Kachel, am PC auch in der Seitenleiste (`nurBreit`). Der Eintrag „Herbarium“ im Besitz bleibt; die Inhalte des Herbariums kommen nicht in den Besitz (Wunsch der Person).
   Ziel: Pflanzen kennen und lernen; das Herbarium aus Papier führt die Person weiter, die App zeigt je Pflanze, ob sie darin ist. Später sollen Tiere (Fauna) dazukommen können.
   - **Herbarium** (ab 1.13.68 ohne Unterreiter, die Karten haben einen eigenen Reiter, Wunsch der Person, 28.12.2026): Pflanzenliste A–Z (deutscher Name, lateinischer Name, rechts „Nr. 12“ oder „fehlt noch“), Suche, Filter Gruppe, Familie, Herbarium; Tipp zeigt alle Angaben, darin „Im Herbarium“ mit Nummer, Funddatum, Fundort direkt ändern („Übernehmen“). „+ Neue Pflanze“ und „Bearbeiten“ öffnen das Formular.
-  - **Reiter Karteikarten** `#/karteikarten` (ab 1.13.68, Wunsch der Person, 28.12.2026; dieselbe Datei `js/views/herbarium.js`, `ctx.bereich.id` unterscheidet). Übersicht: eine Zeile je Fachbereich mit Zahl der Karten und „n dran“. Fest sind Pflanzen und Tiere (Blatt `arten`, `reich` = `flora` bzw. `fauna`), dazu jede Kategorie aus `karten`. „+ Neue Karte“ mit neuem Namen legt einen Fachbereich an; „Pflanzen“ und „Tiere“ sind dafür gesperrt.
+  - **Reiter Karteikarten** `#/karteikarten` (ab 1.13.68, Wunsch der Person, 28.12.2026; dieselbe Datei `js/views/herbarium.js`, `ctx.bereich.id` unterscheidet). Übersicht: eine Zeile je Fachbereich mit Zahl der Karten, „n dran“ und (ab 1.13.69, Wunsch der Person, 28.12.2026) einem Balken „x % gekonnt“. Gekonnt = ab Fach 4, also mindestens dreimal hintereinander gewusst (`GEKONNT_AB`, Vorschlag), abgerundet. Derselbe Balken steht im Fachbereich unter dem Titel und zählt dort immer alle Karten, auch mit Filter. Fest sind Pflanzen und Tiere (Blatt `arten`, `reich` = `flora` bzw. `fauna`), dazu jede Kategorie aus `karten`. „+ Neue Karte“ mit neuem Namen legt einen Fachbereich an; „Pflanzen“ und „Tiere“ sind dafür gesperrt.
     Im Fachbereich: Filter Gruppe, Familie, Gattung (Pflanzen und Tiere) und Herbarium (nur Pflanzen), die fünf Fächer, „Lernen (n)“ und die Liste mit „+ Neue Pflanze“, „+ Neues Tier“ oder „+ Neue Karte“.
     Tiere haben dieselben Felder wie Pflanzen, nur ohne „Im Herbarium“. Sie stehen nur bei den Karteikarten, nicht im Reiter Herbarium.
   - **Lernen mit 5 Fächern** (Leitner, bestätigt): neu = Fach 1. „Gewusst“ = ein Fach weiter (höchstens 5), „Nicht gewusst“ = Fach 1. Dran: Fach 1 immer, Fach 2 nach 1 Tag, 3 nach 3, 4 nach 7, 5 nach 14 Tagen (`WARTEN_TAGE`); Haken „Alle Karten“. Reihenfolge: niedrige Fächer zuerst, darin gemischt.
@@ -830,3 +830,4 @@ Letzte Versionen:
 - **1.13.66** Tracking: Die Tabelle passt ganz auf den Bildschirm, ein Tipp zeigt die ganze Reihe des Tages.
 - **1.13.67** Tracking: In der Karte des Tages steht bei Werten ohne Farbe ein Strich statt eines leeren Kreises.
 - **1.13.68** Karteikarten: eigener Reiter mit Übersicht der Fachbereiche, neu mit Tieren; das Herbarium zeigt nur noch die Pflanzenliste.
+- **1.13.69** Karteikarten: Balken je Fachbereich, wie viel Prozent der Karten gekonnt sind (ab Fach 4).
