@@ -22,6 +22,10 @@ export function schreiben(name, wert) {
     }
 }
 
+export function entfernen(name) {
+    try { localStorage.removeItem(VORSILBE + name); } catch (e) { /* gesperrt */ }
+}
+
 // Löscht alles, was Thetadex in diesem Gerät gespeichert hat.
 export function abmelden() {
     try {

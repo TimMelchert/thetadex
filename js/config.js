@@ -2,7 +2,7 @@
 // Hier stehen KEINE Script-Adressen und KEIN Passwort. Die gibt die Person in der Ersteinrichtung ein.
 
 // Muss exakt gleich sein wie VERSION in sw.js.
-export const VERSION = '1.14.2';
+export const VERSION = '1.14.3';
 
 // Welche Reiter sichtbar sind. false = Reiter wird ausgeblendet.
 export const features = {
@@ -76,5 +76,6 @@ export const SKRIPTE = [
     // Visitenkarte (ab 10.1): eigenes Passwort KARTE_PIN, die App schickt diesem Skript nie das Hauptpasswort
     { id: 'karte',    titel: 'Visitenkarte', test: 'ping', eigenesPasswort: 'karte_passwort' },
     // Aktivismus (ab 20.2): nur die Person, Hauptpasswort
-    { id: 'aktivismus', titel: 'Aktivismus', test: 'ping' }
+    { id: 'aktivismus', titel: 'Aktivismus', test: 'ping' },
+    { id: 'amrum',    titel: 'Amrum (Spaziergänge)', test: 'ping' }
 ];

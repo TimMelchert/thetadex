@@ -1,11 +1,13 @@
 // Urlaube → Unterreiter „Amrum“ (Schritt 22.2, docs/STAND.md 4 „Urlaube“): Inselkarte mit gelaufenen Wegen.
 // Spaziergänge kommen als GPX-Datei aus einer Wander-App, die auch bei gesperrtem Handy aufzeichnet.
 // Die Karte liegt in icons/karten/amrum.json (OpenStreetMap), kein Kartendienst erfährt etwas.
-// Bis es das Sheet „Amrum“ gibt, liegen die Spaziergänge nur in diesem Gerät (thetadex_amrum).
+// Die GPX-Datei kommt in den Drive-Ordner „Thetadex Amrum“, die verkleinerte Spur ins Sheet „Amrum“ (Skript „amrum“).
+// Im Gerät (thetadex_amrum) liegt eine Kopie der Spuren. Was noch nicht in Drive ist, wartet dort samt GPX-Text (thetadex_amrum_gpx_…).
 // Alle Punkte sind ganze Meter ab der linken oberen Ecke der Karte (x nach rechts, y nach unten).
 
 import { el, leeren, MONATE } from '../ui/dom.js';
-import { lesen, schreiben } from '../store.js';
+import { lesen, schreiben, entfernen as vergessen } from '../store.js';
+import { api } from '../api.js';
 import { zeigeGespeichert } from '../ui/overlay.js';
 
 const ARTEN = [
@@ -24,7 +26,8 @@ const STUFEN = [{ ab: 1, titel: '1-mal' }, { ab: 2, titel: '2-mal' }, { ab: 3, t
 const stufe = (n) => STUFEN.findLastIndex((s) => n >= s.ab);
 
 const MAX_ZOOM = 3;          // Pixel je Meter
-const MAX_DATEI = 20e6;
+const MAX_DATEI = 10e6;
+const MAX_SPUR = 49000;      // Zeichen, mehr passt nicht in eine Zelle
 const NAH = 15;              // so viele Meter neben dem Weg zählen noch (Handys messen ungenau)
 const MIN_ABSCHNITT = 50;    // so viele Meter muss man in einem Abschnitt laufen, damit er zählt
 const URLAUB_PAUSE = 14 * 864e5; // liegen mehr als 14 Tage dazwischen, beginnt ein neuer Urlaub
@@ -38,10 +41,32 @@ const tagText = (ms) => new Date(ms).toLocaleDateString('de-DE', { day: '2-digit
 const uhrText = (ms) => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 const wann = (g) => (g.start ? tagText(g.start) : 'ohne Datum');
 
-// Punkte als Abstände speichern ([x, y, dx, dy, …]), das spart viel Platz. auspacken macht daraus wieder [[x, y], …].
-function einpacken(punkte) {
-    return punkte.flatMap((p, i) => (i ? [p[0] - punkte[i - 1][0], p[1] - punkte[i - 1][1]] : p));
+// Eine Spur als kurzer Text: „s1:“, dann je Teil die Abstände von Punkt zu Punkt, Teile mit „.“ getrennt.
+// Jede Zahl wird zu ein bis drei Zeichen (5 Bit je Zeichen, das sechste sagt „es geht weiter“, wie bei Source Maps).
+const ZEICHEN = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+function einpacken(teile) {
+    const text = (zahl) => {
+        let n = zahl < 0 ? -zahl * 2 + 1 : zahl * 2, t = '';
+        do { t += ZEICHEN[(n & 31) | (n > 31 ? 32 : 0)]; n >>= 5; } while (n);
+        return t;
+    };
+    return 's1:' + teile.map((punkte) => punkte.map((p, i) => text(p[0] - (i ? punkte[i - 1][0] : 0)) + text(p[1] - (i ? punkte[i - 1][1] : 0))).join('')).join('.');
 }
+function spurTeile(spur) {
+    return spur.slice(3).split('.').map((teil) => {
+        const zahlen = [];
+        let n = 0, bit = 0;
+        for (const z of teil) {
+            const w = ZEICHEN.indexOf(z);
+            n |= (w & 31) << bit;
+            bit += 5;
+            if (!(w & 32)) { zahlen.push(n & 1 ? -(n >> 1) : n >> 1); n = bit = 0; }
+        }
+        return auspacken(zahlen);
+    });
+}
+
+// Kartendaten: [x, y, dx, dy, …] → [[x, y], …]
 function auspacken(liste) {
     const punkte = [];
     let x = 0, y = 0;
@@ -109,7 +134,7 @@ function vereinfachen(punkte, grenze) {
     return punkte.filter((_, i) => behalten.has(i));
 }
 
-// GPX-Text → { start, ende, teile } oder ein Fehler mit Text für die Person
+// GPX-Text → { start, ende, spur } oder ein Fehler mit Text für die Person
 function gpxLesen(text) {
     const xml = new DOMParser().parseFromString(text, 'application/xml');
     if (xml.getElementsByTagName('parsererror').length || !xml.getElementsByTagNameNS('*', 'gpx').length) throw new Error('keine GPX-Datei');
@@ -145,16 +170,16 @@ function gpxLesen(text) {
         fertig();
     });
     if (!teile.length) throw new Error('liegt nicht auf Amrum');
-    return { start, ende, teile: teile.map((t) => einpacken(vereinfachen(t, 3))) };
+    return { start, ende, spur: einpacken(teile.map((t) => vereinfachen(t, 3))) };
 }
 
 // Welche Wege, Abschnitte und Untergründe hat ein Spaziergang berührt? Wege und Abschnitte zählen je Spaziergang einmal.
-function auswerten(teile) {
+function auswerten(spur) {
     const ctx = document.createElement('canvas').getContext('2d');
     const drin = (pfad, p) => ctx.isPointInPath(pfad, p[0], p[1], 'evenodd');
     const f = karte.flaechen;
     const arten = {}, abschnitte = new Map(), raster = new Map();
-    teile.map(auspacken).forEach((punkte) => {
+    spurTeile(spur).forEach((punkte) => {
         const dicht = verdichten(punkte, 10);
         dicht.forEach((p, i) => {
             const feld = Math.floor(p[0] / NAH) + ',' + Math.floor(p[1] / NAH);
@@ -215,12 +240,16 @@ export function amrumTeil() {
     let spuren = false;
     let zaehler = { wege: new Map(), abschnitte: new Map() }; // Nummer oder Name → Liste der Spaziergänge
     let gewaehlt = null;   // angetippter Weg oder Abschnitt
+    let sendet = false;    // gegen doppeltes Senden
+    let driveFehler = '';
     const sicht = { x: 0, y: 0, z: 0 }; // Mitte in Metern, Pixel je Meter
 
     const leinwand = el('canvas', { attrs: { tabindex: '0', role: 'img', 'aria-label': 'Karte von Amrum. Verschieben mit den Pfeiltasten, Zoomen mit Plus und Minus.' } });
     const status = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' }, text: 'Lädt Karte …' });
     const auskunft = el('p', { class: 'amrum-auskunft', attrs: { role: 'status', 'aria-live': 'polite' } });
     const zusammen = el('div');
+    const driveText = el('p', { class: 'leise amrum-drive', attrs: { role: 'status', 'aria-live': 'polite' } });
+    const driveKnopf = el('button', { class: 'knopf knopf-zweit', text: 'Mit Drive abgleichen', attrs: { type: 'button' }, on: { click: () => abgleichen() } });
     const wahl = el('select', { attrs: { 'aria-label': 'Zeitraum' }, on: { change: () => { filter = wahl.value; rechnen(); } } });
     const spurenHaken = el('input', { attrs: { type: 'checkbox' }, on: { change: () => { spuren = spurenHaken.checked; zeichnen(); } } });
     const datei = el('input', { attrs: { type: 'file', multiple: true, hidden: true }, on: { change: () => dateienLaden() } });
@@ -267,7 +296,7 @@ export function amrumTeil() {
         c.globalAlpha = 1;
         c.strokeStyle = farbe('rand');
         c.lineWidth = px * 0.6;
-        if (z > 0.08) karte.abschnitte.forEach((a) => c.stroke(a.pfad));
+        if (z > 0.15) karte.abschnitte.forEach((a) => c.stroke(a.pfad));
 
         c.strokeStyle = farbe('schutz');
         c.lineWidth = px * 1.5;
@@ -295,7 +324,7 @@ export function amrumTeil() {
         if (spuren) {
             c.strokeStyle = farbe('spur');
             c.lineWidth = px * 1.8;
-            sichtbare().forEach((g) => g.teile.forEach((t) => c.stroke(linie(auspacken(t)))));
+            sichtbare().forEach((g) => spurTeile(g.spur).forEach((t) => c.stroke(linie(t))));
         }
         if (gewaehlt) {
             c.strokeStyle = farbe('schrift');
@@ -330,7 +359,7 @@ export function amrumTeil() {
             if (rang === 3 && z < 0.12) return;
             schreibe(text, ...ort(x, y), [0, 15, 13, 12][rang], rang === 1);
         });
-        if (z > 0.13) {
+        if (z > 0.22) {
             karte.abschnitte.forEach((a) => {
                 if (!a.mitte) a.mitte = mitte(a.pfad);
                 if (a.mitte) schreibe(a.name, ...ort(...a.mitte), 11, false);
@@ -527,7 +556,7 @@ export function amrumTeil() {
         filter = g.id;
         spuren = spurenHaken.checked = true;
         rechnen();
-        const punkte = g.teile.flatMap(auspacken);
+        const punkte = spurTeile(g.spur).flat();
         const [x, y] = [0, 1].map((k) => punkte.map((p) => p[k]));
         const [x0, x1, y0, y1] = [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)];
         Object.assign(sicht, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: 0.85 * Math.min(leinwand.clientWidth / Math.max(200, x1 - x0), leinwand.clientHeight / Math.max(200, y1 - y0)) });
@@ -535,11 +564,21 @@ export function amrumTeil() {
         leinwand.scrollIntoView({ block: 'center' });
     }
 
-    function entfernen(g, name) {
-        if (!confirm('Diesen Spaziergang löschen (' + name + ')?')) return;
-        const rest = gaenge.filter((x) => x !== g);
-        if (!schreiben('amrum', rest)) { status.textContent = 'NICHT gelöscht: Der Speicher im Gerät ist gesperrt.'; return; }
-        gaenge = rest;
+    // Noch nicht in Drive: nur hier löschen. Sonst zuerst im Skript, damit nichts wiederkommt.
+    async function entfernen(g, name) {
+        if (!confirm('Diesen Spaziergang löschen (' + name + ')?' + (g.offen ? '' : ' Die GPX-Datei kommt in den Papierkorb von Drive.'))) return;
+        if (g.offen && sendet) { status.textContent = 'Wird gerade gesendet. Bitte gleich nochmal versuchen.'; return; }
+        if (!g.offen) {
+            status.textContent = 'Lösche …';
+            try {
+                await api('amrum', 'spaziergang_loeschen', { id: g.id });
+            } catch (e) {
+                if (e.code !== 'fehlt') { status.textContent = 'NICHT gelöscht: ' + e.message; return; }
+            }
+        }
+        gaenge = gaenge.filter((x) => x.id !== g.id);
+        status.textContent = schreiben('amrum', gaenge) ? '' : 'Der Speicher im Gerät ist gesperrt.';
+        vergessen('amrum_gpx_' + g.id);
         rechnen();
     }
 
@@ -553,24 +592,75 @@ export function amrumTeil() {
         for (const d of dateien) {
             try {
                 if (d.size > MAX_DATEI) throw new Error('zu groß');
-                const g = gpxLesen(await d.text());
-                const gleich = (x) => x.start === g.start && x.ende === g.ende && JSON.stringify(x.teile) === JSON.stringify(g.teile);
-                if ([...gaenge, ...neu].some(gleich)) throw new Error('schon geladen');
-                neu.push({ id: 'g' + crypto.randomUUID(), ...g, ergebnis: auswerten(g.teile) });
+                const text = await d.text();
+                const g = gpxLesen(text);
+                if (g.spur.length > MAX_SPUR) throw new Error('zu lang, bitte in mehreren Dateien aufzeichnen');
+                if (gaenge.some((x) => x.start === g.start && x.ende === g.ende && x.spur === g.spur)) throw new Error('schon geladen');
+                const gang = { id: 'g' + crypto.randomUUID(), ...g, offen: true, ergebnis: auswerten(g.spur) };
+                // Beides muss im Gerät liegen, bevor es als geladen gilt: So geht ohne Netz nichts verloren
+                if (!schreiben('amrum_gpx_' + gang.id, text) || !schreiben('amrum', [...gaenge, gang])) {
+                    vergessen('amrum_gpx_' + gang.id);
+                    throw new Error('der Speicher im Gerät ist voll. Bitte mit Internet erst die wartenden Spaziergänge senden');
+                }
+                gaenge = [...gaenge, gang];
+                neu.push(gang);
             } catch (e) {
                 probleme.push('„' + d.name + '“: ' + e.message);
             }
         }
         ladeKnopf.disabled = false;
-        if (neu.length && !schreiben('amrum', [...gaenge, ...neu])) {
-            status.textContent = 'NICHT gespeichert: Der Speicher im Gerät ist voll oder gesperrt.';
-            return;
-        }
         status.textContent = probleme.length ? 'Nicht geladen: ' + probleme.join(', ') : '';
         if (!neu.length) return;
-        gaenge = [...gaenge, ...neu];
         zeigeGespeichert('Geladen', zahl(neu.length, 'Spaziergang', 'Spaziergänge'));
         if (neu.length === 1) zeigeGang(neu[0]); else { filter = 'alle'; rechnen(); }
+        abgleichen();
+    }
+
+    // --- Drive: Wartendes senden, dann die Liste aus dem Sheet holen ---
+    async function abgleichen() {
+        const eingerichtet = Boolean((lesen('skripte', {}) || {}).amrum);
+        if (sendet || !eingerichtet) { zeigeDrive(eingerichtet ? driveFehler : 'einrichten'); return; }
+        sendet = true;
+        driveKnopf.disabled = true;
+        driveFehler = '';
+        try {
+            for (let g; (g = gaenge.find((x) => x.offen));) {
+                driveText.textContent = 'Sende nach Drive … noch ' + gaenge.filter((x) => x.offen).length;
+                await api('amrum', 'spaziergang_speichern', { id: g.id, start: g.start, ende: g.ende, spur: g.spur, gpx: lesen('amrum_gpx_' + g.id, '') });
+                gaenge = gaenge.map((x) => (x.id === g.id ? { ...x, offen: undefined } : x));
+                // Den GPX-Text erst vergessen, wenn auch „gesendet“ gespeichert ist
+                if (schreiben('amrum', gaenge)) vergessen('amrum_gpx_' + g.id);
+            }
+            driveText.textContent = 'Lade aus Drive …';
+            const antwort = await api('amrum', 'spaziergaenge');
+            const alt = new Map(gaenge.map((g) => [g.id, g]));
+            const vomSkript = antwort.spaziergaenge.filter((g) => /^s1:[A-Za-z0-9_.-]+$/.test(g.spur)).map((g) => {
+                const da = alt.get(g.id);
+                return da && da.spur === g.spur ? { ...da, offen: undefined } : { ...g, ergebnis: auswerten(g.spur) };
+            });
+            const ids = new Set(vomSkript.map((g) => g.id));
+            const vorher = gaenge.map((g) => g.id).join();
+            // Während des Ladens neu dazugekommene warten weiter
+            gaenge = [...vomSkript, ...gaenge.filter((g) => g.offen && !ids.has(g.id))];
+            schreiben('amrum', gaenge);
+            if (vorher !== gaenge.map((g) => g.id).join()) rechnen();
+        } catch (e) {
+            driveFehler = e.message;
+        } finally {
+            sendet = false;
+            driveKnopf.disabled = false;
+        }
+        zeigeDrive(driveFehler);
+        if (!driveFehler && gaenge.some((g) => g.offen)) abgleichen();
+    }
+
+    function zeigeDrive(fehler) {
+        const warten = gaenge.filter((g) => g.offen).length;
+        const rest = warten ? zahl(warten, 'Spaziergang wartet', 'Spaziergänge warten') + ' noch in diesem Gerät. ' : '';
+        driveKnopf.hidden = fehler === 'einrichten';
+        if (fehler === 'einrichten') driveText.textContent = rest + 'Für Drive bitte unter Einstellungen die Script-Adresse für „Amrum“ eintragen. Bis dahin die GPX-Dateien aufheben, Abmelden löscht sie hier.';
+        else if (fehler) driveText.textContent = rest + 'Drive nicht erreicht: ' + fehler;
+        else driveText.textContent = 'Alle GPX-Dateien liegen in Drive im Ordner „Thetadex Amrum“.';
     }
 
     const knopf = (text, titel, fn) => el('button', { text, attrs: { type: 'button', 'aria-label': titel, title: titel }, on: { click: fn } });
@@ -589,7 +679,8 @@ export function amrumTeil() {
             el('label', {}, [spurenHaken, 'Genaue Spuren zeigen'])
         ]),
         zusammen,
-        el('p', { class: 'leise', text: 'Die Spaziergänge liegen zurzeit nur in diesem Gerät. Hebe die GPX-Dateien auf: Abmelden löscht sie hier.' })
+        driveText,
+        driveKnopf
     ]);
 
     new ResizeObserver(() => zeichnen()).observe(leinwand);
@@ -605,9 +696,10 @@ export function amrumTeil() {
         ladeKnopf.disabled = false;
         // Neue Kartendaten: alte Spaziergänge einmal neu auswerten
         const alt = gaenge.filter((g) => !g.ergebnis || g.ergebnis.stand !== karte.stand);
-        if (alt.length) { alt.forEach((g) => { g.ergebnis = auswerten(g.teile); }); schreiben('amrum', gaenge); }
+        if (alt.length) { alt.forEach((g) => { g.ergebnis = auswerten(g.spur); }); schreiben('amrum', gaenge); }
         ganzeInsel();
         rechnen();
+        abgleichen();
     })();
 
     return box;
