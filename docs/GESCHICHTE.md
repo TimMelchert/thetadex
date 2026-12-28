@@ -475,3 +475,4 @@ Prüfung gegen die Grundsätze (1.2):
 - **1.13.67** Tracking (Wunsch der Person, 28.12.2026): In der Karte des Tages steht bei Werten ohne Farbe ein Strich statt eines leeren Kreises.
 - **1.13.68** Karteikarten (Wunsch der Person, 28.12.2026): Aus dem Unterreiter „Karten“ im Herbarium ist ein eigener Reiter geworden, mit Übersicht der Fachbereiche und wie viele Karten heute dran sind. Neu ist der Fachbereich Tiere. Karten und Lernstand bleiben, das Skript ändert sich nicht.
 - **1.13.69** Karteikarten (Wunsch der Person, 28.12.2026): Je Fachbereich zeigt ein Balken, wie viel Prozent der Karten gekonnt sind. Als gekonnt zählt eine Karte ab Fach 4.
+- **1.14.0** Urlaube (Etappe 22, Wunsch der Person, 28.12.2026): Neuer Reiter mit Unterreiter „Länder“: Kontinente mit Umriss, darunter die Flaggen der besuchten Länder. Ein Tipp auf eine Flagge zeigt, wann und wo das war. Neues Blatt `reisen` im Sheet „Leben“.
