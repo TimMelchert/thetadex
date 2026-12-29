@@ -13,10 +13,6 @@ export function render(container) {
     const skripte = lesen('skripte', {}) || {};
     const meldung = el('p', { class: 'meldung', attrs: { role: 'status', 'aria-live': 'polite' } });
 
-    const passwortFeld = el('input', {
-        attrs: { id: 'feld-passwort', type: 'password', autocomplete: 'current-password', placeholder: lesen('passwort') ? 'gespeichert – nur zum Ändern ausfüllen' : '' }
-    });
-
     const adressFelder = SKRIPTE.map((s) => ({
         id: s.id,
         feld: el('input', {
@@ -34,10 +30,21 @@ export function render(container) {
         })
     }));
 
-    // Eine aufklappbare Zeile je Skript (ab 1.14.8): Reiter, die daran hängen, und ihr Zustand. Offen sind Adresse und eigenes Passwort.
+    // Das Passwort (ab 1.14.10, Wunsch der Person, 29.12.2026) steht in jeder Zeile, es bleibt aber eins für alle Skripte:
+    // Tippen in einer Zeile füllt die Felder der anderen mit. Skripte mit eigenem Passwort haben stattdessen ihres.
+    const passwortFelder = SKRIPTE.filter((s) => !s.eigenesPasswort).map((s) => ({
+        id: s.id,
+        feld: el('input', {
+            attrs: { id: 'feld-passwort-' + s.id, type: 'password', autocomplete: 'current-password', placeholder: lesen('passwort') ? 'gespeichert – nur zum Ändern ausfüllen' : '' },
+            on: { input: (ev) => passwortFelder.forEach((f) => { if (f.feld !== ev.target) f.feld.value = ev.target.value; }) }
+        })
+    }));
+
+    // Eine aufklappbare Zeile je Skript (ab 1.14.8): Reiter, die daran hängen, und ihr Zustand. Offen sind Adresse und Passwort.
     const zeilen = adressFelder.map((a) => {
         const reiter = BEREICHE.filter((b) => features[b.id] && (b.skript === a.id || b.id === a.id));
         const eigenes = eigeneFelder.find((f) => f.id === a.id);
+        const passwort = eigenes || passwortFelder.find((f) => f.id === a.id);
         const zustand = el('span', { class: 'einst-zustand' });
         const fehler = el('p', { class: 'einst-fehler', attrs: { hidden: true } });
         const knoten = el('details', { class: 'einst-zeile', attrs: { 'data-bereich': reiter.length ? reiter[0].id : 'urlaube' } }, [
@@ -49,11 +56,11 @@ export function render(container) {
                 fehler,
                 el('label', { text: 'Script-Adresse', attrs: { for: a.feld.id } }),
                 a.feld,
-                ...(eigenes ? [
-                    el('label', { text: 'Eigenes Passwort', attrs: { for: eigenes.feld.id } }),
-                    eigenes.feld,
-                    el('p', { class: 'leise', text: 'Nicht dasselbe wie oben. Die Adresse dieses Skripts steht in jedem Link, darum hat es ein eigenes Passwort.' })
-                ] : [])
+                el('label', { text: eigenes ? 'Eigenes Passwort' : 'Passwort', attrs: { for: passwort.feld.id } }),
+                passwort.feld,
+                el('p', { class: 'leise', text: eigenes
+                    ? 'Nicht dasselbe wie in den anderen Zeilen. Die Adresse dieses Skripts steht in jedem Link, darum hat es ein eigenes Passwort.'
+                    : 'Gilt für alle Zeilen außer „Visitenkarte“. Einmal eintragen reicht.' })
             ])
         ]);
         const zeile = {
@@ -68,7 +75,7 @@ export function render(container) {
             },
             gespeichert() { zeile.setze((lesen('skripte', {}) || {})[a.id] ? 'eingetragen' : 'leer'); }
         };
-        [a.feld, eigenes && eigenes.feld].filter(Boolean).forEach((f) => f.addEventListener('input', () => zeile.setze('nicht gespeichert')));
+        [a.feld, passwort.feld].forEach((f) => f.addEventListener('input', () => zeile.setze('nicht gespeichert')));
         zeile.gespeichert();
         return zeile;
     });
@@ -87,21 +94,22 @@ export function render(container) {
             }
             neu[a.id] = wert;
         }
-        const pw = passwortFeld.value;
+        const pw = passwortFelder[0].feld.value;
         if (!pw && !lesen('passwort')) {
             meldung.textContent = 'Bitte ein Passwort eintragen.';
-            passwortFeld.focus();
+            // In der ersten Zeile mit Adresse, sonst in der ersten überhaupt
+            const ziel = passwortFelder.find((f) => neu[f.id]) || passwortFelder[0];
+            zeilen.find((z) => z.id === ziel.id).knoten.open = true;
+            ziel.feld.focus();
             return;
         }
         const ok = schreiben('skripte', neu) && (!pw || schreiben('passwort', pw))
             && eigeneFelder.every((f) => !f.feld.value || schreiben(f.name, f.feld.value));
-        passwortFeld.value = '';
-        eigeneFelder.forEach((f) => {
+        [...passwortFelder, ...eigeneFelder].forEach((f) => {
             if (ok && f.feld.value) f.feld.setAttribute('placeholder', 'gespeichert – nur zum Ändern ausfüllen');
             f.feld.value = '';
         });
         meldung.textContent = ok ? 'Gespeichert.' : 'Konnte nicht speichern. Ist der private Modus des Browsers an?';
-        if (ok) passwortFeld.setAttribute('placeholder', 'gespeichert – nur zum Ändern ausfüllen');
         if (ok) zeilen.forEach((z) => z.gespeichert());
         // Welche Reiter sichtbar sind, hängt an den Adressen (Schritt 4.5)
         if (ok) window.dispatchEvent(new Event('thetadex-skripte'));
@@ -146,10 +154,7 @@ export function render(container) {
     const pruefKnopf = el('button', { class: 'knopf knopf-zweit', text: 'Verbindung prüfen', attrs: { type: 'button' }, on: { click: pruefen } });
 
     const formular = el('form', { class: 'formular einst-formular', attrs: { novalidate: true }, on: { submit: speichern } }, [
-        el('label', { text: 'Passwort', attrs: { for: 'feld-passwort' } }),
-        passwortFeld,
-        el('h3', { text: 'Reiter und ihre Adressen' }),
-        el('p', { class: 'leise', text: 'Nur Reiter mit eingetragener Adresse erscheinen. Tippe auf eine Zeile, um die Adresse zu ändern.' }),
+        el('p', { class: 'leise', text: 'Nur Reiter mit eingetragener Adresse erscheinen. Tippe auf eine Zeile, um Adresse und Passwort zu ändern.' }),
         el('div', { class: 'einst-liste' }, zeilen.map((z) => z.knoten)),
         el('div', { class: 'einst-knoepfe' }, [
             el('button', { class: 'knopf', text: 'Speichern', attrs: { type: 'submit' } }),
