@@ -63,9 +63,6 @@
 
 .meldung { margin-top: 12px; font-weight: 600; min-height: 1.5em; }
 
-.pruefliste { padding-left: 20px; margin: 12px 0 0; }
-.pruefliste li { margin-bottom: 4px; }
-
 .update-hinweis {
     position: fixed;
     left: var(--abstand);
@@ -320,6 +317,24 @@
 [data-unterreiter] { scroll-margin-top: calc(var(--kopf-hoehe, 0px) + 8px); }
 /* Aussehen in den Einstellungen: ohne Bereichsfarbe, schwarz-weiß */
 .aussehen-wahl .ansicht[aria-pressed="true"] { background: var(--knopf-grund); color: var(--knopf-schrift); }
+
+/* Einstellungen (ab 1.14.8): je Skript eine aufklappbare Zeile mit Zustand rechts */
+.einst-formular { margin-top: 0; }
+.einst-liste { display: flex; flex-direction: column; gap: 8px; }
+.einst-zeile { background: var(--kachel); border-left: 6px solid var(--bereich); border-radius: var(--rund); }
+.einst-zeile > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 14px; cursor: pointer; list-style: none; }
+.einst-zeile > summary::-webkit-details-marker { display: none; }
+.einst-name { min-width: 0; font-weight: 600; line-height: 1.3; }
+.einst-zustand { flex: 0 0 auto; font-size: 0.85rem; color: var(--schrift-leise); }
+.einst-zustand::after { content: "›"; display: inline-block; margin-left: 8px; font-size: 1.1rem; }
+.einst-zeile[open] .einst-zustand::after { transform: rotate(90deg); }
+.einst-zustand[data-art="gut"] { color: var(--plus-schrift); font-weight: 600; }
+.einst-zustand[data-art="schlecht"], .einst-fehler { color: var(--minus-schrift); font-weight: 600; }
+.einst-fehler { margin: 0; }
+.einst-felder { display: flex; flex-direction: column; gap: 6px; padding: 0 14px 14px; }
+.einst-felder p { margin: 0; }
+.einst-knoepfe { display: flex; flex-wrap: wrap; gap: 10px; margin-top: var(--abstand); }
+.einst-knoepfe .knopf { margin-top: 0; }
 
 /* Vergleich aller Kriterien */
 .vergleich-gruppe {
