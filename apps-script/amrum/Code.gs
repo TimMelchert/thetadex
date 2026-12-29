@@ -1,13 +1,16 @@
 // =====================================================
 // AMRUM – Apps Script (Etappe 22, Schritt 22.2)
 // An das Sheet „Amrum“ gebunden. Passwörter stehen NICHT hier, sondern in den Skripteigenschaften:
-// APP_PIN (Thetadex, darf alles) und AUFNAHME_PIN (Android-App „Amrum Spuren“, darf nur Spaziergänge hochladen, nichts lesen).
+// APP_PIN (Thetadex, darf alles), AUFNAHME_PIN (Android-App „Amrum Spuren“, darf nur Spaziergänge hochladen, nichts lesen)
+// und FAMILIE_PIN (Familien-Link: alle Spaziergänge sehen und eigene laden, nicht löschen, keine GPX-Dateien von außerhalb der Insel).
 // Je Spaziergang eine Zeile mit der verkleinerten Spur, die ganze GPX-Datei liegt im privaten Drive-Ordner „Thetadex Amrum“.
 // Festlegungen: docs/STAND.md, Abschnitt 4 „Urlaube“
 // =====================================================
 
 var BLATT_ = "spaziergaenge";
-var KOPF_ = ["id", "start", "ende", "spur", "datei", "erstellt_am", "geloescht"];
+var KOPF_ = ["id", "start", "ende", "spur", "datei", "erstellt_am", "geloescht", "name"];
+var MAX_NAME_ = 40;
+var INSEL_ = { nord: 54.75, sued: 54.58, west: 8.2, ost: 8.5 };   // etwas größer als die Karte
 var ORDNER_NAME_ = "Thetadex Amrum";
 var MAX_ZEILEN_ = 5000;
 var MAX_GPX_ = 10000000;                                  // Zeichen
@@ -37,6 +40,10 @@ function einrichten() {
   if (!aufnahme) Logger.log("Hinweis: Ohne die Skripteigenschaft AUFNAHME_PIN lädt die Android-App nichts hoch.");
   else if (aufnahme === app) Logger.log("ACHTUNG: AUFNAHME_PIN muss anders sein als APP_PIN.");
   else if (aufnahme.length < 10) Logger.log("ACHTUNG: AUFNAHME_PIN ist kurz. Besser mindestens 10 Zeichen.");
+  var familie = props.getProperty("FAMILIE_PIN");
+  if (!familie) Logger.log("Hinweis: Ohne die Skripteigenschaft FAMILIE_PIN ist der Familien-Link zu.");
+  else if (familie === app || familie === aufnahme) Logger.log("ACHTUNG: FAMILIE_PIN muss anders sein als APP_PIN und AUFNAHME_PIN.");
+  else if (familie.length < 12) Logger.log("ACHTUNG: FAMILIE_PIN ist zu kurz und gilt darum nicht. Mindestens 12 Zeichen.");
   Logger.log("Fertig.");
 }
 
@@ -63,7 +70,7 @@ function jsonOut_(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-// Prüft das Passwort und sperrt nach 5 Fehlversuchen für 15 Minuten. Liefert 'person', 'aufnahme', 'falsch' oder 'gesperrt'.
+// Prüft das Passwort und sperrt nach 5 Fehlversuchen für 15 Minuten. Liefert 'person', 'aufnahme', 'familie', 'falsch' oder 'gesperrt'.
 function pruefePin_(pin) {
   var cache = CacheService.getScriptCache();
   var fehler = Number(cache.get('pin_fehler') || 0);
@@ -79,8 +86,17 @@ function pruefePin_(pin) {
   // Setzt die Fehlversuche nicht zurück: Sonst könnte man damit APP_PIN unbegrenzt durchprobieren
   var aufnahme = props.getProperty('AUFNAHME_PIN');
   if (aufnahme && ist === aufnahme) return 'aufnahme';
+  var familie = props.getProperty('FAMILIE_PIN');
+  if (familie && familie.length >= 12 && ist === familie) return 'familie';
   cache.put('pin_fehler', String(fehler + 1), 900);
   return 'falsch';
+}
+
+function bereinigeText_(text, maxLaenge) {
+  var t = String(text == null ? "" : text).replace(/[\r\n\t]+/g, " ").trim();
+  if (t.length > maxLaenge) t = t.substring(0, maxLaenge);
+  if (/^[=+\-@]/.test(t)) t = "'" + t;
+  return t;
 }
 
 // Spaltennummer (ab 0) je Name aus der Kopfzeile
@@ -119,6 +135,13 @@ function zeit_(v) {
 
 // --- 3. EINSTIEGSPUNKTE ---
 
+// Was jede Rolle schreiben darf. Löschen darf nur die Person.
+var SCHREIBEN_ = {
+  person: { spaziergang_speichern: speichern_, spaziergang_loeschen: loeschen_, spur_ergaenzen: ergaenzen_, spaziergang_hochladen: hochladen_ },
+  familie: { spaziergang_speichern: speichern_, spur_ergaenzen: ergaenzen_, spaziergang_hochladen: hochladen_ },
+  aufnahme: { spaziergang_hochladen: hochladen_ }
+};
+
 // Direkter Aufruf der URL liefert keine Daten
 function doGet() {
   return jsonOut_({ status: "Amrum API" });
@@ -136,17 +159,15 @@ function doPost(e) {
 
   var status = pruefePin_(data.pin);
   if (status === 'gesperrt') return jsonOut_({ error: "gesperrt", message: "Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen." });
-  if (status !== 'person' && status !== 'aufnahme') return jsonOut_({ error: "pin", message: "Passwort falsch" });
+  if (!Object.prototype.hasOwnProperty.call(SCHREIBEN_, status)) return jsonOut_({ error: "pin", message: "Passwort falsch" });
 
   try {
     var aktion = String(data.action || "");
     if (aktion === "ping") return jsonOut_({ ok: true, rolle: status });
-    if (status === 'person' && aktion === "spaziergaenge") return jsonOut_(spaziergaenge_());
-    if (status === 'person' && aktion === "gpx_lesen") return jsonOut_(gpxLesen_(data));
+    if (status !== 'aufnahme' && aktion === "spaziergaenge") return jsonOut_(spaziergaenge_());
+    if (status !== 'aufnahme' && aktion === "gpx_lesen") return jsonOut_(gpxLesen_(data, status === 'familie'));
 
-    var aktionen = status === 'person'
-      ? { spaziergang_speichern: speichern_, spaziergang_loeschen: loeschen_, spur_ergaenzen: ergaenzen_, spaziergang_hochladen: hochladen_ }
-      : { spaziergang_hochladen: hochladen_ };
+    var aktionen = SCHREIBEN_[status];
     if (!Object.prototype.hasOwnProperty.call(aktionen, aktion)) return jsonOut_({ error: "aktion", message: "Unbekannte Aktion" });
 
     // Schreiben: Es kann immer nur ein Schreibzugriff gleichzeitig laufen
@@ -172,9 +193,9 @@ function spaziergaenge_() {
   });
   return {
     spaziergaenge: da.filter(function (z) { return SPUR_MUSTER_.test(String(z[t.sp.spur])); }).map(function (z) {
-      return { id: String(z[t.sp.id]), start: Number(z[t.sp.start]) || null, ende: Number(z[t.sp.ende]) || null, spur: String(z[t.sp.spur]) };
+      return { id: String(z[t.sp.id]), start: Number(z[t.sp.start]) || null, ende: Number(z[t.sp.ende]) || null, spur: String(z[t.sp.spur]), name: String(z[t.sp.name]) };
     }),
-    neu: da.filter(function (z) { return String(z[t.sp.spur]) === ""; }).map(function (z) { return String(z[t.sp.id]); })
+    neu: da.filter(function (z) { return String(z[t.sp.spur]) === ""; }).map(function (z) { return { id: String(z[t.sp.id]), name: String(z[t.sp.name]) }; })
   };
 }
 
@@ -204,7 +225,7 @@ function ablegen_(data, spur) {
 
   var name = "Amrum " + (start ? Utilities.formatDate(new Date(start), Session.getScriptTimeZone(), "yyyy-MM-dd HH.mm") : "ohne Datum") + ".gpx";
   var datei = ordner_().createFile(Utilities.newBlob(gpx, "application/gpx+xml", name));
-  var werte = { id: id, start: start, ende: ende, spur: spur, datei: datei.getId(), erstellt_am: new Date(), geloescht: false };
+  var werte = { id: id, start: start, ende: ende, spur: spur, datei: datei.getId(), erstellt_am: new Date(), geloescht: false, name: bereinigeText_(data.name, MAX_NAME_) };
   var zeile = [];
   for (var i = 0; i < t.sheet.getLastColumn(); i++) zeile.push("");
   KOPF_.forEach(function (k) { zeile[t.sp[k]] = werte[k]; });
@@ -218,15 +239,33 @@ function ablegen_(data, spur) {
 }
 
 // Die GPX-Datei eines hochgeladenen Spaziergangs. Nur Dateien, die im Blatt stehen, nie beliebige aus dem Drive.
-function gpxLesen_(data) {
+// Die Familie bekommt nur, was noch auszuwerten ist, und davon nur die Punkte auf der Insel.
+function gpxLesen_(data, familie) {
   var t = tabelle_();
   var i = index_(t, String(data.id || ""));
   if (i < 0 || istWahr_(t.zeilen[i][t.sp.geloescht])) return { error: "fehlt", message: "Diesen Spaziergang gibt es nicht mehr." };
+  if (familie && String(t.zeilen[i][t.sp.spur]) !== "") return { error: "fehlt", message: "Dieser Spaziergang ist schon ausgewertet." };
   try {
-    return { gpx: DriveApp.getFileById(String(t.zeilen[i][t.sp.datei])).getBlob().getDataAsString("UTF-8") };
+    var gpx = DriveApp.getFileById(String(t.zeilen[i][t.sp.datei])).getBlob().getDataAsString("UTF-8");
+    return { gpx: familie ? nurInsel_(gpx) : gpx };
   } catch (e) {
     return { error: "datei", message: "Die GPX-Datei liegt nicht mehr in Drive." };
   }
+}
+
+// Baut die Datei der Android-App neu auf. Punkte außerhalb der Insel werden zu 0/0 ohne Zeit:
+// So bleibt die Lücke erkennbar, aber niemand sieht, wo das war. Alles Unbekannte fällt weg.
+function nurInsel_(gpx) {
+  var teile = gpx.split("<trkseg>").slice(1).map(function (teil) {
+    var punkte = teil.match(/<trkpt [^>]*>[\s\S]*?<\/trkpt>/g) || [];
+    return "<trkseg>" + punkte.map(function (p) {
+      var lat = Number((/ lat="([\d.-]+)"/.exec(p) || [])[1]), lon = Number((/ lon="([\d.-]+)"/.exec(p) || [])[1]);
+      if (!(lat > INSEL_.sued && lat < INSEL_.nord && lon > INSEL_.west && lon < INSEL_.ost)) return '<trkpt lat="0" lon="0"/>';
+      var zeit = /<time>([\dTZ:.+-]+)<\/time>/.exec(p);
+      return '<trkpt lat="' + lat + '" lon="' + lon + '">' + (zeit ? "<time>" + zeit[1] + "</time>" : "") + "</trkpt>";
+    }).join("") + "</trkseg>";
+  });
+  return "<gpx><trk>" + teile.join("") + "</trk></gpx>";
 }
 
 // Schreibt die ausgewertete Spur zu einem hochgeladenen Spaziergang. „-“ = zählt nicht mit (nicht auf Amrum, doppelt, zu lang).

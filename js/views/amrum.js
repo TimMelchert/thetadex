@@ -243,26 +243,33 @@ function spitze(rang) {
     return namen.slice(0, -1).join(', ') + ' und ' + namen.at(-1) + ' (je ' + n + '-mal)';
 }
 
-// Fazit in Sätzen. summen = Untergründe mit Metern, wege und abschnitte = Ranglisten [[Name, Anzahl], …]
-function fazit(liste, summen, wege, abschnitte) {
+// Fazit in Sätzen. summen = Untergründe mit Metern, wege und abschnitte = Ranglisten [[Name, Anzahl], …], ich = eigener Name
+function fazit(liste, summen, wege, abschnitte, ich, familie) {
     const gesamt = summen.reduce((s, a) => s + a.m, 0);
     const teil = (a) => a.wo + ' (' + Math.round(a.m / gesamt * 100) + ' %)';
-    const saetze = [(liste.length === 1 ? 'Du bist ' : 'Du warst ' + liste.length + '-mal spazieren und bist ') + km(gesamt) + ' gelaufen, am meisten '
+    const namen = namenIn(liste);
+    const [war, ist] = namen.length > 1 ? ['Ihr wart', 'seid'] : namen[0] === ich || (!namen[0] && !familie) ? ['Du warst', 'bist'] : [(namen[0] || 'Jemand') + ' war', 'ist'];
+    const saetze = [(liste.length === 1 ? war.split(' ').slice(0, -1).join(' ') + ' ' + ist + ' ' : war + ' ' + liste.length + '-mal spazieren und ' + ist + ' ') + km(gesamt) + ' gelaufen, am meisten '
         + teil(summen[0]) + (summen[1] ? ', danach ' + teil(summen[1]) : '') + '.'];
     if (liste.length > 1) {
-        if (wege.length) saetze.push(wege[0][1] > 1 ? 'Am häufigsten gegangen: ' + spitze(wege) + '.' : 'Keinen Weg mit Namen bist du zweimal gegangen.');
+        if (wege.length) saetze.push(wege[0][1] > 1 ? 'Am häufigsten gegangen: ' + spitze(wege) + '.' : 'Kein Weg mit Namen kommt zweimal vor.');
         const lang = liste.reduce((a, g) => (strecke(g) > strecke(a) ? g : a));
-        saetze.push('Dein längster Spaziergang: ' + km(strecke(lang)) + (lang.start ? ' am ' + tagText(lang.start) : '') + '.');
+        saetze.push('Längster Spaziergang: ' + km(strecke(lang)) + (lang.start ? ' am ' + tagText(lang.start) : '') + (namen.length > 1 && lang.name ? ' (' + lang.name + ')' : '') + '.');
     }
     const strand = abschnitte.filter(([n]) => n.startsWith('Strand'));
-    if (!strand.length) saetze.push('Am Strand warst du ' + (liste.length > 1 ? 'noch ' : '') + 'nicht.');
+    if (!strand.length) saetze.push(liste.length > 1 ? 'Der Strand fehlt noch.' : 'Der Strand war nicht dabei.');
     else if (strand[0][1] > 1) saetze.push('Am Strand am häufigsten: ' + spitze(strand) + '.');
-    else saetze.push('Am Strand warst du in ' + zahl(strand.length, 'Abschnitt', 'Abschnitten') + '.');
+    else saetze.push('Am Strand: ' + zahl(strand.length, 'Abschnitt', 'Abschnitte') + '.');
     return saetze;
 }
 
-export function amrumTeil() {
+// Alle Namen (ohne Namen = leer), jeder einmal
+const namenIn = (gaenge) => [...new Set(gaenge.map((g) => g.name || ''))].sort((a, b) => a.localeCompare(b, 'de'));
+
+// familie = Familien-Link (js/views/amrum-familie.js): ohne Löschen. ruf = Anfrage ans Skript „amrum“.
+export function amrumTeil({ familie = false, ruf = (action, daten) => api('amrum', action, daten) } = {}) {
     let gaenge = lesen('amrum', []);
+    let wer = 'alle';      // alle oder n… (ein Name)
     let filter = 'alle';   // alle, u… (ein Urlaub) oder g… (ein Spaziergang)
     let spuren = false;
     let zaehler = { wege: new Map(), abschnitte: new Map() }; // Nummer oder Name → Liste der Spaziergänge
@@ -277,11 +284,18 @@ export function amrumTeil() {
     const auskunft = el('p', { class: 'amrum-auskunft', attrs: { role: 'status', 'aria-live': 'polite' } });
     const zusammen = el('div');
     const driveText = el('p', { class: 'leise amrum-drive', attrs: { role: 'status', 'aria-live': 'polite' } });
-    const driveKnopf = el('button', { class: 'knopf knopf-zweit', text: 'Mit Drive abgleichen', attrs: { type: 'button' }, on: { click: () => abgleichen() } });
+    const driveKnopf = el('button', { class: 'knopf knopf-zweit', text: familie ? 'Neu laden' : 'Mit Drive abgleichen', attrs: { type: 'button' }, on: { click: () => abgleichen() } });
     const wahl = el('select', { class: 'amrum-wahl', attrs: { 'aria-label': 'Zeitraum' }, on: { change: () => { filter = wahl.value; rechnen(); } } });
+    const werWahl = el('select', { class: 'amrum-wahl', attrs: { 'aria-label': 'Person' }, on: { change: () => { wer = werWahl.value; rechnen(); } } });
+    const namensFeld = el('input', { attrs: { type: 'text', id: 'amrum-name', maxlength: '40', autocomplete: 'given-name' }, on: { change: () => { schreiben('amrum_name', namensFeld.value.trim()); if (karte) rechnen(); } } });
+    namensFeld.value = lesen('amrum_name', '') || '';
     const spurenHaken = el('input', { attrs: { type: 'checkbox' }, on: { change: () => { spuren = spurenHaken.checked; zeichnen(); } } });
     const datei = el('input', { attrs: { type: 'file', multiple: true, hidden: true }, on: { change: () => dateienLaden() } });
-    const ladeKnopf = el('button', { class: 'knopf knopf-zweit', text: 'GPX-Datei laden', attrs: { type: 'button', disabled: true }, on: { click: () => datei.click() } });
+    const ladeKnopf = el('button', { class: 'knopf knopf-zweit', text: 'GPX-Datei laden', attrs: { type: 'button', disabled: true }, on: { click: () => {
+        if (namensFeld.value.trim()) { datei.click(); return; }
+        status.textContent = 'Bitte erst eintragen, wer gelaufen ist.';
+        namensFeld.focus();
+    } } });
 
     // --- Zeichnen ---
     const kleinsterZoom = () => Math.min(leinwand.clientWidth / karte.breite, leinwand.clientHeight / karte.hoehe);
@@ -490,19 +504,20 @@ export function amrumTeil() {
     }
 
     function zeigeAuskunft() {
-        if (!gewaehlt) { auskunft.textContent = 'Tippe auf einen Weg oder Strandabschnitt, um zu sehen, wie oft du dort warst.'; return; }
+        if (!gewaehlt) { auskunft.textContent = 'Tippe auf einen Weg oder Strandabschnitt, um zu sehen, wie oft und wann er gelaufen wurde.'; return; }
         const n = gewaehlt.liste.length;
         auskunft.replaceChildren(
             el('strong', { text: gewaehlt.titel }),
-            ' · ' + (n ? n + '-mal gelaufen: ' + [...new Set(gewaehlt.liste.map(wann))].join(', ') : 'noch nicht gelaufen')
+            ' · ' + (n ? n + '-mal gelaufen: ' + [...new Set(gewaehlt.liste.map((g) => wann(g) + (g.name ? ' (' + g.name + ')' : '')))].join(', ') : 'noch nicht gelaufen')
         );
     }
 
     // --- Zählen und Statistik ---
     const sichtbare = () => {
-        if (filter === 'alle') return gaenge;
+        const einer = gaenge.filter((g) => g.id === filter);
+        if (einer.length) return einer;
         const u = urlaubeAus(gaenge).find((x) => x.id === filter);
-        return u ? u.gaenge : gaenge.filter((g) => g.id === filter);
+        return (u ? u.gaenge : gaenge).filter((g) => wer === 'alle' || wer === 'n' + (g.name || ''));
     };
 
     function rechnen() {
@@ -514,6 +529,11 @@ export function amrumTeil() {
             ...urlaube.map((u) => el('option', { text: 'Urlaub ' + u.titel, attrs: { value: u.id } })),
             ...(einzeln ? [el('option', { text: 'Nur ' + wann(einzeln) + (einzeln.start ? ', ' + uhrText(einzeln.start) : ''), attrs: { value: einzeln.id } })] : [])
         );
+        const namen = namenIn(gaenge);
+        if (!namen.some((n) => wer === 'n' + n)) wer = 'alle';
+        werWahl.replaceChildren(el('option', { text: 'Alle Personen', attrs: { value: 'alle' } }), ...namen.map((n) => el('option', { text: n || 'ohne Namen', attrs: { value: 'n' + n } })));
+        werWahl.value = wer;
+        werWahl.hidden = namen.length < 2 || Boolean(einzeln);
         wahl.value = filter;
         wahl.hidden = urlaube.length < 2 && !einzeln; // bei nur einem Urlaub gibt es nichts zu wählen
         zaehler = { wege: new Map(), abschnitte: new Map() };
@@ -532,7 +552,7 @@ export function amrumTeil() {
         leeren(zusammen);
         const liste = sichtbare();
         if (!liste.length) {
-            zusammen.append(el('p', { class: 'leise', text: 'Noch keine Spaziergänge. Zeichne mit der App „Amrum Spuren“ auf. Mit eingeschaltetem Hochladen erscheinen sie hier von selbst, sonst lade unten die GPX-Datei.' }));
+            zusammen.append(el('p', { class: 'leise', text: gaenge.length ? 'Für diese Auswahl gibt es keine Spaziergänge.' : 'Noch keine Spaziergänge. Zeichne mit der App „Amrum Spuren“ auf. Mit eingeschaltetem Hochladen erscheinen sie hier von selbst, sonst lade unten die GPX-Datei.' }));
             return;
         }
         const summen = ARTEN.map((a) => ({ ...a, m: liste.reduce((s, g) => s + (g.ergebnis.arten[a.id] || 0), 0) })).filter((a) => a.m).sort((a, b) => b.m - a.m);
@@ -553,7 +573,7 @@ export function amrumTeil() {
 
         zusammen.append(
             el('h2', { text: zahl(liste.length, 'Spaziergang', 'Spaziergänge') + ', ' + km(gesamt) }),
-            el('p', { class: 'amrum-fazit', text: fazit(liste, summen, wegeOft, oft).join(' ') }),
+            el('p', { class: 'amrum-fazit', text: fazit(liste, summen, wegeOft, oft, namensFeld.value.trim(), familie).join(' ') }),
             el('p', { class: 'leise', text: besucht + ' von ' + straende.length + ' Strandabschnitten und ' + km(wegeKm) + ' von ' + km(alleKm) + ' Wegen gelaufen' }),
             el('ul', { class: 'amrum-arten' }, summen.map((a) => {
                 const balken = el('span', { class: 'amrum-balken', attrs: { 'data-art': a.id } });
@@ -568,9 +588,9 @@ export function amrumTeil() {
             el('ul', { class: 'amrum-gaenge' }, [...liste].sort((a, b) => (b.start || 0) - (a.start || 0)).map((g) => {
                 const name = wann(g) + (g.start ? ', ' + uhrText(g.start) + ' bis ' + uhrText(g.ende) + ' Uhr' : '');
                 return el('li', {}, [
-                    el('span', {}, [el('strong', { text: name }), el('span', { text: km(strecke(g)) })]),
+                    el('span', {}, [el('strong', { text: name }), el('span', { text: (g.name ? g.name + ' · ' : '') + km(strecke(g)) })]),
                     el('button', { class: 'knopf knopf-zweit', text: 'Zeigen', attrs: { type: 'button', 'aria-label': 'Zeigen: ' + name }, on: { click: () => zeigeGang(g) } }),
-                    el('button', { class: 'knopf knopf-zweit', text: 'Löschen', attrs: { type: 'button', 'aria-label': 'Löschen: ' + name }, on: { click: () => entfernen(g, name) } })
+                    familie && !g.offen ? null : el('button', { class: 'knopf knopf-zweit', text: 'Löschen', attrs: { type: 'button', 'aria-label': 'Löschen: ' + name }, on: { click: () => entfernen(g, name) } })
                 ]);
             }))
         );
@@ -595,7 +615,7 @@ export function amrumTeil() {
         if (!g.offen) {
             status.textContent = 'Lösche …';
             try {
-                await api('amrum', 'spaziergang_loeschen', { id: g.id });
+                await ruf('spaziergang_loeschen', { id: g.id });
             } catch (e) {
                 if (e.code !== 'fehlt') { status.textContent = 'NICHT gelöscht: ' + e.message; return; }
             }
@@ -620,7 +640,7 @@ export function amrumTeil() {
                 const g = gpxLesen(text);
                 if (g.spur.length > MAX_SPUR) throw new Error('zu lang, bitte in mehreren Dateien aufzeichnen');
                 if (gaenge.some((x) => x.start === g.start && x.ende === g.ende && x.spur === g.spur)) throw new Error('schon geladen');
-                const gang = { id: 'g' + crypto.randomUUID(), ...g, offen: true, ergebnis: auswerten(g.spur) };
+                const gang = { id: 'g' + crypto.randomUUID(), ...g, name: namensFeld.value.trim(), offen: true, ergebnis: auswerten(g.spur) };
                 // Beides muss im Gerät liegen, bevor es als geladen gilt: So geht ohne Netz nichts verloren
                 if (!schreiben('amrum_gpx_' + gang.id, text) || !schreiben('amrum', [...gaenge, gang])) {
                     vergessen('amrum_gpx_' + gang.id);
@@ -642,33 +662,34 @@ export function amrumTeil() {
 
     // --- Drive: Wartendes senden, dann die Liste aus dem Sheet holen ---
     async function abgleichen() {
-        const eingerichtet = Boolean((lesen('skripte', {}) || {}).amrum);
+        const eingerichtet = familie || Boolean((lesen('skripte', {}) || {}).amrum);
         if (sendet || !eingerichtet) { zeigeDrive(eingerichtet ? driveFehler : 'einrichten'); return; }
         sendet = true;
         driveKnopf.disabled = true;
         driveFehler = '';
+        const stand = () => gaenge.map((g) => g.id + (g.name || '') + Boolean(g.offen)).join();
+        const vorher = stand();
         try {
             for (let g; (g = gaenge.find((x) => x.offen));) {
                 driveText.textContent = 'Sende nach Drive … noch ' + gaenge.filter((x) => x.offen).length;
-                await api('amrum', 'spaziergang_speichern', { id: g.id, start: g.start, ende: g.ende, spur: g.spur, gpx: lesen('amrum_gpx_' + g.id, '') });
+                await ruf('spaziergang_speichern', { id: g.id, start: g.start, ende: g.ende, spur: g.spur, name: g.name, gpx: lesen('amrum_gpx_' + g.id, '') });
                 gaenge = gaenge.map((x) => (x.id === g.id ? { ...x, offen: undefined } : x));
                 // Den GPX-Text erst vergessen, wenn auch „gesendet“ gespeichert ist
                 if (schreiben('amrum', gaenge)) vergessen('amrum_gpx_' + g.id);
             }
             driveText.textContent = 'Lade aus Drive …';
-            const antwort = await api('amrum', 'spaziergaenge');
+            const antwort = await ruf('spaziergaenge');
             const alt = new Map(gaenge.map((g) => [g.id, g]));
             const vomSkript = antwort.spaziergaenge.filter((g) => /^s1:[A-Za-z0-9_.-]+$/.test(g.spur)).map((g) => {
                 const da = alt.get(g.id);
-                return da && da.spur === g.spur ? { ...da, offen: undefined } : { ...g, ergebnis: auswerten(g.spur) };
+                return da && da.spur === g.spur ? { ...da, name: g.name, offen: undefined } : { ...g, ergebnis: auswerten(g.spur) };
             });
             const ids = new Set(vomSkript.map((g) => g.id));
-            const vorher = gaenge.map((g) => g.id).join();
             // Während des Ladens neu dazugekommene warten weiter
             gaenge = [...vomSkript, ...gaenge.filter((g) => g.offen && !ids.has(g.id))];
             schreiben('amrum', gaenge);
-            for (const id of antwort.neu || []) await auswertenHochgeladen(id);
-            if (vorher !== gaenge.map((g) => g.id).join()) rechnen();
+            for (const n of antwort.neu || []) await auswertenHochgeladen(n.id || n, n.name); // bis 1.14.7 schickte das Skript nur die Kennung
+            if (vorher !== stand()) rechnen();
         } catch (e) {
             driveFehler = e.message;
         } finally {
@@ -681,20 +702,20 @@ export function amrumTeil() {
 
     // Von der App „Amrum Spuren“ hochgeladen: GPX holen, auswerten, Spur ins Sheet schreiben.
     // „-“ heißt: zählt nicht mit (nicht auf Amrum, von Hand schon geladen, zu lang). Die GPX-Datei bleibt in Drive.
-    async function auswertenHochgeladen(id) {
+    async function auswertenHochgeladen(id, name = '') {
         driveText.textContent = 'Werte neue Spaziergänge aus …';
         let g = null;
         try {
-            const { gpx } = await api('amrum', 'gpx_lesen', { id });
+            const { gpx } = await ruf('gpx_lesen', { id });
             try { g = gpxLesen(gpx); } catch (e) { /* nichts auf Amrum */ }
         } catch (e) {
             if (e.code === 'fehlt') return;
             if (e.code !== 'datei') throw e;
         }
         if (g && (g.spur.length > MAX_SPUR || gaenge.some((x) => x.start === g.start && x.ende === g.ende && x.spur === g.spur))) g = null;
-        await api('amrum', 'spur_ergaenzen', g ? { id, ...g } : { id, spur: '-' });
+        await ruf('spur_ergaenzen', g ? { id, ...g } : { id, spur: '-' });
         if (!g) return;
-        gaenge = [...gaenge, { id, ...g, ergebnis: auswerten(g.spur) }];
+        gaenge = [...gaenge, { id, ...g, name, ergebnis: auswerten(g.spur) }];
         schreiben('amrum', gaenge);
     }
 
@@ -704,12 +725,21 @@ export function amrumTeil() {
         driveKnopf.hidden = fehler === 'einrichten';
         if (fehler === 'einrichten') driveText.textContent = rest + 'Für Drive bitte unter Einstellungen die Script-Adresse für „Amrum“ eintragen. Bis dahin die GPX-Dateien aufheben, Abmelden löscht sie hier.';
         else if (fehler) driveText.textContent = rest + 'Drive nicht erreicht: ' + fehler;
+        else if (familie) driveText.textContent = 'Alle Spaziergänge sind gespeichert.';
         else driveText.textContent = 'Alle GPX-Dateien liegen in Drive im Ordner „Thetadex Amrum“.';
     }
 
+    // Link für die Familie: enthält nur die Kennung des Skripts, nie das Passwort
+    const linkKnopf = el('button', { class: 'knopf knopf-zweit', text: 'Link für die Familie', attrs: { type: 'button' }, on: { click: async () => {
+        const kennung = (/\/macros\/s\/([A-Za-z0-9_-]+)\/exec$/.exec((lesen('skripte', {}) || {}).amrum || '') || [])[1];
+        if (!kennung) { status.textContent = 'Bitte erst unter Einstellungen die Script-Adresse für „Amrum“ eintragen.'; return; }
+        const link = location.origin + location.pathname + '#/amrum/' + kennung;
+        try { await navigator.clipboard.writeText(link); status.textContent = 'Link kopiert. Das Familien-Passwort bitte getrennt weitergeben.'; } catch (e) { status.textContent = link; }
+    } } });
+
     const knopf = (text, titel, fn) => el('button', { text, attrs: { type: 'button', 'aria-label': titel, title: titel }, on: { click: fn } });
     const box = el('div', { class: 'amrum' }, [
-        wahl,
+        el('div', { class: 'amrum-wahlen' }, [wahl, werWahl]),
         ladeText,
         el('div', { class: 'amrum-karte' }, [
             leinwand,
@@ -724,7 +754,9 @@ export function amrumTeil() {
         zusammen,
         driveText,
         status,
-        el('div', { class: 'amrum-knoepfe' }, [driveKnopf, ladeKnopf, datei])
+        el('label', { text: 'Wer ist gelaufen? (für GPX-Dateien, die du hier lädst)', attrs: { for: 'amrum-name' } }),
+        namensFeld,
+        el('div', { class: 'amrum-knoepfe' }, [ladeKnopf, driveKnopf, familie ? null : linkKnopf, datei])
     ]);
 
     new ResizeObserver(() => zeichnen()).observe(leinwand);

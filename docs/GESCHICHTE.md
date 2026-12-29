@@ -487,3 +487,4 @@ Prüfung gegen die Grundsätze (1.2):
 - **1.14.8** Einstellungen (Wunsch der Person, 29.12.2026): Je Skript eine aufklappbare Zeile mit Reitern und Zustand, „Verbindung prüfen“ neben „Speichern“.
 - **1.14.10** Einstellungen (Wunsch der Person, 29.12.2026): Das Passwort steht in jeder aufklappbaren Zeile, es bleibt eins für alle außer der Visitenkarte.
 - **1.14.12** Einstellungen (Wunsch der Person, 29.12.2026): Zwei Hinweissätze sind weg, beim Prüfen der Verbindung steht „steht“ statt „klappt“.
+- **1.14.13** Amrum, Schritt 22.3 (Entscheidung der Person, 28.12.2026): Familien-Link `#/amrum/<skript>` mit eigenem Passwort `FAMILIE_PIN`. Alle sehen alle Spaziergänge, jeder kann eigene laden, löschen darf nur die Person. Jeder Spaziergang trägt einen Namen, dazu die Auswahl nach Person. „Amrum Spuren“ 1.3 schickt den Namen mit.

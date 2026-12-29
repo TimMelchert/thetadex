@@ -1909,10 +1909,12 @@ body[data-seite="karte"] .inhalt { padding-bottom: var(--abstand); }
 /* Urlaube → Amrum (Schritt 22.2): Inselkarte mit gelaufenen Wegen. Farben --amrum-… in css/base.css */
 .amrum-knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
 .amrum-knoepfe .knopf { margin: 0; }
+.amrum + .knopf { margin-top: 10px; }
 .amrum-fazit { margin: 8px 0; }
-.amrum-wahl { margin-top: var(--abstand); min-height: 44px; max-width: 100%; padding: 8px 12px; border: 1px solid var(--linie); border-radius: var(--rund); background: var(--hintergrund); color: var(--schrift); font: inherit; }
-.amrum-karte { position: relative; margin-top: var(--abstand); }
-.amrum-wahl:not([hidden]) ~ .amrum-karte { margin-top: 10px; }
+.amrum-wahlen { display: flex; flex-wrap: wrap; gap: 10px; margin-top: var(--abstand); }
+.amrum label[for] { display: block; margin-top: 10px; }
+.amrum-wahl, #amrum-name { min-height: 44px; max-width: 100%; padding: 8px 12px; border: 1px solid var(--linie); border-radius: var(--rund); background: var(--hintergrund); color: var(--schrift); font: inherit; }
+.amrum-karte { position: relative; margin-top: 10px; }
 .amrum-karte canvas { display: block; width: 100%; height: min(68vh, 760px); min-height: 320px; border: 1px solid var(--linie); border-radius: var(--rund); background: var(--amrum-meer); touch-action: none; cursor: grab; }
 .amrum-zoom { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 6px; }
 .amrum-zoom button { width: 44px; height: 44px; padding: 0; border: 1px solid var(--linie); border-radius: var(--rund); background: var(--hintergrund); color: var(--schrift); font: inherit; font-size: 1.3rem; line-height: 1; cursor: pointer; }
