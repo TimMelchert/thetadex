@@ -226,6 +226,7 @@ unter „Info“ die Version prüfen.
 - Name, Icon und Farben: Thetadex, siehe Abschnitt 4 „Erscheinungsbild“. Die Kopfzeile zeigt immer das vollständige Icon (Karte mit Reitern).
 - **Einstellungen** (`#/einstellungen`, bis 0.3.1 „Einrichtung“): Aussehen (Hell, Dunkel, Wie Gerät), Passwort und die Script-Adressen je Bereich. Gespeichert nur im Gerät.
   Ein Knopf „Abmelden“ löscht alles wieder aus dem Gerät.
+  Ab 1.14.8 je Skript eine aufklappbare Zeile mit den Reitern, die daran hängen (aus `BEREICHE`), und ihrem Zustand (leer, eingetragen, klappt, klappt nicht). „Verbindung prüfen“ steht neben „Speichern“ und schreibt das Ergebnis in die Zeilen.
 
 ### 2.2 Schnittstelle, Zugang und Sicherheit
 
@@ -874,4 +875,5 @@ Letzte Versionen:
 - **1.14.5** Urlaube: Stadt- und Zwergstaaten, die noch fehlen, stehen als leerer Kreis auf der Karte.
 - **1.14.6** Amrum: „Amrum Spuren“ lädt Spaziergänge selbst hoch, Thetadex wertet sie beim Öffnen aus.
 - **1.14.7** Amrum: Fazit in Sätzen, Knöpfe unter der Statistik, Schutzgebiete nicht mehr auf der Karte.
+- **1.14.8** Einstellungen: je Skript eine aufklappbare Zeile mit Zustand statt einer langen Liste von Adressfeldern.
 - **1.14.9** Amrum: Familien-Link mit eigenem Passwort, Name je Spaziergang.
