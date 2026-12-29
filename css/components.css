@@ -320,7 +320,6 @@
 
 /* Einstellungen (ab 1.14.8): je Skript eine aufklappbare Zeile mit Zustand rechts */
 .einst-formular { margin-top: 0; }
-.einst-formular h3 { font-size: 1rem; margin: 20px 0 0; }
 .einst-liste { display: flex; flex-direction: column; gap: 8px; }
 .einst-zeile { background: var(--kachel); border-left: 6px solid var(--bereich); border-radius: var(--rund); }
 .einst-zeile > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 14px; cursor: pointer; list-style: none; }
