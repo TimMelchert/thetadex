@@ -22,6 +22,7 @@ import * as herbarium from './views/herbarium.js';
 import * as packlisten from './views/packlisten.js';
 import * as traumtagebuch from './views/traumtagebuch.js';
 import * as urlaube from './views/urlaube.js';
+import * as amrumFamilie from './views/amrum-familie.js';
 import * as projekte from './views/projekte.js';
 import * as aktivismus from './views/aktivismus.js';
 
@@ -62,6 +63,8 @@ ANSICHTEN.bucketlist = { render: () => location.replace('#/projekte/bucket') };
 ANSICHTEN.packlisten = packlisten;
 ANSICHTEN.traumtagebuch = traumtagebuch;
 ANSICHTEN.urlaube = urlaube;
+// Familien-Link (22.3): #/amrum/<skript>, ohne Einrichtung, mit eigenem Familien-Passwort. Zeigt nur die Amrum-Karte
+ANSICHTEN.amrum = amrumFamilie;
 ANSICHTEN.projekte = projekte;
 ANSICHTEN.aktivismus = aktivismus;
 
