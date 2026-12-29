@@ -4,7 +4,7 @@
 Lies sie zuerst, bei jeder Aufgabe. Der Rückblick (was wann gebaut wurde) steht in `docs/GESCHICHTE.md`; die liest du nur bei Bedarf (Entscheidung der Person, 16.11.2026). `CLAUDE.md` im Hauptordner zeigt nur hierher.
 Für eine neue Etappe kommt ein eigener Plan dazu (`docs/PLAN-ETAPPE-<n>.md`); am Ende der Etappe wird er hier eingearbeitet und gelöscht.
 
-- Version der App: **1.14.10** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
+- Version der App: **1.14.12** (gleich in `js/config.js` und `sw.js`: beide Dateien prüfen; die Dateien gibt es ab Schritt 0.1)
 - Repo: https://github.com/TimMelchert/thetadex (öffentlich)
 - Seite (App): https://timmelchert.github.io/thetadex/
 - Etappe 2 „Bestehendes umziehen“ ist fertig (30.10.2026). Der Umstieg von den alten Apps ist erledigt (1.11.2026).
@@ -225,7 +225,7 @@ unter „Info“ die Version prüfen.
 - Name, Icon und Farben: Thetadex, siehe Abschnitt 4 „Erscheinungsbild“. Die Kopfzeile zeigt immer das vollständige Icon (Karte mit Reitern).
 - **Einstellungen** (`#/einstellungen`, bis 0.3.1 „Einrichtung“): Aussehen (Hell, Dunkel, Wie Gerät), Passwort und die Script-Adressen je Bereich. Gespeichert nur im Gerät.
   Ein Knopf „Abmelden“ löscht alles wieder aus dem Gerät.
-  Ab 1.14.8 je Skript eine aufklappbare Zeile mit den Reitern, die daran hängen (aus `BEREICHE`), und ihrem Zustand (leer, eingetragen, klappt, klappt nicht). „Verbindung prüfen“ steht neben „Speichern“ und schreibt das Ergebnis in die Zeilen. Ab 1.14.10 steht auch das Passwort in jeder Zeile (Wunsch der Person, 29.12.2026); es bleibt eins für alle, Tippen in einer Zeile füllt die anderen mit (außer Visitenkarte).
+  Ab 1.14.8 je Skript eine aufklappbare Zeile mit den Reitern, die daran hängen (aus `BEREICHE`), und ihrem Zustand (leer, eingetragen, steht, steht nicht). „Verbindung prüfen“ steht neben „Speichern“ und schreibt das Ergebnis in die Zeilen. Ab 1.14.10 steht auch das Passwort in jeder Zeile (Wunsch der Person, 29.12.2026); es bleibt eins für alle, Tippen in einer Zeile füllt die anderen mit (außer Visitenkarte).
 
 ### 2.2 Schnittstelle, Zugang und Sicherheit
 
@@ -871,3 +871,4 @@ Letzte Versionen:
 - **1.14.7** Amrum: Fazit in Sätzen, Knöpfe unter der Statistik, Schutzgebiete nicht mehr auf der Karte.
 - **1.14.8** Einstellungen: je Skript eine aufklappbare Zeile mit Zustand statt einer langen Liste von Adressfeldern.
 - **1.14.10** Einstellungen: Das Passwort steht in den aufklappbaren Zeilen (1.14.9 gehört zu einem anderen Pull Request).
+- **1.14.12** Einstellungen: zwei Hinweissätze entfernt, die Prüfung sagt „steht“ statt „klappt“ (1.14.11 gehört zu einem anderen Pull Request).

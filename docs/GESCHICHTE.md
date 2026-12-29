@@ -486,3 +486,4 @@ Prüfung gegen die Grundsätze (1.2):
 - **1.14.7** Amrum (Wunsch der Person, 29.12.2026): Schriftliches Fazit über der Statistik. Der Knopf zum Laden steht jetzt unten, die Auswahl erscheint erst ab zwei Urlauben. Schutzgebiete stehen nicht mehr auf der Karte.
 - **1.14.8** Einstellungen (Wunsch der Person, 29.12.2026): Je Skript eine aufklappbare Zeile mit Reitern und Zustand, „Verbindung prüfen“ neben „Speichern“.
 - **1.14.10** Einstellungen (Wunsch der Person, 29.12.2026): Das Passwort steht in jeder aufklappbaren Zeile, es bleibt eins für alle außer der Visitenkarte.
+- **1.14.12** Einstellungen (Wunsch der Person, 29.12.2026): Zwei Hinweissätze sind weg, beim Prüfen der Verbindung steht „steht“ statt „klappt“.
