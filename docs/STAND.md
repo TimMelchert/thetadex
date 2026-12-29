@@ -226,7 +226,7 @@ unter „Info“ die Version prüfen.
 - Name, Icon und Farben: Thetadex, siehe Abschnitt 4 „Erscheinungsbild“. Die Kopfzeile zeigt immer das vollständige Icon (Karte mit Reitern).
 - **Einstellungen** (`#/einstellungen`, bis 0.3.1 „Einrichtung“): Aussehen (Hell, Dunkel, Wie Gerät), Passwort und die Script-Adressen je Bereich. Gespeichert nur im Gerät.
   Ein Knopf „Abmelden“ löscht alles wieder aus dem Gerät.
-  Ab 1.14.8 je Skript eine aufklappbare Zeile mit den Reitern, die daran hängen (aus `BEREICHE`), und ihrem Zustand (leer, eingetragen, klappt, klappt nicht). „Verbindung prüfen“ steht neben „Speichern“ und schreibt das Ergebnis in die Zeilen. Ab 1.14.10 steht auch das Passwort in jeder Zeile (Wunsch der Person, 29.12.2026); es bleibt eins für alle, Tippen in einer Zeile füllt die anderen mit (außer Visitenkarte).
+  Ab 1.14.8 je Skript eine aufklappbare Zeile mit den Reitern, die daran hängen (aus `BEREICHE`), und ihrem Zustand (leer, eingetragen, steht, steht nicht). „Verbindung prüfen“ steht neben „Speichern“ und schreibt das Ergebnis in die Zeilen. Ab 1.14.10 steht auch das Passwort in jeder Zeile (Wunsch der Person, 29.12.2026); es bleibt eins für alle, Tippen in einer Zeile füllt die anderen mit (außer Visitenkarte).
 
 ### 2.2 Schnittstelle, Zugang und Sicherheit
 
@@ -876,5 +876,6 @@ Letzte Versionen:
 - **1.14.6** Amrum: „Amrum Spuren“ lädt Spaziergänge selbst hoch, Thetadex wertet sie beim Öffnen aus.
 - **1.14.7** Amrum: Fazit in Sätzen, Knöpfe unter der Statistik, Schutzgebiete nicht mehr auf der Karte.
 - **1.14.8** Einstellungen: je Skript eine aufklappbare Zeile mit Zustand statt einer langen Liste von Adressfeldern.
-- **1.14.10** Einstellungen: Das Passwort steht in den aufklappbaren Zeilen (1.14.9 gibt es nicht).
+- **1.14.10** Einstellungen: Das Passwort steht in den aufklappbaren Zeilen (1.14.9 gehört zu einem anderen Pull Request).
+- **1.14.12** Einstellungen: zwei Hinweissätze entfernt, die Prüfung sagt „steht“ statt „klappt“ (1.14.11 gehört zu einem anderen Pull Request).
 - **1.14.13** Amrum: Familien-Link mit eigenem Passwort, Name je Spaziergang.

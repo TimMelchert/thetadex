@@ -133,14 +133,14 @@ export function render(container) {
                 const antwort = await api(s.id, s.test);
                 gut++;
                 // Skripte mit zwei Passwörtern sagen, als wer man angemeldet ist
-                zeile.setze(antwort && antwort.rolle === 'partner' ? 'klappt als Partner*in' : 'klappt', 'gut');
+                zeile.setze(antwort && antwort.rolle === 'partner' ? 'steht als Partner*in' : 'steht', 'gut');
             } catch (e) {
-                zeile.setze('klappt nicht', 'schlecht', e.message);
+                zeile.setze('steht nicht', 'schlecht', e.message);
                 // Nur den ersten Fehler aufklappen, sonst wird die Seite ohne Netz sehr lang
                 if (!zeilen.some((z) => z.knoten.open)) zeile.knoten.open = true;
             }
         }
-        meldung.textContent = gut === liste.length ? 'Alle ' + gut + ' Verbindungen klappen.' : gut + ' von ' + liste.length + ' Verbindungen klappen.';
+        meldung.textContent = gut === liste.length ? 'Alle ' + gut + ' Verbindungen stehen.' : gut + ' von ' + liste.length + ' Verbindungen stehen.';
         pruefKnopf.disabled = false;
     }
 
@@ -154,7 +154,6 @@ export function render(container) {
     const pruefKnopf = el('button', { class: 'knopf knopf-zweit', text: 'Verbindung prüfen', attrs: { type: 'button' }, on: { click: pruefen } });
 
     const formular = el('form', { class: 'formular einst-formular', attrs: { novalidate: true }, on: { submit: speichern } }, [
-        el('p', { class: 'leise', text: 'Nur Reiter mit eingetragener Adresse erscheinen. Tippe auf eine Zeile, um Adresse und Passwort zu ändern.' }),
         el('div', { class: 'einst-liste' }, zeilen.map((z) => z.knoten)),
         el('div', { class: 'einst-knoepfe' }, [
             el('button', { class: 'knopf', text: 'Speichern', attrs: { type: 'submit' } }),
@@ -176,7 +175,6 @@ export function render(container) {
 
     container.append(
         el('h1', { text: 'Einstellungen' }),
-        el('p', { class: 'leise', text: 'Alles hier bleibt nur auf diesem Gerät gespeichert. Nichts davon landet im Repo.' }),
         el('h2', { text: 'Aussehen' }),
         el('div', { class: 'ansichten aussehen-wahl', attrs: { role: 'group', 'aria-label': 'Aussehen' } }, aussehenKnoepfe),
         el('h2', { text: 'Zugang' }),
